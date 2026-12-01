@@ -1,9 +1,14 @@
 package com.bscan.app.processing
 
 /**
- * Classic edge/region based document finder (no ML): Otsu split into paper and background,
- * largest connected region, then its four extreme corners. Returns null when nothing
- * document-like is found, so callers fall back to manual crop.
+ * Classic edge/region based document finder (no ML): Otsu split into paper and background, connected
+ * regions, then each region's four extreme corners as a page candidate.
+ *
+ * Every candidate is checked for plausible page geometry before it is accepted. A region that is too
+ * large, too long and thin, or that runs off one edge of the frame is rejected: that is the shape a
+ * page takes when the mask has bridged it with a neighbouring notebook or the desk. Returning null is
+ * deliberate, because a wrong quad crops the page wrong and every later step (OCR included) is built on
+ * a warped image of the desk.
  */
 object QuadDetector {
 
@@ -11,24 +16,29 @@ object QuadDetector {
         if (w < 16 || h < 16 || gray.size != w * h) return null
         val blurred = boxBlur(gray, w, h)
         val thr = PixelOps.otsuThreshold(blurred)
+        // Small windows: closing must not bridge a page to the object next to it.
+        val rc = maxOf(1, Math.round(0.008f * maxOf(w, h)))
+        val ro = maxOf(1, Math.round(0.006f * maxOf(w, h)))
         var best: Pair<Quad, Float>? = null
         for (bright in booleanArrayOf(true, false)) {
             val raw = BooleanArray(w * h) { ((blurred[it].toInt() and 0xFF) > thr) == bright }
-            val mask = cleanMask(raw, w, h)
-            val result = largestRegionQuad(mask, w, h) ?: continue
-            if (best == null || result.second > best.second) best = result
+            val mask = cleanMask(raw, w, h, rc, ro)
+            for (candidate in regionQuads(mask, w, h)) {
+                val score = score(candidate, w, h) ?: continue
+                if (best == null || score > best.second) best = candidate.quad to score
+            }
         }
         return best?.first
     }
+
+    private class Candidate(val quad: Quad, val areaFrac: Float, val touches: Int)
 
     /**
      * Real photos break the page into pieces: ruled lines, handwriting and print are dark holes in
      * a bright page. Close small gaps, fill enclosed holes, then open to cut thin bridges to the
      * background (a notebook edge, a cable) so only the page body remains.
      */
-    internal fun cleanMask(raw: BooleanArray, w: Int, h: Int): BooleanArray {
-        val rc = maxOf(2, Math.round(0.03f * maxOf(w, h)))
-        val ro = maxOf(2, Math.round(0.025f * maxOf(w, h)))
+    internal fun cleanMask(raw: BooleanArray, w: Int, h: Int, rc: Int, ro: Int): BooleanArray {
         var m = erode(dilate(raw, w, h, rc), w, h, rc)
         m = fillHoles(m, w, h)
         val opened = dilate(erode(m, w, h, ro), w, h, ro)
@@ -96,12 +106,12 @@ object QuadDetector {
         return out
     }
 
-    private fun largestRegionQuad(mask: BooleanArray, w: Int, h: Int): Pair<Quad, Float>? {
+    /** Every connected region becomes a candidate: a page is not always the biggest bright thing in the frame. */
+    private fun regionQuads(mask: BooleanArray, w: Int, h: Int): List<Candidate> {
         val visited = BooleanArray(mask.size)
         val queue = IntArray(mask.size)
-        var bestArea = 0
-        var bestTl = 0; var bestBr = 0; var bestTr = 0; var bestBl = 0
-        var bestTouch = 0
+        val out = ArrayList<Candidate>()
+        val border = 0.01f * maxOf(w, h)
         for (start in mask.indices) {
             if (!mask[start] || visited[start]) continue
             var head = 0; var tail = 0
@@ -109,12 +119,10 @@ object QuadDetector {
             var area = 0
             var tlV = Int.MAX_VALUE; var brV = Int.MIN_VALUE; var trV = Int.MIN_VALUE; var blV = Int.MAX_VALUE
             var tl = start; var br = start; var tr = start; var bl = start
-            var touch = 0
             while (head < tail) {
                 val p = queue[head++]
                 area++
                 val x = p % w; val y = p / w
-                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) touch++
                 val s = x + y; val d = x - y
                 if (s < tlV) { tlV = s; tl = p }
                 if (s > brV) { brV = s; br = p }
@@ -125,20 +133,54 @@ object QuadDetector {
                 if (y > 0 && mask[p - w] && !visited[p - w]) { visited[p - w] = true; queue[tail++] = p - w }
                 if (y < h - 1 && mask[p + w] && !visited[p + w]) { visited[p + w] = true; queue[tail++] = p + w }
             }
-            if (area > bestArea) {
-                bestArea = area; bestTl = tl; bestBr = br; bestTr = tr; bestBl = bl; bestTouch = touch
-            }
+            val areaFrac = area.toFloat() / (w * h)
+            if (areaFrac < 0.06f) continue
+            fun nx(p: Int) = (p % w).toFloat() / (w - 1)
+            fun ny(p: Int) = (p / w).toFloat() / (h - 1)
+            val quad = Quad(floatArrayOf(nx(tl), ny(tl), nx(tr), ny(tr), nx(br), ny(br), nx(bl), ny(bl)))
+            var touches = 0
+            val xs = floatArrayOf(nx(tl), nx(tr), nx(br), nx(bl)).map { it * (w - 1) }
+            val ys = floatArrayOf(ny(tl), ny(tr), ny(br), ny(bl)).map { it * (h - 1) }
+            if (xs.min() <= border) touches = touches or 1
+            if (xs.max() >= w - 1 - border) touches = touches or 2
+            if (ys.min() <= border) touches = touches or 4
+            if (ys.max() >= h - 1 - border) touches = touches or 8
+            out += Candidate(quad, areaFrac, touches)
         }
-        val frac = bestArea.toFloat() / (w * h)
-        if (frac < 0.12f || frac > 0.97f) return null
-        // A region hugging most of the frame border is background, not a page.
-        if (bestTouch > 2 * (w + h) * 0.6f) return null
-        fun nx(p: Int) = (p % w).toFloat() / (w - 1)
-        fun ny(p: Int) = (p / w).toFloat() / (h - 1)
-        val quad = Quad(floatArrayOf(nx(bestTl), ny(bestTl), nx(bestTr), ny(bestTr), nx(bestBr), ny(bestBr), nx(bestBl), ny(bestBl)))
+        return out
+    }
+
+    /** Returns a score for a plausible page, or null when the shape cannot be a page. */
+    private fun score(c: Candidate, w: Int, h: Int): Float? {
+        val quad = c.quad
+        if (c.areaFrac > 0.80f) return null
         if (!quad.isValid()) return null
-        // The quad should cover most of the region, otherwise the shape is not a page.
-        if (quad.area() < frac * 0.8f) return null
-        return quad to frac
+        val area = quad.area()
+        if (area < 0.06f || area > 0.97f) return null
+        // A page is rectangular: its pixels fill most of its own quad. A ragged blob (a mask that leaked
+        // into the desk) does not, and its extreme corners are not page corners.
+        if (c.areaFrac / area < 0.72f) return null
+        // Only a page that fills the frame may touch the frame. A region that runs off one side is the
+        // mask bridging the page with whatever sits next to it: the open book's other page, a notebook.
+        if (c.touches != 0) {
+            val nearFrame = quad.x(0) < 0.08f && quad.y(0) < 0.08f &&
+                quad.x(1) > 0.92f && quad.y(1) < 0.08f &&
+                quad.x(2) > 0.92f && quad.y(2) > 0.92f &&
+                quad.x(3) < 0.08f && quad.y(3) > 0.92f
+            if (!nearFrame) return null
+        }
+        val sides = FloatArray(4) {
+            val j = (it + 1) % 4
+            val dx = (quad.x(j) - quad.x(it)) * w
+            val dy = (quad.y(j) - quad.y(it)) * h
+            kotlin.math.sqrt(dx * dx + dy * dy)
+        }
+        val shortest = sides.min()
+        if (shortest < 0.1f * maxOf(w, h)) return null
+        if (sides.max() > 4f * shortest) return null
+        val aspect = maxOf(sides[0], sides[2]) / maxOf(1e-3f, maxOf(sides[1], sides[3]))
+        if (aspect < 0.35f || aspect > 2.2f) return null
+        // Prefer a bigger page, and one whose proportions are close to a sheet of paper.
+        return area * (1f - 0.25f * kotlin.math.abs(aspect - 0.71f) / 0.71f)
     }
 }

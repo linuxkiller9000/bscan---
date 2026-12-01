@@ -308,7 +308,13 @@ fun CameraScreen(
             if (cameraUsable) {
                 val lifecycleOwner = LocalLifecycleOwner.current
                 val previewView = remember {
-                    PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+                    PreviewView(context).apply {
+                        scaleType = PreviewView.ScaleType.FIT_CENTER
+                        // COMPATIBLE draws the preview as a TextureView inside the view hierarchy. With the
+                        // default PERFORMANCE mode the preview is a SurfaceView that punches a hole through
+                        // the window, so the Compose overlay (page outline, hints) is never visible on top of it.
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    }
                 }
                 LaunchedEffect(lifecycleOwner) {
                     val providerFuture = ProcessCameraProvider.getInstance(context)

@@ -70,4 +70,21 @@ class QuadDetectorSceneTest {
         println("REAL_QUAD " + q!!.serialize())
         assertTrue(q.area() > 0.3f)
     }
+
+    /**
+     * A bright page on a dark desk with a second bright sheet running off the right edge (his exam photo
+     * scene, rebuilt synthetically). The detector must return the page, not the union of the two.
+     */
+    @Test fun findsPageNextToASecondBrightSheet() {
+        val (g, w, h) = loadPgm(resource("two_sheets"))
+        assertEquals(192, w); assertEquals(256, h)
+        val q = QuadDetector.detect(g, w, h)
+        assertNotNull("no page found next to a second bright sheet", q)
+        val expected = floatArrayOf(20.6f, 64.6f, 116.1f, 54.6f, 130.4f, 191.4f, 35.0f, 201.4f)
+        val tol = 0.03f * maxOf(w, h)
+        for (i in 0 until 4) {
+            assertEquals("x$i", expected[i * 2], q!!.x(i) * (w - 1), tol)
+            assertEquals("y$i", expected[i * 2 + 1], q.y(i) * (h - 1), tol)
+        }
+    }
 }
