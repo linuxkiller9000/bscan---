@@ -165,4 +165,11 @@
     <string name="export_error">Export failed: %1$s</string>
     <string name="export_empty">Add at least one page first.</string>
     <string name="settings_ocr_installed">Bundled</string>
+    <string name="ocr_prep">Preparation</string>
+    <string name="ocr_prep_auto">Auto: crop + clean grayscale</string>
+    <string name="ocr_prep_bw">Auto: black &amp; white, denoised</string>
+    <string name="ocr_prep_edited">As edited only</string>
+    <string name="ocr_used_autocrop">Last run: page found automatically and cropped.</string>
+    <string name="ocr_used_nocrop">Last run: used the whole image (no crop applied or found).</string>
+    <string name="ocr_print_note">Works for printed text. Handwriting is not supported and will read as gibberish.</string>
 </resources>

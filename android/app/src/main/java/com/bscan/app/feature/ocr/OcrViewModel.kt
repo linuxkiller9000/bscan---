@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.bscan.app.AppContainer
 import com.bscan.app.core.model.ScanProject
 import com.bscan.app.ocr.OcrLanguageChoice
+import com.bscan.app.processing.OcrPrepMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,8 @@ import kotlinx.coroutines.launch
 data class OcrUiState(
     val project: ScanProject? = null,
     val language: OcrLanguageChoice = OcrLanguageChoice.ARABIC_ENGLISH,
+    val prep: OcrPrepMode = OcrPrepMode.AUTO_GRAY,
+    val usedAutoCrop: Boolean? = null,
     val running: Boolean = false,
     val currentPageNumber: Int = 0,
     val totalPages: Int = 0,
@@ -31,18 +34,20 @@ class OcrViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
-    private data class Run(val language: OcrLanguageChoice, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?)
+    private data class Run(val language: OcrLanguageChoice, val prep: OcrPrepMode, val autoCrop: Boolean?, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?)
 
-    private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, false, 0, 0, 0, null))
+    private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, null, false, 0, 0, 0, null))
     private var job: Job? = null
 
     val state: StateFlow<OcrUiState> = combine(container.projectRepository.observeProject(projectId), run) { project, r ->
-        OcrUiState(project, r.language, r.running, r.page, r.total, r.percent, r.error)
+        OcrUiState(project, r.language, r.prep, r.autoCrop, r.running, r.page, r.total, r.percent, r.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
     val onlyPage: String? get() = onlyPageId
 
     fun setLanguage(l: OcrLanguageChoice) { if (!run.value.running) run.value = run.value.copy(language = l) }
+
+    fun setPrep(m: OcrPrepMode) { if (!run.value.running) run.value = run.value.copy(prep = m) }
 
     fun dismissError() { run.value = run.value.copy(error = null) }
 
@@ -58,7 +63,9 @@ class OcrViewModel(
                 pages.forEachIndexed { index, page ->
                     run.value = run.value.copy(page = index + 1, percent = 0)
                     // OCR sees the page the way the user edited it (crop, flatten, B&W), at a size Tesseract likes.
-                    val bitmap = container.pageRenderer.render(page.originalFilePath, page.edits, OCR_EDGE)
+                    val prepared = container.pageRenderer.prepareForOcr(page.originalFilePath, page.edits, run.value.prep)
+                    val bitmap = prepared.bitmap
+                    run.value = run.value.copy(autoCrop = prepared.autoCropped)
                     try {
                         val result = container.ocrEngine.recognize(bitmap, language) { p -> run.value = run.value.copy(percent = p) }
                         container.projectRepository.saveOcrResult(page.id, result.text, language.tessCode)
@@ -79,6 +86,4 @@ class OcrViewModel(
     fun cancel() { job?.cancel() }
 
     override fun onCleared() { job?.cancel() }
-
-    private companion object { const val OCR_EDGE = 2400 }
 }

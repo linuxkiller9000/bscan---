@@ -42,8 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
 import com.bscan.app.ocr.OcrLanguageChoice
+import com.bscan.app.processing.OcrPrepMode
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -73,7 +74,7 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OcrLanguageChoice.entries.forEach { choice ->
                     FilterChip(
                         selected = ui.language == choice,
@@ -91,6 +92,33 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                     )
                 }
             }
+            Text(stringResource(R.string.ocr_prep), style = MaterialTheme.typography.labelMedium)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OcrPrepMode.entries.forEach { m ->
+                    FilterChip(
+                        selected = ui.prep == m,
+                        enabled = !ui.running,
+                        onClick = { viewModel.setPrep(m) },
+                        label = {
+                            Text(
+                                when (m) {
+                                    OcrPrepMode.AUTO_GRAY -> stringResource(R.string.ocr_prep_auto)
+                                    OcrPrepMode.BLACK_WHITE -> stringResource(R.string.ocr_prep_bw)
+                                    OcrPrepMode.AS_EDITED -> stringResource(R.string.ocr_prep_edited)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+            ui.usedAutoCrop?.let {
+                Text(
+                    stringResource(if (it) R.string.ocr_used_autocrop else R.string.ocr_used_nocrop),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(stringResource(R.string.ocr_print_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ui.running) {
                 Text(stringResource(R.string.ocr_running, ui.currentPageNumber, ui.totalPages, ui.percent), style = MaterialTheme.typography.bodyMedium)
                 LinearProgressIndicator(progress = { ui.percent / 100f }, modifier = Modifier.fillMaxWidth())

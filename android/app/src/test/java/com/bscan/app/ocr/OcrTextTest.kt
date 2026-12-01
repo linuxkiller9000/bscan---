@@ -21,3 +21,11 @@ class OcrTextTest {
         assertEquals(OcrLanguageChoice.ARABIC, OcrLanguageChoice.fromCode("ara"))
     }
 }
+
+class ArabicOrderTest {
+    @org.junit.Test fun cleanerKeepsLogicalOrderOfArabicAndMixedLines() {
+        val raw = "فاتورة رقم 2048 من شركة Nile Tech \nMeeting at 10:30 مع الدكتور أحمد\r\n\r\n\r\n\r\nبسم الله"
+        val out = OcrTextCleaner.clean(raw)
+        assertEquals("فاتورة رقم 2048 من شركة Nile Tech\nMeeting at 10:30 مع الدكتور أحمد\n\nبسم الله", out)
+    }
+}

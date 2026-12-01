@@ -81,6 +81,66 @@ class PageRenderer(private val corrector: UvDocCorrector) {
         return out
     }
 
+    /** What [prepareForOcr] did, so the UI can tell the user. */
+    data class OcrPage(val bitmap: Bitmap, val autoCropped: Boolean)
+
+    /**
+     * The page as Tesseract should see it: cropped to the document (the user's crop if set, otherwise
+     * auto-detected, otherwise the whole photo), rotated, scaled to a good text size, then cleaned
+     * according to [mode]. Decodes at up to 3600 px so a cropped page keeps enough pixels.
+     */
+    suspend fun prepareForOcr(originalPath: String, edits: PageEdits, mode: OcrPrepMode): OcrPage =
+        withContext(Dispatchers.Default) {
+            val decoded = decodeOriented(originalPath, OCR_DECODE_EDGE)
+            if (mode == OcrPrepMode.AS_EDITED) {
+                val shaped = geometry(decoded, edits, OCR_DECODE_EDGE)
+                if (shaped !== decoded) decoded.recycle()
+                return@withContext OcrPage(applyColor(shaped, edits.copy(rotationDegrees = 0)), false)
+            }
+            var autoCropped = false
+            val userCrop = edits.crop != null && !edits.crop.isFullFrame
+            var working = decoded
+            if (!userCrop && !edits.aiDewarp) {
+                val quad = detectQuad(decoded)
+                if (quad != null) {
+                    working = perspectiveCrop(decoded, quad)
+                    decoded.recycle()
+                    autoCropped = true
+                }
+            }
+            val shaped = geometry(working, if (autoCropped) edits.copy(crop = null) else edits, OCR_DECODE_EDGE)
+            if (shaped !== working) working.recycle()
+            val sized = scaleForOcr(shaped)
+            val px = IntArray(sized.width * sized.height)
+            sized.getPixels(px, 0, sized.width, 0, 0, sized.width, sized.height)
+            val out = OcrPrep.process(px, sized.width, sized.height, mode)
+            val bmp = if (sized.isMutable) sized else Bitmap.createBitmap(sized.width, sized.height, Bitmap.Config.ARGB_8888)
+            bmp.setPixels(out, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            if (bmp !== sized) sized.recycle()
+            OcrPage(bmp, autoCropped)
+        }
+
+    /** Long edge to about 3000 px: enough for small print, not so much that Tesseract crawls. */
+    private fun scaleForOcr(bmp: Bitmap): Bitmap {
+        val long = maxOf(bmp.width, bmp.height)
+        val target = when {
+            long > OCR_TARGET_EDGE -> OCR_TARGET_EDGE
+            long < OCR_MIN_EDGE -> minOf(OCR_MIN_EDGE, long * 2)
+            else -> long
+        }
+        if (target == long) return bmp.copy(Bitmap.Config.ARGB_8888, true).also { bmp.recycle() }
+        val s = target.toFloat() / long
+        val scaled = Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
+        bmp.recycle()
+        return if (scaled.isMutable) scaled else scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
+    }
+
+    private companion object {
+        const val OCR_DECODE_EDGE = 3600
+        const val OCR_TARGET_EDGE = 3000
+        const val OCR_MIN_EDGE = 2400
+    }
+
     fun detectQuad(bitmap: Bitmap): Quad? {
         val scale = 256f / maxOf(bitmap.width, bitmap.height)
         val w = (bitmap.width * scale).toInt().coerceAtLeast(16)
@@ -92,7 +152,7 @@ class PageRenderer(private val corrector: UvDocCorrector) {
         return QuadDetector.detect(PixelOps.toGray(px), w, h)
     }
 
-    private fun perspectiveCrop(src: Bitmap, quad: Quad): Bitmap {
+    internal fun perspectiveCrop(src: Bitmap, quad: Quad): Bitmap {
         val (ow, oh) = quad.outputSize(src.width, src.height)
         val srcPts = FloatArray(8) { i -> if (i % 2 == 0) quad.pts[i] * src.width else quad.pts[i] * src.height }
         val dstPts = floatArrayOf(0f, 0f, ow.toFloat(), 0f, ow.toFloat(), oh.toFloat(), 0f, oh.toFloat())

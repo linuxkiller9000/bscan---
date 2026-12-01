@@ -165,4 +165,11 @@
     <string name="export_error">فشل التصدير: %1$s</string>
     <string name="export_empty">أضف صفحة واحدة على الأقل أولًا.</string>
     <string name="settings_ocr_installed">مضمّن</string>
+    <string name="ocr_prep">المعالجة المسبقة</string>
+    <string name="ocr_prep_auto">تلقائي: قص وتدرج رمادي نظيف</string>
+    <string name="ocr_prep_bw">تلقائي: أبيض وأسود دون ضوضاء</string>
+    <string name="ocr_prep_edited">حسب تعديلاتي فقط</string>
+    <string name="ocr_used_autocrop">آخر تشغيل: تم العثور على الصفحة وقصها تلقائياً.</string>
+    <string name="ocr_used_nocrop">آخر تشغيل: استُخدمت الصورة كاملة (لا قص).</string>
+    <string name="ocr_print_note">يعمل مع النص المطبوع. الخط اليدوي غير مدعوم وسيظهر كرموز عشوائية.</string>
 </resources>

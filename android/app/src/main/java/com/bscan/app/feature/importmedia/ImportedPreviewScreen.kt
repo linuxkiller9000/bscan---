@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,7 +74,7 @@ import com.bscan.app.core.ui.components.StatusTag
 import com.bscan.app.core.ui.icons.BscanIcons
 import com.bscan.app.core.ui.theme.BscanThemeTokens
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ImportedPreviewScreen(
     viewModel: ImportedPreviewViewModel,
@@ -343,23 +344,24 @@ fun ImportedPreviewScreen(
                                     color = extended.success,
                                 )
                             }
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                item { ToolTile(stringResource(R.string.page_edit), Icons.Outlined.Edit) { onEditPage(currentPage.id) } }
-                                item { ToolTile(stringResource(R.string.page_ocr), Icons.Outlined.Search) { onOcr(currentPage.id) } }
-                                item { ToolTile(stringResource(R.string.page_retake), BscanIcons.Camera) { onRetake(currentPage.id) } }
-                                item {
-                                    ToolTile(
-                                        stringResource(R.string.page_move_earlier), Icons.AutoMirrored.Outlined.ArrowBack,
-                                        enabled = uiState.selectedPageIndex > 0,
-                                    ) { viewModel.movePage(currentPage.id, -1) }
-                                }
-                                item {
-                                    ToolTile(
-                                        stringResource(R.string.page_move_later), Icons.AutoMirrored.Outlined.ArrowForward,
-                                        enabled = uiState.selectedPageIndex < project.pages.lastIndex,
-                                    ) { viewModel.movePage(currentPage.id, 1) }
-                                }
-                                item { ToolTile(stringResource(R.string.page_delete), Icons.Outlined.Delete) { pendingDelete = currentPage } }
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                maxItemsInEachRow = 3,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                ToolTile(stringResource(R.string.page_edit), Icons.Outlined.Edit, modifier = Modifier.weight(1f)) { onEditPage(currentPage.id) }
+                                ToolTile(stringResource(R.string.page_ocr), Icons.Outlined.Search, modifier = Modifier.weight(1f)) { onOcr(currentPage.id) }
+                                ToolTile(stringResource(R.string.page_retake), BscanIcons.Camera, modifier = Modifier.weight(1f)) { onRetake(currentPage.id) }
+                                ToolTile(
+                                    stringResource(R.string.page_move_earlier), Icons.AutoMirrored.Outlined.ArrowBack,
+                                    enabled = uiState.selectedPageIndex > 0, modifier = Modifier.weight(1f),
+                                ) { viewModel.movePage(currentPage.id, -1) }
+                                ToolTile(
+                                    stringResource(R.string.page_move_later), Icons.AutoMirrored.Outlined.ArrowForward,
+                                    enabled = uiState.selectedPageIndex < project.pages.lastIndex, modifier = Modifier.weight(1f),
+                                ) { viewModel.movePage(currentPage.id, 1) }
+                                ToolTile(stringResource(R.string.page_delete), Icons.Outlined.Delete, modifier = Modifier.weight(1f)) { pendingDelete = currentPage }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 OutlinedButton(
@@ -422,10 +424,12 @@ private fun ToolTile(
     label: String,
     icon: ImageVector,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val extended = BscanThemeTokens.extendedColors
     Surface(
+        modifier = modifier,
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(8.dp),
@@ -434,7 +438,7 @@ private fun ToolTile(
     ) {
         Column(
             modifier = Modifier
-                .width(84.dp)
+                .fillMaxWidth()
                 .padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),

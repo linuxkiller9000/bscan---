@@ -13,11 +13,74 @@ object QuadDetector {
         val thr = PixelOps.otsuThreshold(blurred)
         var best: Pair<Quad, Float>? = null
         for (bright in booleanArrayOf(true, false)) {
-            val mask = BooleanArray(w * h) { ((blurred[it].toInt() and 0xFF) > thr) == bright }
+            val raw = BooleanArray(w * h) { ((blurred[it].toInt() and 0xFF) > thr) == bright }
+            val mask = cleanMask(raw, w, h)
             val result = largestRegionQuad(mask, w, h) ?: continue
             if (best == null || result.second > best.second) best = result
         }
         return best?.first
+    }
+
+    /**
+     * Real photos break the page into pieces: ruled lines, handwriting and print are dark holes in
+     * a bright page. Close small gaps, fill enclosed holes, then open to cut thin bridges to the
+     * background (a notebook edge, a cable) so only the page body remains.
+     */
+    internal fun cleanMask(raw: BooleanArray, w: Int, h: Int): BooleanArray {
+        val rc = maxOf(2, Math.round(0.03f * maxOf(w, h)))
+        val ro = maxOf(2, Math.round(0.025f * maxOf(w, h)))
+        var m = erode(dilate(raw, w, h, rc), w, h, rc)
+        m = fillHoles(m, w, h)
+        val opened = dilate(erode(m, w, h, ro), w, h, ro)
+        // Opening rounds sharp page corners. Grow the opened body back by the window size, limited to the
+        // filled mask, so corners are restored but bridges longer than the window stay cut.
+        val grown = dilate(opened, w, h, ro)
+        return BooleanArray(m.size) { grown[it] && m[it] }
+    }
+
+    /** Square-window dilation; pixels outside the image count as false. */
+    internal fun dilate(m: BooleanArray, w: Int, h: Int, r: Int): BooleanArray = window(m, w, h, r, true)
+
+    /** Square-window erosion; pixels outside the image count as true so a page touching the frame is not eaten. */
+    internal fun erode(m: BooleanArray, w: Int, h: Int, r: Int): BooleanArray = window(m, w, h, r, false)
+
+    private fun window(m: BooleanArray, w: Int, h: Int, r: Int, any: Boolean): BooleanArray {
+        // count of "interesting" pixels (true for dilate, false for erode) in the window
+        fun interesting(v: Boolean) = if (any) v else !v
+        val tmp = IntArray(w * h)
+        for (y in 0 until h) {
+            val pre = IntArray(w + 1)
+            for (x in 0 until w) pre[x + 1] = pre[x] + if (interesting(m[y * w + x])) 1 else 0
+            for (x in 0 until w) tmp[y * w + x] = pre[minOf(w, x + r + 1)] - pre[maxOf(0, x - r)]
+        }
+        val out = BooleanArray(w * h)
+        for (x in 0 until w) {
+            val pre = IntArray(h + 1)
+            for (y in 0 until h) pre[y + 1] = pre[y] + tmp[y * w + x]
+            for (y in 0 until h) {
+                val c = pre[minOf(h, y + r + 1)] - pre[maxOf(0, y - r)]
+                out[y * w + x] = if (any) c > 0 else c == 0
+            }
+        }
+        return out
+    }
+
+    internal fun fillHoles(m: BooleanArray, w: Int, h: Int): BooleanArray {
+        val outside = BooleanArray(m.size)
+        val q = IntArray(m.size)
+        var head = 0; var tail = 0
+        fun push(p: Int) { if (!m[p] && !outside[p]) { outside[p] = true; q[tail++] = p } }
+        for (x in 0 until w) { push(x); push((h - 1) * w + x) }
+        for (y in 0 until h) { push(y * w); push(y * w + w - 1) }
+        while (head < tail) {
+            val p = q[head++]
+            val x = p % w; val y = p / w
+            if (x > 0) push(p - 1)
+            if (x < w - 1) push(p + 1)
+            if (y > 0) push(p - w)
+            if (y < h - 1) push(p + w)
+        }
+        return BooleanArray(m.size) { !outside[it] }
     }
 
     private fun boxBlur(g: ByteArray, w: Int, h: Int): ByteArray {
