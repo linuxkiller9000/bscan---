@@ -25,7 +25,10 @@ class AppContainer(context: Context) {
     val modelStore: ModelStore by lazy { ModelStore(appContext) }
     val corrector: UvDocCorrector by lazy { UvDocCorrector(modelStore) }
     val pageRenderer: PageRenderer by lazy { PageRenderer(corrector) }
-    val ocrEngine: OcrEngine by lazy { TesseractOcrEngine(appContext, modelStore) }
+    val tesseractEngine: OcrEngine by lazy { TesseractOcrEngine(appContext, modelStore) }
+    val paddleEngine: OcrEngine by lazy { com.bscan.app.ocr.paddle.PaddleOcrEngine(modelStore) }
+    fun ocrEngine(choice: com.bscan.app.ocr.OcrEngineChoice): OcrEngine =
+        if (choice == com.bscan.app.ocr.OcrEngineChoice.PADDLE) paddleEngine else tesseractEngine
     val pdfExporter: PdfExporter by lazy { PdfExporter(pageRenderer) { fileManager.exportsDir } }
 
     val projectRepository: ProjectRepository by lazy {

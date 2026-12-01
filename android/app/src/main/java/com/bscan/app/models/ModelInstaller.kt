@@ -11,6 +11,9 @@ class ModelIntegrityException(message: String) : IOException(message)
 enum class BundledModel(val assetPath: String, val fileName: String, val sha256: String, val sizeBytes: Long) {
     TESS_ENG("tessdata_fast/eng.traineddata", "eng.traineddata", "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2", 4_113_088L),
     TESS_ARA("tessdata_fast/ara.traineddata", "ara.traineddata", "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729", 1_432_056L),
+    PPOCR_DET("ppocr/ppocr_det_v5_mobile.onnx", "ppocr_det_v5_mobile.onnx", "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d", 4_826_518L),
+    PPOCR_REC_AR("ppocr/ppocr_rec_arabic_v5_mobile.onnx", "ppocr_rec_arabic_v5_mobile.onnx", "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110", 7_998_947L),
+    PPOCR_DICT("ppocr/ppocr_arabic_dict.txt", "ppocr_arabic_dict.txt", "8f239c13f6c8b1bdf15f332a65a05002ddd4d99b9286a4bfaf6f0327c36ebbec", 2_368L),
     UVDOC_GRID("uvdoc/uvdoc_grid.onnx", "uvdoc_grid.onnx", "e50d22315afd559ce3274615a6f69a48cc3a63174aa6f7d8acb83e55ca6615a7", 31_683_860L),
 }
 

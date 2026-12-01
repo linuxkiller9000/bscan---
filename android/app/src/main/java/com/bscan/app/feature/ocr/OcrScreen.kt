@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
+import com.bscan.app.ocr.OcrEngineChoice
 import com.bscan.app.ocr.OcrLanguageChoice
 import com.bscan.app.processing.OcrPrepMode
 
@@ -73,8 +74,22 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
         },
     ) { inner ->
         Column(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.ocr_engine), style = MaterialTheme.typography.labelMedium)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OcrEngineChoice.entries.forEach { e ->
+                    FilterChip(
+                        selected = ui.engine == e,
+                        enabled = !ui.running,
+                        onClick = { viewModel.setEngine(e) },
+                        label = { Text(stringResource(if (e == OcrEngineChoice.PADDLE) R.string.ocr_engine_paddle else R.string.ocr_engine_tess)) },
+                    )
+                }
+            }
+            if (ui.engine == OcrEngineChoice.PADDLE) {
+                Text(stringResource(R.string.ocr_engine_paddle_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (ui.engine == OcrEngineChoice.TESSERACT) Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)
+            if (ui.engine == OcrEngineChoice.TESSERACT) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OcrLanguageChoice.entries.forEach { choice ->
                     FilterChip(
                         selected = ui.language == choice,

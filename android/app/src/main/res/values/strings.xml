@@ -172,4 +172,8 @@
     <string name="ocr_used_autocrop">Last run: page found automatically and cropped.</string>
     <string name="ocr_used_nocrop">Last run: used the whole image (no crop applied or found).</string>
     <string name="ocr_print_note">Works for printed text. Handwriting is not supported and will read as gibberish.</string>
+    <string name="ocr_engine">Engine</string>
+    <string name="ocr_engine_paddle">PaddleOCR (recommended)</string>
+    <string name="ocr_engine_tess">Tesseract</string>
+    <string name="ocr_engine_paddle_note">PaddleOCR reads Arabic, English and mixed lines with one offline model. Tesseract is kept as a fallback.</string>
 </resources>

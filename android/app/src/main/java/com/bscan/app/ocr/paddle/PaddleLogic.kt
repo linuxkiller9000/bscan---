@@ -1,0 +1,136 @@
+package com.bscan.app.ocr.paddle
+
+import kotlin.math.max
+import kotlin.math.min
+
+/** Axis-aligned text region in pixel coordinates of whatever image it was found in. */
+data class TextBox(val x0: Float, val y0: Float, val x1: Float, val y1: Float, val score: Float) {
+    val width get() = x1 - x0
+    val height get() = y1 - y0
+    val centerY get() = (y0 + y1) / 2f
+}
+
+/** Turns the detector's probability map into text boxes (the DB post-process, simplified to upright boxes). */
+object DbPostProcess {
+    fun boxes(
+        prob: FloatArray, w: Int, h: Int,
+        thresh: Float = 0.3f, boxThresh: Float = 0.6f, unclip: Float = 1.5f,
+    ): List<TextBox> {
+        require(prob.size == w * h)
+        val label = IntArray(w * h)
+        val queue = IntArray(w * h)
+        val out = ArrayList<TextBox>()
+        var next = 0
+        for (start in 0 until w * h) {
+            if (prob[start] <= thresh || label[start] != 0) continue
+            next++
+            var head = 0; var tail = 0
+            queue[tail++] = start; label[start] = next
+            var minX = Int.MAX_VALUE; var minY = Int.MAX_VALUE; var maxX = -1; var maxY = -1
+            var sum = 0.0; var area = 0
+            while (head < tail) {
+                val p = queue[head++]
+                val x = p % w; val y = p / w
+                area++; sum += prob[p]
+                if (x < minX) minX = x; if (x > maxX) maxX = x
+                if (y < minY) minY = y; if (y > maxY) maxY = y
+                for (dy in -1..1) for (dx in -1..1) {
+                    if (dx == 0 && dy == 0) continue
+                    val nx = x + dx; val ny = y + dy
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+                    val q = ny * w + nx
+                    if (prob[q] > thresh && label[q] == 0) { label[q] = next; queue[tail++] = q }
+                }
+            }
+            val bw = maxX - minX + 1; val bh = maxY - minY + 1
+            if (area < 8 || min(bw, bh) < 3) continue
+            val score = (sum / area).toFloat()
+            if (score < boxThresh) continue
+            // DB expands the shrunken kernel back by area * ratio / perimeter.
+            val d = bw.toFloat() * bh * unclip / (2f * (bw + bh))
+            out += TextBox(
+                max(0f, minX - d), max(0f, minY - d),
+                min(w.toFloat(), maxX + 1 + d), min(h.toFloat(), maxY + 1 + d), score,
+            )
+        }
+        return out
+    }
+}
+
+/** Groups boxes into reading lines (top to bottom, boxes inside a line left to right). */
+object LineGrouper {
+    fun group(boxes: List<TextBox>): List<List<TextBox>> {
+        val lines = ArrayList<MutableList<TextBox>>()
+        for (b in boxes.sortedBy { it.centerY }) {
+            val line = lines.firstOrNull { l ->
+                val y0 = l.minOf { it.y0 }; val y1 = l.maxOf { it.y1 }
+                val overlap = min(b.y1, y1) - max(b.y0, y0)
+                overlap > 0.5f * min(b.height, y1 - y0)
+            }
+            if (line != null) line += b else lines += mutableListOf(b)
+        }
+        return lines.map { l -> l.sortedBy { it.x0 } }.sortedBy { l -> l.map { it.centerY }.average() }
+    }
+
+    /** True when the gap above this line is large compared with normal line spacing (a new paragraph). */
+    fun paragraphBreaks(lines: List<List<TextBox>>): BooleanArray {
+        val out = BooleanArray(lines.size)
+        if (lines.size < 3) return out
+        val tops = lines.map { l -> l.minOf { it.y0 } }
+        val bottoms = lines.map { l -> l.maxOf { it.y1 } }
+        val gaps = (1 until lines.size).map { tops[it] - bottoms[it - 1] }
+        val heights = lines.map { l -> l.maxOf { it.y1 } - l.minOf { it.y0 } }.sorted()
+        val medianH = heights[heights.size / 2]
+        for (i in 1 until lines.size) out[i] = gaps[i - 1] > 0.9f * medianH
+        return out
+    }
+}
+
+/** CTC greedy decoding for the recognition model. Index 0 is blank; the last index is the space. */
+object CtcDecoder {
+    fun decode(logits: FloatArray, steps: Int, classes: Int, dict: List<String>): Pair<String, Float> {
+        val sb = StringBuilder()
+        var confSum = 0f; var n = 0
+        var last = 0
+        for (t in 0 until steps) {
+            var best = 0; var bestV = Float.NEGATIVE_INFINITY
+            val base = t * classes
+            for (c in 0 until classes) { val v = logits[base + c]; if (v > bestV) { bestV = v; best = c } }
+            if (best != 0 && best != last) {
+                sb.append(if (best <= dict.size) dict[best - 1] else " ")
+                confSum += bestV; n++
+            }
+            last = best
+        }
+        return sb.toString() to (if (n == 0) 0f else confSum / n)
+    }
+}
+
+/**
+ * The Arabic recognition model writes each line in visual (left to right on screen) order, so Arabic
+ * words come out letter-reversed and in reversed word order. This returns logical (reading) order, which
+ * is what Compose, clipboard and PDF expect. Runs of Latin text and digits keep their own order.
+ */
+object BidiOrder {
+    fun isArabicChar(c: Char): Boolean =
+        c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F' || c in '\uFB50'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
+
+    fun visualToLogical(visual: String): String {
+        val words = visual.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return ""
+        val arabicWords = words.count { w -> w.any(::isArabicChar) }
+        val rtl = arabicWords > 0 && arabicWords * 2 >= words.size
+        val units = ArrayList<Pair<Boolean, String>>()
+        for (w in words) {
+            if (w.any(::isArabicChar)) {
+                units += true to w.reversed()
+            } else if (units.isNotEmpty() && !units.last().first) {
+                units[units.lastIndex] = false to (units.last().second + " " + w)
+            } else {
+                units += false to w
+            }
+        }
+        if (rtl) units.reverse()
+        return units.joinToString(" ") { it.second }
+    }
+}

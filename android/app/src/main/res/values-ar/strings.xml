@@ -172,4 +172,8 @@
     <string name="ocr_used_autocrop">آخر تشغيل: تم العثور على الصفحة وقصها تلقائياً.</string>
     <string name="ocr_used_nocrop">آخر تشغيل: استُخدمت الصورة كاملة (لا قص).</string>
     <string name="ocr_print_note">يعمل مع النص المطبوع. الخط اليدوي غير مدعوم وسيظهر كرموز عشوائية.</string>
+    <string name="ocr_engine">المحرك</string>
+    <string name="ocr_engine_paddle">PaddleOCR (موصى به)</string>
+    <string name="ocr_engine_tess">Tesseract</string>
+    <string name="ocr_engine_paddle_note">يقرأ PaddleOCR العربية والإنجليزية والأسطر المختلطة بنموذج واحد يعمل دون اتصال. يبقى Tesseract كخيار احتياطي.</string>
 </resources>

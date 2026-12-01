@@ -12,6 +12,9 @@ enum class OcrLanguageChoice(val tessCode: String, val models: List<BundledModel
     }
 }
 
+/** Which recogniser reads the page. PaddleOCR is the default; Tesseract stays as a fallback. */
+enum class OcrEngineChoice(val tag: String) { PADDLE("paddle"), TESSERACT("tesseract") }
+
 data class OcrResult(val text: String, val confidence: Int, val language: OcrLanguageChoice)
 
 class OcrException(message: String, cause: Throwable? = null) : Exception(message, cause)

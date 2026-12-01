@@ -28,8 +28,8 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk BScan-${GITHUB_REF_NAME}-debug.apk
           cat > notes.md <<'NOTES'
           Debug-signed APK (arm64-v8a), fully offline, no INTERNET permission.
-          Built by GitHub Actions after 46 JVM unit tests passed.
-          NOT tested on a real device yet (camera, OCR speed and UVDoc on a Realme 5 Pro are unverified). See the checklist in the README.
-          Bundled models: Tesseract eng and ara (tessdata_fast), UVDoc grid model. All Apache-2.0.
+          Built by GitHub Actions after the JVM unit tests passed (the build fails if any test fails).
+          Device behaviour (camera, OCR speed, UVDoc) is only what the user reports; nothing here was run on a physical phone by the build. See the README.
+          Bundled models: PaddleOCR PP-OCRv5 mobile detector and Arabic recogniser, Tesseract eng and ara (tessdata_fast), UVDoc grid model. All Apache-2.0.
           NOTES
           gh release create "$GITHUB_REF_NAME" "BScan-${GITHUB_REF_NAME}-debug.apk" --title "BScan $GITHUB_REF_NAME (debug APK)" --notes-file notes.md

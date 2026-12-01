@@ -9,13 +9,16 @@ App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (t
 - Import photos from the gallery into a project.
 - Page editor (non-destructive, original file is never modified): manual crop with draggable corners, automatic edge detection, optional UVDoc flattening, original / grayscale / black-and-white filters, brightness, contrast, rotation, compare with original.
 - Project screen: page strip, reorder, delete, retake, add pages.
-- OCR with Tesseract, English, Arabic, or both. Progress, cancel, copy, share. Results display with per-paragraph text direction (RTL for Arabic).
+- OCR with PaddleOCR PP-OCRv5 mobile (default; Arabic, English and mixed lines, line and paragraph structure, logical RTL order) or Tesseract as fallback. Page is first auto-cropped and cleaned (modes: auto grayscale, black and white, as edited). Progress, cancel, copy, share. Results display with per-paragraph text direction (RTL for Arabic).
 - PDF export: multi-page, A4 portrait or landscape per page, quality choice (small, balanced, high), share or save. Pages are rendered and written one at a time, so large projects are not held in memory.
 - Room database with a migration from v1 to v2 (existing projects are kept).
 
 ## Models (all bundled in the APK, no downloads)
 | File in APK (assets/) | What | Size | Licence |
 |---|---|---|---|
+| `ppocr/ppocr_det_v5_mobile.onnx` | PaddleOCR PP-OCRv5 mobile text detector (ONNX) | 4,826,518 B | Apache-2.0 |
+| `ppocr/ppocr_rec_arabic_v5_mobile.onnx` | PaddleOCR PP-OCRv5 mobile Arabic recogniser (also reads Latin text and digits) | 7,998,947 B | Apache-2.0 |
+| `ppocr/ppocr_arabic_dict.txt` | Its character list | 2,368 B | Apache-2.0 |
 | `tessdata_fast/eng.traineddata` | Tesseract English model (tessdata_fast) | 4,113,088 B | Apache-2.0 |
 | `tessdata_fast/ara.traineddata` | Tesseract Arabic model (tessdata_fast) | 1,432,056 B | Apache-2.0 |
 | `uvdoc/uvdoc_grid.onnx` | UVDoc document-unwarping network, cut before its final GridSample so it outputs the sampling grid (made by `tools/make_uvdoc_grid.py`) | 31,683,860 B | Apache-2.0 (derived from UVDoc) |
