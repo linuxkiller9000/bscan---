@@ -1,0 +1,36 @@
+name: Build debug APK and publish release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Unit tests and debug build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk BScan-${GITHUB_REF_NAME}-debug.apk
+          cat > notes.md <<'NOTES'
+          Debug-signed APK (arm64-v8a), fully offline, no INTERNET permission.
+          Built by GitHub Actions after 46 JVM unit tests passed.
+          NOT tested on a real device yet (camera, OCR speed and UVDoc on a Realme 5 Pro are unverified). See the checklist in the README.
+          Bundled models: Tesseract eng and ara (tessdata_fast), UVDoc grid model. All Apache-2.0.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "BScan-${GITHUB_REF_NAME}-debug.apk" --title "BScan $GITHUB_REF_NAME (debug APK)" --notes-file notes.md
