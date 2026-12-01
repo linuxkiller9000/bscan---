@@ -72,7 +72,7 @@ interface ProjectDao {
     @Query("DELETE FROM pages WHERE id = :pageId")
     suspend fun deletePage(pageId: String)
 
-    @Query("UPDATE pages SET original_file_path = :path, thumbnail_file_path = :thumb, width_px = :w, height_px = :h, file_size_bytes = :size, mime_type = :mime, rotation_degrees = 0, filter = 'ORIGINAL', brightness = 0, contrast = 1, crop_quad = NULL, ai_dewarp = 0, ocr_text = NULL, ocr_language = NULL, edited_text = NULL WHERE id = :pageId")
+    @Query("UPDATE pages SET original_file_path = :path, thumbnail_file_path = :thumb, width_px = :w, height_px = :h, file_size_bytes = :size, mime_type = :mime, rotation_degrees = 0, filter = 'ORIGINAL', brightness = 0, contrast = 1, crop_quad = NULL, ai_dewarp = 0, ocr_text = NULL, ocr_language = NULL, edited_text = NULL, ocr_confidence = NULL, ocr_previous_text = NULL WHERE id = :pageId")
     suspend fun replaceOriginal(pageId: String, path: String, thumb: String?, w: Int, h: Int, size: Long, mime: String)
 
     @Transaction

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -26,8 +27,8 @@ interface ProjectRepository {
     fun observeAllProjects(): Flow<List<ScanProject>>
     fun observeRecentProjects(limit: Int = 5): Flow<List<ScanProject>>
     fun observeProject(projectId: String): Flow<ScanProject?>
-    suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ScanProject>
-    suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<Int>
+    suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ImportSummary>
+    suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<ImportSummary>
     suspend fun renameProject(projectId: String, newName: String)
     suspend fun deleteProject(projectId: String)
     suspend fun getStorageUsage(): StorageUsageSummary
@@ -46,6 +47,12 @@ interface ProjectRepository {
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
     suspend fun deletePage(pageId: String)
 }
+
+/**
+ * How much of an image import landed. [skipped] counts selected images that could not be read
+ * (unreadable or cloud-only files, revoked permissions); those must not cost the whole import.
+ */
+data class ImportSummary(val imported: Int, val skipped: Int = 0, val projectId: String? = null)
 
 class LocalProjectRepository(
     private val projectDao: ProjectDao,
@@ -68,7 +75,7 @@ class LocalProjectRepository(
         return projectDao.observeProjectWithPages(projectId).map { it?.toDomain() }
     }
 
-    override suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ScanProject> =
+    override suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ImportSummary> =
         withContext(Dispatchers.IO) {
             if (uris.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("No images selected"))
@@ -77,14 +84,21 @@ class LocalProjectRepository(
             val projectId = UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
             val importedPages = mutableListOf<PageEntity>()
+            var skipped = 0
 
             try {
-                uris.forEachIndexed { index, uri ->
-                    val asset = fileManager.copyUriToImmutableOriginal(projectId, uri)
+                uris.forEach { uri ->
+                    // One unreadable pick must not throw away the rest of the selection.
+                    val asset = try {
+                        fileManager.copyUriToImmutableOriginal(projectId, uri)
+                    } catch (t: Throwable) {
+                        skipped++
+                        return@forEach
+                    }
                     importedPages += PageEntity(
                         id = UUID.randomUUID().toString(),
                         projectId = projectId,
-                        pageOrder = index,
+                        pageOrder = importedPages.size,
                         displayName = asset.displayName,
                         originalFilePath = asset.originalFile.absolutePath,
                         thumbnailFilePath = asset.thumbnailFile?.absolutePath,
@@ -94,6 +108,11 @@ class LocalProjectRepository(
                         mimeType = asset.mimeType,
                         createdAtEpochMs = now,
                     )
+                }
+
+                if (importedPages.isEmpty()) {
+                    fileManager.deleteProjectFiles(projectId)
+                    return@withContext Result.failure(IOException("None of the selected images could be read"))
                 }
 
                 val defaultName = buildDefaultProjectName(now)
@@ -108,14 +127,14 @@ class LocalProjectRepository(
                 projectDao.insertPages(importedPages)
 
                 val created = ProjectWithPages(projectEntity, importedPages).toDomain()
-                Result.success(created)
+                Result.success(ImportSummary(importedPages.size, skipped, created.id))
             } catch (t: Throwable) {
                 fileManager.deleteProjectFiles(projectId)
                 Result.failure(t)
             }
         }
 
-    override suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<Int> =
+    override suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<ImportSummary> =
         withContext(Dispatchers.IO) {
             if (uris.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("No images selected"))
@@ -127,14 +146,21 @@ class LocalProjectRepository(
             val startOrder = projectDao.getMaxPageOrder(existing.project.id) + 1
             val now = System.currentTimeMillis()
             val newPages = mutableListOf<PageEntity>()
+            var skipped = 0
 
             try {
-                uris.forEachIndexed { idx, uri ->
-                    val asset = fileManager.copyUriToImmutableOriginal(projectId, uri)
+                uris.forEach { uri ->
+                    // One unreadable pick must not throw away the rest of the selection.
+                    val asset = try {
+                        fileManager.copyUriToImmutableOriginal(projectId, uri)
+                    } catch (t: Throwable) {
+                        skipped++
+                        return@forEach
+                    }
                     newPages += PageEntity(
                         id = UUID.randomUUID().toString(),
                         projectId = projectId,
-                        pageOrder = startOrder + idx,
+                        pageOrder = startOrder + newPages.size,
                         displayName = asset.displayName,
                         originalFilePath = asset.originalFile.absolutePath,
                         thumbnailFilePath = asset.thumbnailFile?.absolutePath,
@@ -146,10 +172,15 @@ class LocalProjectRepository(
                     )
                 }
 
+                if (newPages.isEmpty()) {
+                    return@withContext Result.failure(IOException("None of the selected images could be read"))
+                }
                 projectDao.insertPages(newPages)
                 projectDao.touchProject(projectId, now)
-                Result.success(newPages.size)
+                Result.success(ImportSummary(newPages.size, skipped, projectId))
             } catch (t: Throwable) {
+                // Copied files whose rows were never written would sit in storage forever.
+                newPages.forEach { fileManager.deletePageFiles(it.originalFilePath, it.thumbnailFilePath) }
                 Result.failure(t)
             }
         }

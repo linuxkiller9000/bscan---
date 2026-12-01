@@ -163,6 +163,8 @@
     <string name="export_progress">Writing page %1$d of %2$d…</string>
     <string name="export_ready">PDF ready: %1$s</string>
     <string name="export_pages_size">%1$d pages, %2$s</string>
+    <string name="export_skipped_pages">%1$d pages could not be read and were left out of the PDF. Their files may be missing or damaged.</string>
+    <string name="import_skipped_images">%1$d selected images could not be read and were skipped.</string>
     <string name="export_share">Share</string>
     <string name="export_save">Save to device</string>
     <string name="export_saved">Saved</string>

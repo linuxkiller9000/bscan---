@@ -22,6 +22,8 @@ data class ImportedPreviewUiState(
     val isLoading: Boolean = true,
     val isAddingPages: Boolean = false,
     val errorMessage: String? = null,
+    /** Selected images that could not be read; the rest of the selection still imported. */
+    val skippedImages: Int = 0,
 )
 
 class ImportedPreviewViewModel(
@@ -33,28 +35,32 @@ class ImportedPreviewViewModel(
     private val selectedPageIndex = MutableStateFlow(0)
     private val isAddingPages = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val skippedImages = MutableStateFlow(0)
 
     val uiState: StateFlow<ImportedPreviewUiState> = combine(
-        projectRepository.observeProject(projectId),
-        selectedPageIndex,
-        preferencesStore.preferences,
-        isAddingPages,
-        errorMessage,
-    ) { project, pageIdx, prefs, adding, error ->
-        val safeIndex = if (project == null || project.pages.isEmpty()) {
-            0
-        } else {
-            pageIdx.coerceIn(0, project.pages.lastIndex)
-        }
-        ImportedPreviewUiState(
-            project = project,
-            selectedPageIndex = safeIndex,
-            previewMaxEdgePx = prefs.previewResolutionCap.maxLongEdgePx,
-            isLoading = false,
-            isAddingPages = adding,
-            errorMessage = error,
-        )
-    }.stateIn(
+        combine(
+            projectRepository.observeProject(projectId),
+            selectedPageIndex,
+            preferencesStore.preferences,
+            isAddingPages,
+            errorMessage,
+        ) { project, pageIdx, prefs, adding, error ->
+            val safeIndex = if (project == null || project.pages.isEmpty()) {
+                0
+            } else {
+                pageIdx.coerceIn(0, project.pages.lastIndex)
+            }
+            ImportedPreviewUiState(
+                project = project,
+                selectedPageIndex = safeIndex,
+                previewMaxEdgePx = prefs.previewResolutionCap.maxLongEdgePx,
+                isLoading = false,
+                isAddingPages = adding,
+                errorMessage = error,
+            )
+        },
+        skippedImages,
+    ) { base, skipped -> base.copy(skippedImages = skipped) }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ImportedPreviewUiState(isLoading = true),
@@ -69,12 +75,14 @@ class ImportedPreviewViewModel(
         viewModelScope.launch {
             isAddingPages.value = true
             errorMessage.value = null
+            skippedImages.value = 0
             val previousCount = uiState.value.project?.pages?.size ?: 0
             val result = projectRepository.addImagesToProject(projectId, uris)
             isAddingPages.value = false
             result.fold(
-                onSuccess = { addedCount ->
-                    if (addedCount > 0) {
+                onSuccess = { summary ->
+                    skippedImages.value = summary.skipped
+                    if (summary.imported > 0) {
                         selectedPageIndex.value = previousCount
                     }
                 },
@@ -96,12 +104,15 @@ class ImportedPreviewViewModel(
     fun deletePage(pageId: String) {
         viewModelScope.launch {
             projectRepository.deletePage(pageId)
-            selectedPageIndex.value = (selectedPageIndex.value - 1).coerceAtLeast(0)
+            // Keep the same position: the next page moves into the deleted one's place.
+            // The upper bound is clamped where the list is read.
+            selectedPageIndex.value = selectedPageIndex.value.coerceAtLeast(0)
         }
     }
 
     fun dismissError() {
         errorMessage.value = null
+        skippedImages.value = 0
     }
 
     companion object {

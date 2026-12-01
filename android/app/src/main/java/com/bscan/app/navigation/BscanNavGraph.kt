@@ -1,6 +1,7 @@
 package com.bscan.app.navigation
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -217,11 +219,22 @@ fun BscanRootApp(
                 )
                 val scope = rememberCoroutineScope()
                 val fallbackErr = stringResource(R.string.preview_import_error)
+                val context = LocalContext.current
                 val launchGallery = rememberGalleryImagePicker(
                     onImagesPicked = { uris ->
                         if (targetProjectId != null) {
                             scope.launch {
-                                container.projectRepository.addImagesToProject(targetProjectId, uris)
+                                val added = container.projectRepository.addImagesToProject(targetProjectId, uris)
+                                added.onFailure {
+                                    Toast.makeText(context, R.string.preview_import_error, Toast.LENGTH_LONG).show()
+                                }
+                                added.getOrNull()?.takeIf { it.skipped > 0 }?.let { summary ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.import_skipped_images, summary.skipped),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
                                 navController.popBackStack()
                             }
                         } else {

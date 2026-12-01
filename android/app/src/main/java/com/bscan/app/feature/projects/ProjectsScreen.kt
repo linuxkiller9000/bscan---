@@ -118,6 +118,16 @@ fun ProjectsScreen(
             }
         }
 
+        if (uiState.skippedImages > 0) {
+            item(key = "skipped_images") {
+                Text(
+                    text = stringResource(R.string.import_skipped_images, uiState.skippedImages),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
         if (uiState.isImporting) {
             item(key = "importing") {
                 BscanLoadingRow(label = stringResource(R.string.preview_importing))

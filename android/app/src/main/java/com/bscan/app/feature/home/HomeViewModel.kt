@@ -17,6 +17,8 @@ data class HomeUiState(
     val recentProjects: List<ScanProject> = emptyList(),
     val isImporting: Boolean = false,
     val errorMessage: String? = null,
+    /** Selected images that could not be read; the rest of the selection still imported. */
+    val skippedImages: Int = 0,
 )
 
 class HomeViewModel(
@@ -25,16 +27,19 @@ class HomeViewModel(
 
     private val isImporting = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val skippedImages = MutableStateFlow(0)
 
     val uiState: StateFlow<HomeUiState> = combine(
         projectRepository.observeRecentProjects(limit = 5),
         isImporting,
         errorMessage,
-    ) { recent, importing, error ->
+        skippedImages,
+    ) { recent, importing, error, skipped ->
         HomeUiState(
             recentProjects = recent,
             isImporting = importing,
             errorMessage = error,
+            skippedImages = skipped,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -51,10 +56,14 @@ class HomeViewModel(
         viewModelScope.launch {
             isImporting.value = true
             errorMessage.value = null
+            skippedImages.value = 0
             val result = projectRepository.importImagesAsNewProject(uris)
             isImporting.value = false
             result.fold(
-                onSuccess = { project -> onProjectCreated(project.id) },
+                onSuccess = { summary ->
+                    skippedImages.value = summary.skipped
+                    summary.projectId?.let(onProjectCreated)
+                },
                 onFailure = { err ->
                     errorMessage.value = err.localizedMessage?.takeIf { it.isNotBlank() }
                         ?: fallbackErrorMessage
@@ -69,6 +78,7 @@ class HomeViewModel(
 
     fun dismissError() {
         errorMessage.value = null
+        skippedImages.value = 0
     }
 
     companion object {

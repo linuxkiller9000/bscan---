@@ -11,27 +11,40 @@ import java.io.File
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
-enum class PdfQuality(val maxLongEdgePx: Int, val jpegQuality: Int, val label: String) {
-    SMALL(1240, 60, "Small (about 100 dpi)"),
-    BALANCED(1754, 75, "Balanced (about 150 dpi)"),
-    HIGH(2480, 88, "High (about 210 dpi)"),
+enum class PdfQuality(val maxLongEdgePx: Int, val jpegQuality: Int) {
+    SMALL(1240, 60),
+    BALANCED(1754, 75),
+    HIGH(2480, 88),
 }
 
 class PdfExporter(private val renderer: PageRenderer, private val exportsDir: () -> File) {
 
+    /** What an export produced, including pages that could not be read. */
+    data class Result(val file: File, val pages: Int, val skipped: Int)
+
     /** Renders and writes one page at a time, so at most one full bitmap is in memory. */
-    suspend fun export(project: ScanProject, quality: PdfQuality, onProgress: (done: Int, total: Int) -> Unit): File =
+    suspend fun export(project: ScanProject, quality: PdfQuality, onProgress: (done: Int, total: Int) -> Unit): Result =
         withContext(Dispatchers.IO) {
             if (project.pages.isEmpty()) throw IOException("This project has no pages to export")
             val dir = exportsDir().apply { mkdirs() }
-            val target = File(dir, safeFileName(project.name) + ".pdf")
+            // Name collisions between two projects with the same name would silently overwrite one export.
+            val target = File(dir, exportFileName(project.name, project.id))
+            var skipped = 0
             val temp = File(dir, ".${target.name}.tmp")
             try {
                 PdfWriter(temp.outputStream().buffered()).use { pdf ->
                     project.pages.forEachIndexed { index, page ->
                         coroutineContext.ensureActive()
                         onProgress(index, project.pages.size)
-                        val bmp = renderer.render(page.originalFilePath, page.edits, quality.maxLongEdgePx)
+                        // One unreadable page (file deleted, corrupt image) must not lose the whole PDF.
+                        val bmp = try {
+                            renderer.render(page.originalFilePath, page.edits, quality.maxLongEdgePx)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (t: Throwable) {
+                            skipped++
+                            null
+                        } ?: return@forEachIndexed
                         try {
                             val bos = ByteArrayOutputStream(256 * 1024)
                             if (!bmp.compress(Bitmap.CompressFormat.JPEG, quality.jpegQuality, bos)) {
@@ -45,16 +58,32 @@ class PdfExporter(private val renderer: PageRenderer, private val exportsDir: ()
                     }
                     pdf.finish()
                 }
+                if (skipped == project.pages.size) throw IOException("None of the pages could be read")
                 onProgress(project.pages.size, project.pages.size)
-                if (target.exists()) target.delete()
+                if (target.exists() && !target.delete()) throw IOException("Could not replace the previous PDF")
                 if (!temp.renameTo(target)) throw IOException("Could not save the PDF")
-                target
+                pruneOldExports(dir, target)
+                Result(target, project.pages.size - skipped, skipped)
             } finally {
                 if (temp.exists()) temp.delete()
             }
         }
 
+    /** Exports are copies; keeping every one of them would fill the phone. Keep the newest few. */
+    private fun pruneOldExports(dir: File, keep: File) {
+        val old = dir.listFiles { f -> f.isFile && f.name.endsWith(".pdf") && f.name != keep.name }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        old.drop(MAX_KEPT_EXPORTS - 1).forEach { runCatching { it.delete() } }
+    }
+
     companion object {
+        private const val MAX_KEPT_EXPORTS = 10
+
+        /** Two projects can share a name; the id suffix keeps their PDFs apart instead of overwriting. */
+        fun exportFileName(projectName: String, projectId: String): String =
+            safeFileName(projectName) + "-" + projectId.take(6) + ".pdf"
+
         fun safeFileName(name: String): String {
             val cleaned = name.trim().replace(Regex("[^\\p{L}\\p{N}._ -]"), "_").replace(Regex("\\s+"), " ").take(60).trim('.', ' ')
             return cleaned.ifEmpty { "BScan" }

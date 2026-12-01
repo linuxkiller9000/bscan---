@@ -10,7 +10,9 @@ import androidx.compose.runtime.rememberUpdatedState
 
 @Composable
 fun rememberGalleryImagePicker(
-    maxItems: Int = 20,
+    // The system picker caps how many can be picked at once; 100 lets a whole document be
+    // selected in one go instead of silently stopping at 20.
+    maxItems: Int = 100,
     onImagesPicked: (List<Uri>) -> Unit,
     onPickerUnavailable: () -> Unit = {},
 ): () -> Unit {

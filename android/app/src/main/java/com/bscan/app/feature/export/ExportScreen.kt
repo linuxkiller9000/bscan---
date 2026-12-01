@@ -48,7 +48,9 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
         val file = ui.file
         if (uri != null && file != null) {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                val out = context.contentResolver.openOutputStream(uri)
+                    ?: throw java.io.IOException("The chosen folder did not accept the file")
+                out.use { o -> file.inputStream().use { it.copyTo(o) } }
                 Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
             } catch (t: Throwable) {
                 viewModel.reportError(t.localizedMessage ?: t.toString())
@@ -100,13 +102,23 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
             ui.error?.let { Text(stringResource(R.string.export_error, it), color = MaterialTheme.colorScheme.error) }
             ui.file?.let { file ->
                 Text(stringResource(R.string.export_ready, file.name), style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.export_pages_size, pageCount, Formatter.formatShortFileSize(context, file.length())), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.export_pages_size, ui.exportedPages, Formatter.formatShortFileSize(context, file.length())),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (ui.skippedPages > 0) {
+                    Text(
+                        stringResource(R.string.export_skipped_pages, ui.skippedPages),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(shape = MaterialTheme.shapes.small, onClick = {
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = android.content.ClipData.newRawUri(null, uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         context.startActivity(Intent.createChooser(send, null))

@@ -218,6 +218,14 @@ fun ImportedPreviewScreen(
                         )
                     }
 
+                    if (uiState.skippedImages > 0) {
+                        Text(
+                            text = stringResource(R.string.import_skipped_images, uiState.skippedImages),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+
                     if (uiState.isAddingPages) {
                         BscanLoadingRow(label = stringResource(R.string.preview_importing))
                     }
