@@ -13,8 +13,11 @@ android {
         applicationId = "com.bscan.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-m1"
+        versionCode = 2
+        versionName = "0.2.0"
+
+        // Realme 5 Pro is arm64. Dropping 32-bit and x86 keeps the APK about 3x smaller.
+        ndk { abiFilters += listOf("arm64-v8a") }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -46,7 +49,19 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        // Models live in /models (single source of truth). Only the files below are shipped.
+        getByName("main").assets.srcDir(rootProject.file("../models"))
+    }
+
+    androidResources {
+        noCompress += listOf("onnx")
+        // Ship the derived grid model only, not the 31 MB unmodified export it was cut from.
+        ignoreAssetsPattern = "!.svn:!.git:.*:!CVS:!thumbs.db:!picasa.ini:uvdoc.onnx"
+    }
+
     packaging {
+        jniLibs { useLegacyPackaging = false }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -80,9 +95,17 @@ dependencies {
     implementation(libs.androidx.exifinterface)
     implementation(libs.kotlinx.coroutines.android)
 
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.onnxruntime.android)
+    implementation(libs.tesseract4android)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
+

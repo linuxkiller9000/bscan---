@@ -7,6 +7,12 @@ import com.bscan.app.core.data.repository.LocalProjectRepository
 import com.bscan.app.core.data.repository.ProjectRepository
 import com.bscan.app.core.data.storage.AppFileManager
 import com.bscan.app.core.data.storage.SampledBitmapLoader
+import com.bscan.app.export.PdfExporter
+import com.bscan.app.models.ModelStore
+import com.bscan.app.ocr.OcrEngine
+import com.bscan.app.ocr.TesseractOcrEngine
+import com.bscan.app.processing.PageRenderer
+import com.bscan.app.processing.UvDocCorrector
 
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
@@ -15,6 +21,12 @@ class AppContainer(context: Context) {
     val fileManager: AppFileManager by lazy { AppFileManager(appContext) }
     val bitmapLoader: SampledBitmapLoader by lazy { SampledBitmapLoader() }
     val preferencesStore: PreferencesStore by lazy { PreferencesStore(appContext) }
+
+    val modelStore: ModelStore by lazy { ModelStore(appContext) }
+    val corrector: UvDocCorrector by lazy { UvDocCorrector(modelStore) }
+    val pageRenderer: PageRenderer by lazy { PageRenderer(corrector) }
+    val ocrEngine: OcrEngine by lazy { TesseractOcrEngine(appContext, modelStore) }
+    val pdfExporter: PdfExporter by lazy { PdfExporter(pageRenderer) { fileManager.exportsDir } }
 
     val projectRepository: ProjectRepository by lazy {
         LocalProjectRepository(

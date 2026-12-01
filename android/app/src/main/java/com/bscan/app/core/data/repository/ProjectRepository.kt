@@ -6,13 +6,17 @@ import com.bscan.app.core.data.db.ProjectDao
 import com.bscan.app.core.data.db.ProjectEntity
 import com.bscan.app.core.data.db.ProjectWithPages
 import com.bscan.app.core.data.storage.AppFileManager
+import com.bscan.app.core.model.PageEdits
+import com.bscan.app.core.model.ScanFilter
 import com.bscan.app.core.model.ScanPage
+import com.bscan.app.processing.Quad
 import com.bscan.app.core.model.ScanProject
 import com.bscan.app.core.model.StorageUsageSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -28,6 +32,15 @@ interface ProjectRepository {
     suspend fun deleteProject(projectId: String)
     suspend fun getStorageUsage(): StorageUsageSummary
     suspend fun clearPreviewCache()
+
+    /** Adds one camera capture. Creates a new project when [projectId] is null. Returns the project id. */
+    suspend fun addCapturedPage(projectId: String?, file: File): Result<String>
+    suspend fun retakePage(pageId: String, file: File): Result<Unit>
+    suspend fun updateEdits(pageId: String, edits: PageEdits)
+    suspend fun updatePageThumbnail(pageId: String, thumbnail: File)
+    suspend fun saveOcrResult(pageId: String, text: String?, language: String?)
+    suspend fun movePage(projectId: String, pageId: String, delta: Int)
+    suspend fun deletePage(pageId: String)
 }
 
 class LocalProjectRepository(
@@ -156,6 +169,100 @@ class LocalProjectRepository(
         fileManager.clearPreviewCache()
     }
 
+    override suspend fun addCapturedPage(projectId: String?, file: File): Result<String> =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val id = projectId ?: UUID.randomUUID().toString()
+            try {
+                val existing = projectId?.let { projectDao.getProjectWithPages(it) }
+                if (projectId != null && existing == null) {
+                    file.delete()
+                    return@withContext Result.failure(IllegalStateException("Project no longer exists"))
+                }
+                val order = if (existing != null) projectDao.getMaxPageOrder(id) + 1 else 0
+                val asset = fileManager.importLocalFile(id, file, "Scan ${order + 1}")
+                val page = asset.toPage(id, order, now)
+                if (existing == null) {
+                    projectDao.insertProject(ProjectEntity(id, buildDefaultProjectName(now), now, now))
+                    projectDao.insertPages(listOf(page))
+                } else {
+                    projectDao.insertPages(listOf(page))
+                    projectDao.touchProject(id, now)
+                }
+                Result.success(id)
+            } catch (t: Throwable) {
+                if (projectId == null) fileManager.deleteProjectFiles(id)
+                Result.failure(t)
+            }
+        }
+
+    override suspend fun retakePage(pageId: String, file: File): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val page = projectDao.getPage(pageId)
+                ?: return@withContext Result.failure(IllegalStateException("Page no longer exists"))
+            val asset = fileManager.importLocalFile(page.projectId, file, page.displayName)
+            projectDao.replaceOriginal(
+                pageId, asset.originalFile.absolutePath, asset.thumbnailFile?.absolutePath,
+                asset.widthPx, asset.heightPx, asset.fileSizeBytes, asset.mimeType,
+            )
+            projectDao.touchProject(page.projectId, System.currentTimeMillis())
+            fileManager.deletePageFiles(page.originalFilePath, page.thumbnailFilePath)
+            Result.success(Unit)
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    override suspend fun updateEdits(pageId: String, edits: PageEdits) {
+        val page = projectDao.getPage(pageId) ?: return
+        projectDao.updateEdits(
+            pageId, edits.rotationDegrees, edits.filter.name, edits.brightness, edits.contrast,
+            edits.crop?.takeUnless { it.isFullFrame }?.serialize(), edits.aiDewarp,
+        )
+        projectDao.touchProject(page.projectId, System.currentTimeMillis())
+    }
+
+    override suspend fun updatePageThumbnail(pageId: String, thumbnail: File) {
+        val page = projectDao.getPage(pageId) ?: return
+        val old = page.thumbnailFilePath
+        projectDao.updateThumbnail(pageId, thumbnail.absolutePath)
+        if (old != null && old != thumbnail.absolutePath) fileManager.deletePageFiles(null, old)
+    }
+
+    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?) {
+        projectDao.updateOcr(pageId, text, language)
+    }
+
+    override suspend fun movePage(projectId: String, pageId: String, delta: Int) {
+        val ids = projectDao.getPages(projectId).map { it.id }.toMutableList()
+        val from = ids.indexOf(pageId)
+        val to = (from + delta).coerceIn(0, (ids.size - 1).coerceAtLeast(0))
+        if (from < 0 || from == to) return
+        ids.add(to, ids.removeAt(from))
+        projectDao.reorder(projectId, ids, System.currentTimeMillis())
+    }
+
+    override suspend fun deletePage(pageId: String) {
+        val page = projectDao.getPage(pageId) ?: return
+        projectDao.deletePage(pageId)
+        fileManager.deletePageFiles(page.originalFilePath, page.thumbnailFilePath)
+        projectDao.reorder(page.projectId, projectDao.getPages(page.projectId).map { it.id }, System.currentTimeMillis())
+    }
+
+    private fun AppFileManager.ImportedImageAsset.toPage(projectId: String, order: Int, now: Long) = PageEntity(
+        id = UUID.randomUUID().toString(),
+        projectId = projectId,
+        pageOrder = order,
+        displayName = displayName,
+        originalFilePath = originalFile.absolutePath,
+        thumbnailFilePath = thumbnailFile?.absolutePath,
+        widthPx = widthPx,
+        heightPx = heightPx,
+        fileSizeBytes = fileSizeBytes,
+        mimeType = mimeType,
+        createdAtEpochMs = now,
+    )
+
     private fun buildDefaultProjectName(epochMs: Long): String {
         val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
         return "Scan ${formatter.format(Date(epochMs))}"
@@ -175,6 +282,16 @@ class LocalProjectRepository(
                 fileSizeBytes = entity.fileSizeBytes,
                 mimeType = entity.mimeType,
                 createdAtEpochMs = entity.createdAtEpochMs,
+                edits = PageEdits(
+                    rotationDegrees = entity.rotationDegrees,
+                    filter = runCatching { ScanFilter.valueOf(entity.filter) }.getOrDefault(ScanFilter.ORIGINAL),
+                    brightness = entity.brightness,
+                    contrast = entity.contrast,
+                    crop = Quad.parse(entity.cropQuad),
+                    aiDewarp = entity.aiDewarp,
+                ),
+                ocrText = entity.ocrText,
+                ocrLanguage = entity.ocrLanguage,
             )
         }
         val coverPath = orderedPages.firstOrNull()?.thumbnailFilePath

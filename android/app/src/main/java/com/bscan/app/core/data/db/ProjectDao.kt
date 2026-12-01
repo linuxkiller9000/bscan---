@@ -43,4 +43,34 @@ interface ProjectDao {
 
     @Query("DELETE FROM projects WHERE id = :projectId")
     suspend fun deleteProjectById(projectId: String)
+
+    @Query("SELECT * FROM pages WHERE id = :pageId LIMIT 1")
+    suspend fun getPage(pageId: String): PageEntity?
+
+    @Query("SELECT * FROM pages WHERE project_id = :projectId ORDER BY page_order")
+    suspend fun getPages(projectId: String): List<PageEntity>
+
+    @Query("UPDATE pages SET rotation_degrees = :rotation, filter = :filter, brightness = :brightness, contrast = :contrast, crop_quad = :cropQuad, ai_dewarp = :aiDewarp WHERE id = :pageId")
+    suspend fun updateEdits(pageId: String, rotation: Int, filter: String, brightness: Float, contrast: Float, cropQuad: String?, aiDewarp: Boolean)
+
+    @Query("UPDATE pages SET ocr_text = :text, ocr_language = :language WHERE id = :pageId")
+    suspend fun updateOcr(pageId: String, text: String?, language: String?)
+
+    @Query("UPDATE pages SET thumbnail_file_path = :path WHERE id = :pageId")
+    suspend fun updateThumbnail(pageId: String, path: String?)
+
+    @Query("UPDATE pages SET page_order = :order WHERE id = :pageId")
+    suspend fun setPageOrder(pageId: String, order: Int)
+
+    @Query("DELETE FROM pages WHERE id = :pageId")
+    suspend fun deletePage(pageId: String)
+
+    @Query("UPDATE pages SET original_file_path = :path, thumbnail_file_path = :thumb, width_px = :w, height_px = :h, file_size_bytes = :size, mime_type = :mime, rotation_degrees = 0, filter = 'ORIGINAL', brightness = 0, contrast = 1, crop_quad = NULL, ai_dewarp = 0, ocr_text = NULL, ocr_language = NULL WHERE id = :pageId")
+    suspend fun replaceOriginal(pageId: String, path: String, thumb: String?, w: Int, h: Int, size: Long, mime: String)
+
+    @Transaction
+    suspend fun reorder(projectId: String, orderedIds: List<String>, now: Long) {
+        orderedIds.forEachIndexed { index, id -> setPageOrder(id, index) }
+        touchProject(projectId, now)
+    }
 }

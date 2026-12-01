@@ -4,13 +4,15 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         ProjectEntity::class,
         PageEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class BscanDatabase : RoomDatabase() {
@@ -19,12 +21,26 @@ abstract class BscanDatabase : RoomDatabase() {
     companion object {
         private const val DATABASE_NAME = "bscan_offline.db"
 
+        /** v1 -> v2: adds the non-destructive edit recipe and OCR result columns. Existing pages keep their data. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pages ADD COLUMN rotation_degrees INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE pages ADD COLUMN filter TEXT NOT NULL DEFAULT 'ORIGINAL'")
+                db.execSQL("ALTER TABLE pages ADD COLUMN brightness REAL NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE pages ADD COLUMN contrast REAL NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE pages ADD COLUMN crop_quad TEXT")
+                db.execSQL("ALTER TABLE pages ADD COLUMN ai_dewarp INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE pages ADD COLUMN ocr_text TEXT")
+                db.execSQL("ALTER TABLE pages ADD COLUMN ocr_language TEXT")
+            }
+        }
+
         fun create(context: Context): BscanDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 BscanDatabase::class.java,
                 DATABASE_NAME,
-            ).build()
+            ).addMigrations(MIGRATION_1_2).build()
         }
     }
 }

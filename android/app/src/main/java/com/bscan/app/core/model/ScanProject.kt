@@ -22,4 +22,7 @@ data class ScanPage(
     val fileSizeBytes: Long,
     val mimeType: String,
     val createdAtEpochMs: Long,
+    val edits: PageEdits = PageEdits.NONE,
+    val ocrText: String? = null,
+    val ocrLanguage: String? = null,
 )

@@ -59,6 +59,22 @@ data class PageEntity(
     val mimeType: String,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long,
+    @ColumnInfo(name = "rotation_degrees", defaultValue = "0")
+    val rotationDegrees: Int = 0,
+    @ColumnInfo(name = "filter", defaultValue = "'ORIGINAL'")
+    val filter: String = "ORIGINAL",
+    @ColumnInfo(name = "brightness", defaultValue = "0")
+    val brightness: Float = 0f,
+    @ColumnInfo(name = "contrast", defaultValue = "1")
+    val contrast: Float = 1f,
+    @ColumnInfo(name = "crop_quad")
+    val cropQuad: String? = null,
+    @ColumnInfo(name = "ai_dewarp", defaultValue = "0")
+    val aiDewarp: Boolean = false,
+    @ColumnInfo(name = "ocr_text")
+    val ocrText: String? = null,
+    @ColumnInfo(name = "ocr_language")
+    val ocrLanguage: String? = null,
 )
 
 data class ProjectWithPages(

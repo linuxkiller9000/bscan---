@@ -32,6 +32,35 @@ class AppFileManager(private val context: Context) {
         val mimeType: String,
     )
 
+    /** Imports a file the app itself produced (camera capture). The source file is consumed. */
+    suspend fun importLocalFile(projectId: String, file: File, displayName: String): ImportedImageAsset =
+        withContext(Dispatchers.IO) {
+            try {
+                importStream(projectId, "image/jpeg", displayName) { file.inputStream() }
+            } finally {
+                file.delete()
+            }
+        }
+
+    /** Removes files that belong to one page (original, thumbnail). */
+    suspend fun deletePageFiles(originalPath: String?, thumbnailPath: String?) = withContext(Dispatchers.IO) {
+        listOfNotNull(originalPath, thumbnailPath).forEach { path ->
+            val f = File(path)
+            if (f.exists()) { f.setWritable(true); f.delete() }
+        }
+    }
+
+    /** Writes a new thumbnail JPEG for a page from an already-rendered bitmap. */
+    suspend fun writeThumbnail(projectId: String, pageId: String, bitmap: Bitmap): File = withContext(Dispatchers.IO) {
+        val dir = File(File(projectsRootDir, projectId), "thumbnails").apply { mkdirs() }
+        val target = File(dir, "$pageId-${System.currentTimeMillis()}.jpg")
+        FileOutputStream(target).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        target
+    }
+
+    val exportsDir: File
+        get() = File(context.filesDir, "exports").apply { mkdirs() }
+
     suspend fun copyUriToImmutableOriginal(
         projectId: String,
         sourceUri: Uri,
@@ -39,6 +68,17 @@ class AppFileManager(private val context: Context) {
         val resolver = context.contentResolver
         val mimeType = resolver.getType(sourceUri) ?: "image/jpeg"
         val displayName = queryDisplayName(sourceUri) ?: "Imported page"
+        importStream(projectId, mimeType, displayName) {
+            resolver.openInputStream(sourceUri) ?: throw IOException("Unable to open image stream for URI")
+        }
+    }
+
+    private fun importStream(
+        projectId: String,
+        mimeType: String,
+        displayName: String,
+        open: () -> java.io.InputStream,
+    ): ImportedImageAsset {
         val extension = extensionForMimeType(mimeType)
 
         val projectDir = File(projectsRootDir, projectId).apply { mkdirs() }
@@ -50,8 +90,7 @@ class AppFileManager(private val context: Context) {
         val targetFile = File(originalsDir, "$uniqueId.$extension")
 
         try {
-            val inputStream = resolver.openInputStream(sourceUri)
-                ?: throw IOException("Unable to open image stream for URI")
+            val inputStream = open()
 
             inputStream.use { input ->
                 FileOutputStream(tempFile).use { output ->
@@ -88,7 +127,7 @@ class AppFileManager(private val context: Context) {
                 exifOrientation = dimensions.exifOrientation,
             )
 
-            ImportedImageAsset(
+            return ImportedImageAsset(
                 displayName = displayName,
                 originalFile = targetFile,
                 thumbnailFile = thumbnailFile,

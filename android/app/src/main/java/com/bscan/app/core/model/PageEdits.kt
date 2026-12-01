@@ -1,0 +1,30 @@
+package com.bscan.app.core.model
+
+import com.bscan.app.processing.Quad
+
+enum class ScanFilter(val label: String) {
+    ORIGINAL("Original"),
+    GRAYSCALE("Grayscale"),
+    BLACK_WHITE("B&W document"),
+}
+
+/** Non-destructive edit recipe. The original file is never modified; this is applied on render. */
+data class PageEdits(
+    val rotationDegrees: Int = 0,
+    val filter: ScanFilter = ScanFilter.ORIGINAL,
+    val brightness: Float = 0f,   // -0.5 .. 0.5
+    val contrast: Float = 1f,     // 0.5 .. 2.0
+    val crop: Quad? = null,       // null = full frame
+    val aiDewarp: Boolean = false, // UVDoc flattening; takes precedence over crop
+) {
+    val isIdentity: Boolean
+        get() = rotationDegrees % 360 == 0 && filter == ScanFilter.ORIGINAL && brightness == 0f &&
+            contrast == 1f && (crop == null || crop.isFullFrame) && !aiDewarp
+
+    fun rotatedRight(): PageEdits = copy(rotationDegrees = (rotationDegrees + 90) % 360)
+    fun rotatedLeft(): PageEdits = copy(rotationDegrees = (rotationDegrees + 270) % 360)
+
+    companion object {
+        val NONE = PageEdits()
+    }
+}
