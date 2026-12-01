@@ -63,6 +63,7 @@ import com.bscan.app.core.model.PageTemplate
 import com.bscan.app.core.model.ScanPage
 import com.bscan.app.ocr.OcrEngineChoice
 import com.bscan.app.ocr.OcrLanguageChoice
+import com.bscan.app.ocr.PaddleScript
 import com.bscan.app.processing.OcrPrepMode
 import kotlin.math.roundToInt
 
@@ -217,6 +218,25 @@ private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boole
         }
         if (ui.engine == OcrEngineChoice.PADDLE) {
             Text(stringResource(R.string.ocr_engine_paddle_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ocr_script), style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PaddleScript.entries.forEach { s ->
+                    FilterChip(
+                        selected = ui.script == s,
+                        enabled = !ui.running,
+                        onClick = { viewModel.setScript(s) },
+                        label = {
+                            Text(
+                                when (s) {
+                                    PaddleScript.ARABIC -> stringResource(R.string.ocr_script_arabic)
+                                    PaddleScript.LATIN -> stringResource(R.string.ocr_script_latin)
+                                    PaddleScript.AUTO -> stringResource(R.string.ocr_script_auto)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
         }
         if (ui.engine == OcrEngineChoice.TESSERACT) {
             Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)

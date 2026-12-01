@@ -72,6 +72,41 @@ object LineGrouper {
         return lines.map { l -> l.sortedBy { it.x0 } }.sortedBy { l -> l.map { it.centerY }.average() }
     }
 
+    /**
+     * Reading order for pages with more than one column of text (textbooks, exam sheets, answer keys).
+     * Boxes are clustered into columns by horizontal extent, columns are ordered left to right, and
+     * inside a column lines run top to bottom. A single-column page comes out exactly as [group] would.
+     */
+    fun groupInColumns(boxes: List<TextBox>): List<List<TextBox>> {
+        if (boxes.size < 4) return group(boxes)
+        val columns = ArrayList<MutableList<TextBox>>()
+        for (b in boxes.sortedBy { it.x0 }) {
+            val col = columns.firstOrNull { c ->
+                val x0 = c.minOf { it.x0 }; val x1 = c.maxOf { it.x1 }
+                min(b.x1, x1) - max(b.x0, x0) > 0.5f * b.width
+            }
+            if (col != null) col += b else columns += mutableListOf(b)
+        }
+        // A heading spanning the page can seed its own column; merge columns that sit on top of each other.
+        var merged = true
+        while (merged) {
+            merged = false
+            outer@ for (i in columns.indices) {
+                for (j in i + 1 until columns.size) {
+                    val a0 = columns[i].minOf { it.x0 }; val a1 = columns[i].maxOf { it.x1 }
+                    val b0 = columns[j].minOf { it.x0 }; val b1 = columns[j].maxOf { it.x1 }
+                    val overlap = min(a1, b1) - max(a0, b0)
+                    if (overlap > 0.6f * min(a1 - a0, b1 - b0)) {
+                        columns[i].addAll(columns[j]); columns.removeAt(j); merged = true
+                        break@outer
+                    }
+                }
+            }
+        }
+        columns.sortBy { c -> c.minOf { it.x0 } }
+        return columns.flatMap { group(it) }
+    }
+
     /** True when the gap above this line is large compared with normal line spacing (a new paragraph). */
     fun paragraphBreaks(lines: List<List<TextBox>>): BooleanArray {
         val out = BooleanArray(lines.size)

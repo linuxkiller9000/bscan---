@@ -13,6 +13,7 @@ import com.bscan.app.ocr.OcrException
 import com.bscan.app.ocr.OcrLanguageChoice
 import com.bscan.app.ocr.OcrResult
 import com.bscan.app.ocr.OcrTextCleaner
+import com.bscan.app.ocr.PaddleScript
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -25,25 +26,46 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Offline PaddleOCR PP-OCRv5 (mobile): a text detector plus an Arabic recognition model that also reads
- * Latin text and digits. Runs on the ONNX Runtime already in the app. Sessions are created per call and
- * closed again, so the ~13 MB of weights are not kept in memory between pages.
+ * Offline PaddleOCR PP-OCRv5 (mobile): a text detector plus two recognition models, Arabic and Latin.
+ * Runs on the ONNX Runtime already in the app. Sessions are created per call and closed again, so the
+ * weights are not kept in memory between pages.
  */
 class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
 
-    override suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, onProgress: (Int) -> Unit): OcrResult =
+    override suspend fun recognize(
+        bitmap: Bitmap,
+        language: OcrLanguageChoice,
+        script: PaddleScript,
+        onProgress: (Int) -> Unit,
+    ): OcrResult =
         withContext(Dispatchers.Default) {
             val detFile: java.io.File; val recFile: java.io.File; val dictFile: java.io.File
+            var recFile2: java.io.File? = null; var dictFile2: java.io.File? = null
             try {
                 detFile = store.ensure(BundledModel.PPOCR_DET)
-                recFile = store.ensure(BundledModel.PPOCR_REC_AR)
-                dictFile = store.ensure(BundledModel.PPOCR_DICT)
+                when (script) {
+                    PaddleScript.LATIN -> {
+                        recFile = store.ensure(BundledModel.PPOCR_REC_LATIN)
+                        dictFile = store.ensure(BundledModel.PPOCR_DICT_LATIN)
+                    }
+                    PaddleScript.ARABIC -> {
+                        recFile = store.ensure(BundledModel.PPOCR_REC_AR)
+                        dictFile = store.ensure(BundledModel.PPOCR_DICT)
+                    }
+                    PaddleScript.AUTO -> {
+                        recFile = store.ensure(BundledModel.PPOCR_REC_AR)
+                        dictFile = store.ensure(BundledModel.PPOCR_DICT)
+                        recFile2 = store.ensure(BundledModel.PPOCR_REC_LATIN)
+                        dictFile2 = store.ensure(BundledModel.PPOCR_DICT_LATIN)
+                    }
+                }
             } catch (e: ModelIntegrityException) {
                 throw OcrException(e.message ?: "OCR model is damaged", e)
             } catch (e: Exception) {
                 throw OcrException("Could not prepare OCR models: ${e.message}", e)
             }
             val dict = dictFile.readText(Charsets.UTF_8).split('\n')
+            val dict2 = dictFile2?.readText(Charsets.UTF_8)?.split('\n')
             val env = OrtEnvironment.getEnvironment()
             val opts = OrtSession.SessionOptions().apply {
                 setIntraOpNumThreads(4)
@@ -51,13 +73,15 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             }
             var det: OrtSession? = null
             var rec: OrtSession? = null
+            var rec2: OrtSession? = null
             try {
                 det = env.createSession(detFile.absolutePath, opts)
                 rec = env.createSession(recFile.absolutePath, opts)
+                if (recFile2 != null) rec2 = env.createSession(recFile2.absolutePath, opts)
                 onProgress(5)
                 val boxes = detect(env, det, bitmap)
                 currentCoroutineContext().ensureActive()
-                val lines = LineGrouper.group(boxes)
+                val lines = LineGrouper.groupInColumns(boxes)
                 val breaks = LineGrouper.paragraphBreaks(lines)
                 val text = StringBuilder()
                 var confSum = 0f; var confN = 0
@@ -65,8 +89,15 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                     currentCoroutineContext().ensureActive()
                     val parts = line.map { b ->
                         val (t, c) = recognizeBox(env, rec, bitmap, b, dict)
-                        if (t.isNotBlank()) { confSum += c; confN++ }
-                        t
+                        // AUTO: the second model gets a say only when it is more sure of its own reading.
+                        val (best, conf) = if (rec2 != null && dict2 != null) {
+                            val (t2, c2) = recognizeBox(env, rec2, bitmap, b, dict2)
+                            if (c2 > c) t2 to c2 else t to c
+                        } else {
+                            t to c
+                        }
+                        if (best.isNotBlank()) { confSum += conf; confN++ }
+                        best
                     }.filter { it.isNotBlank() }
                     if (parts.isNotEmpty()) {
                         if (text.isNotEmpty()) text.append(if (breaks[li]) "\n\n" else "\n")
@@ -85,6 +116,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             } finally {
                 runCatching { det?.close() }
                 runCatching { rec?.close() }
+                runCatching { rec2?.close() }
                 runCatching { opts.close() }
             }
         }

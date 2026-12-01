@@ -14,6 +14,8 @@ enum class BundledModel(val assetPath: String, val fileName: String, val sha256:
     PPOCR_DET("ppocr/ppocr_det_v5_mobile.onnx", "ppocr_det_v5_mobile.onnx", "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d", 4_826_518L),
     PPOCR_REC_AR("ppocr/ppocr_rec_arabic_v5_mobile.onnx", "ppocr_rec_arabic_v5_mobile.onnx", "799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110", 7_998_947L),
     PPOCR_DICT("ppocr/ppocr_arabic_dict.txt", "ppocr_arabic_dict.txt", "8f239c13f6c8b1bdf15f332a65a05002ddd4d99b9286a4bfaf6f0327c36ebbec", 2_368L),
+    PPOCR_REC_LATIN("ppocr/ppocr_rec_latin_v5_mobile.onnx", "ppocr_rec_latin_v5_mobile.onnx", "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498", 8_042_023L),
+    PPOCR_DICT_LATIN("ppocr/ppocr_latin_dict.txt", "ppocr_latin_dict.txt", "c3ab00106e4a4d151a8575b1129b91901a68a35b79a81fd63faab00418b87d75", 2_615L),
     UVDOC_GRID("uvdoc/uvdoc_grid.onnx", "uvdoc_grid.onnx", "e50d22315afd559ce3274615a6f69a48cc3a63174aa6f7d8acb83e55ca6615a7", 31_683_860L),
 }
 

@@ -204,4 +204,8 @@
     <string name="ocr_export_ready">المستند جاهز: %1$s</string>
     <string name="ocr_export_error">تعذّر كتابة المستند: %1$s</string>
     <string name="ocr_export_share">مشاركة PDF</string>
+    <string name="ocr_script">لغة النص</string>
+    <string name="ocr_script_arabic">العربية</string>
+    <string name="ocr_script_latin">لاتينية / أوروبية</string>
+    <string name="ocr_script_auto">الاثنان (أبطأ)</string>
 </resources>

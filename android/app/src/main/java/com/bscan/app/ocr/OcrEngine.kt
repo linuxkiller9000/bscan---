@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 
 interface OcrEngine {
     /** Runs off the main thread. [onProgress] gets 0..100. The bitmap is not recycled. */
-    suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, onProgress: (Int) -> Unit): OcrResult
+    suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, script: PaddleScript = PaddleScript.AUTO, onProgress: (Int) -> Unit): OcrResult
 }
 
 /** Offline Tesseract 5 (Tesseract4Android). A fresh native instance per call, always released. */
@@ -22,7 +22,7 @@ class TesseractOcrEngine(
     private val store: ModelStore,
 ) : OcrEngine {
 
-    override suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, onProgress: (Int) -> Unit): OcrResult =
+    override suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, script: PaddleScript, onProgress: (Int) -> Unit): OcrResult =
         withContext(Dispatchers.Default) {
             try {
                 language.models.forEach { store.ensure(it) }

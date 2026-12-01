@@ -14,7 +14,8 @@ class ModelStore(private val context: Context) {
     fun ensure(model: BundledModel): File {
         val dest = when (model) {
             BundledModel.TESS_ENG, BundledModel.TESS_ARA -> File(File(tessRoot, "tessdata"), model.fileName)
-            BundledModel.UVDOC_GRID, BundledModel.PPOCR_DET, BundledModel.PPOCR_REC_AR, BundledModel.PPOCR_DICT -> File(root, model.fileName)
+            BundledModel.UVDOC_GRID, BundledModel.PPOCR_DET, BundledModel.PPOCR_REC_AR, BundledModel.PPOCR_DICT,
+            BundledModel.PPOCR_REC_LATIN, BundledModel.PPOCR_DICT_LATIN -> File(root, model.fileName)
         }
         return ModelFiles.ensureInstalled(dest, model.sha256) { context.assets.open(model.assetPath) }
     }

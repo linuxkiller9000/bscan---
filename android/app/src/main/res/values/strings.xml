@@ -165,6 +165,10 @@
     <string name="export_error">Export failed: %1$s</string>
     <string name="export_empty">Add at least one page first.</string>
     <string name="settings_ocr_installed">Bundled</string>
+    <string name="ocr_script">Text language</string>
+    <string name="ocr_script_arabic">Arabic</string>
+    <string name="ocr_script_latin">Latin / European</string>
+    <string name="ocr_script_auto">Both (slower)</string>
     <string name="ocr_prep">Preparation</string>
     <string name="ocr_prep_auto">Auto: crop + clean grayscale</string>
     <string name="ocr_prep_bw">Auto: black &amp; white, denoised</string>

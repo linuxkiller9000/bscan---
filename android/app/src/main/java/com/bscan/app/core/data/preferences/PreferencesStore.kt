@@ -6,6 +6,7 @@ import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
 import com.bscan.app.core.model.PreviewResolutionCap
 import com.bscan.app.core.model.ProcessingPreferences
+import com.bscan.app.ocr.PaddleScript
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,19 @@ class PreferencesStore(context: Context) {
     fun setPreviewResolutionCap(cap: PreviewResolutionCap) {
         prefs.edit().putString(KEY_PREVIEW_CAP, cap.name).apply()
         _preferences.value = readPreferences()
+    }
+
+    private val _paddleScript = MutableStateFlow(readPaddleScript())
+    val paddleScript: StateFlow<PaddleScript> = _paddleScript.asStateFlow()
+
+    fun setPaddleScript(script: PaddleScript) {
+        prefs.edit().putString(KEY_PADDLE_SCRIPT, script.name).apply()
+        _paddleScript.value = script
+    }
+
+    private fun readPaddleScript(): PaddleScript {
+        val name = prefs.getString(KEY_PADDLE_SCRIPT, null)
+        return PaddleScript.entries.firstOrNull { it.name == name } ?: PaddleScript.AUTO
     }
 
     private val _documentStyle = MutableStateFlow(readStyle())
@@ -70,6 +84,7 @@ class PreferencesStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "bscan_preferences"
         private const val KEY_SEQUENTIAL_SINGLE_PAGE = "sequential_single_page"
+        private const val KEY_PADDLE_SCRIPT = "paddle_script"
         private const val KEY_DOC_TEMPLATE = "doc_template"
         private const val KEY_DOC_FONT = "doc_font_size"
         private const val KEY_DOC_SPACING = "doc_line_spacing"
