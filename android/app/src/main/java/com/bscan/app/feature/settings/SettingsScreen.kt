@@ -189,6 +189,32 @@ fun SettingsScreen(
 
                         HorizontalDivider(color = extended.borderSubtle)
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.settings_auto_capture),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_auto_capture_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = uiState.processingPreferences.autoCapture,
+                                onCheckedChange = viewModel::setAutoCapture,
+                            )
+                        }
+
+                        HorizontalDivider(color = extended.borderSubtle)
+
                         Text(
                             text = stringResource(R.string.settings_preview_quality),
                             style = MaterialTheme.typography.titleSmall,

@@ -176,4 +176,11 @@
     <string name="ocr_engine_paddle">PaddleOCR (recommended)</string>
     <string name="ocr_engine_tess">Tesseract</string>
     <string name="ocr_engine_paddle_note">PaddleOCR reads Arabic, English and mixed lines with one offline model. Tesseract is kept as a fallback.</string>
+    <string name="cam_auto_on">Auto: on</string>
+    <string name="cam_auto_off">Auto: off</string>
+    <string name="cam_hold_still">Page found. Hold still to capture.</string>
+    <string name="cam_page_found">Page found</string>
+    <string name="cam_no_page">Point at a page. You can still tap capture.</string>
+    <string name="settings_auto_capture">Auto capture</string>
+    <string name="settings_auto_capture_desc">Take the photo automatically when a page outline is held still for about a second. You can also switch it off from the camera.</string>
 </resources>

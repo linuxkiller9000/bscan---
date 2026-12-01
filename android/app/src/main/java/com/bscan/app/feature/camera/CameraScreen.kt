@@ -16,6 +16,17 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.flow.first
+import com.bscan.app.core.model.PageEdits
+import com.bscan.app.processing.FrameLuma
+import com.bscan.app.processing.QuadDetector
+import com.bscan.app.processing.StabilityTracker
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -91,6 +102,7 @@ import java.util.UUID
 @Composable
 fun CameraScreen(
     repository: ProjectRepository,
+    preferencesStore: com.bscan.app.core.data.preferences.PreferencesStore,
     projectId: String?,
     retakePageId: String?,
     onBack: () -> Unit,
@@ -128,10 +140,55 @@ fun CameraScreen(
     var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
     var hasFlash by remember { mutableStateOf(false) }
 
+    val prefs by preferencesStore.preferences.collectAsState()
+    val autoCapture = prefs.autoCapture
+    val tracker = remember { StabilityTracker() }
+    var live by remember { mutableStateOf(StabilityTracker.State(null, 0f, false)) }
+    var frameAspect by remember { mutableStateOf(3f / 4f) }
+    var lastFrameMs by remember { mutableLongStateOf(0L) }
+    val ratio43 = remember {
+        ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build()
+    }
     val imageCapture = remember {
         ImageCapture.Builder()
+            .setResolutionSelector(ratio43)
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
             .build()
+    }
+    val analysisExecutor = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    DisposableEffect(Unit) { onDispose { analysisExecutor.shutdown() } }
+    val imageAnalysis = remember {
+        ImageAnalysis.Builder()
+            .setResolutionSelector(
+                ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(ResolutionStrategy(android.util.Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .build(),
+            )
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+    }
+    LaunchedEffect(imageAnalysis) {
+        imageAnalysis.setAnalyzer(analysisExecutor) { proxy ->
+            try {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastFrameMs >= 140L) {
+                    lastFrameMs = now
+                    val plane = proxy.planes[0]
+                    val buf = plane.buffer
+                    val bytes = ByteArray(buf.remaining()).also { buf.get(it) }
+                    val gray = FrameLuma.downscaleUpright(bytes, plane.rowStride, proxy.width, proxy.height, proxy.imageInfo.rotationDegrees)
+                    val quad = QuadDetector.detect(gray.data, gray.width, gray.height)
+                    val st = tracker.update(quad, now)
+                    frameAspect = gray.width.toFloat() / gray.height
+                    live = st
+                }
+            } catch (_: Throwable) {
+                // A bad frame must never crash the camera; the next frame will try again.
+            } finally {
+                proxy.close()
+            }
+        }
     }
     var camera by remember { mutableStateOf<Camera?>(null) }
 
@@ -140,12 +197,14 @@ fun CameraScreen(
         val listener = object : OrientationEventListener(context) {
             override fun onOrientationChanged(orientation: Int) {
                 if (orientation == ORIENTATION_UNKNOWN) return
-                imageCapture.targetRotation = when (orientation) {
+                val rot = when (orientation) {
                     in 45..134 -> Surface.ROTATION_270
                     in 135..224 -> Surface.ROTATION_180
                     in 225..314 -> Surface.ROTATION_90
                     else -> Surface.ROTATION_0
                 }
+                imageCapture.targetRotation = rot
+                imageAnalysis.targetRotation = rot
             }
         }
         if (listener.canDetectOrientation()) listener.enable()
@@ -154,6 +213,8 @@ fun CameraScreen(
 
     fun capture() {
         if (isSaving) return
+        val pageQuad = live.quad?.takeIf { it.isValid() }
+        tracker.markCaptured()
         isSaving = true
         errorText = null
         val temp = File(context.cacheDir, "capture-${UUID.randomUUID()}.jpg")
@@ -165,12 +226,25 @@ fun CameraScreen(
                     scope.launch {
                         if (retakePageId != null) {
                             repository.retakePage(retakePageId, temp).fold(
-                                onSuccess = { isSaving = false; onFinished(projectId.orEmpty()) },
+                                onSuccess = {
+                                    if (pageQuad != null) repository.updateEdits(retakePageId, PageEdits(crop = pageQuad))
+                                    isSaving = false; onFinished(projectId.orEmpty())
+                                },
                                 onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
                             )
                         } else {
                             repository.addCapturedPage(currentProjectId, temp).fold(
-                                onSuccess = { id -> currentProjectId = id; capturedCount++; isSaving = false },
+                                onSuccess = { id ->
+                                    currentProjectId = id; capturedCount++
+                                    if (pageQuad != null) {
+                                        // Save the outline the user saw as this page's crop; the editor can still adjust it.
+                                        runCatching {
+                                            val last = repository.observeProject(id).first()?.pages?.lastOrNull()
+                                            if (last != null) repository.updateEdits(last.id, PageEdits(crop = pageQuad))
+                                        }
+                                    }
+                                    isSaving = false
+                                },
                                 onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
                             )
                         }
@@ -198,6 +272,11 @@ fun CameraScreen(
                     }
                 },
                 actions = {
+                    if (hasCameraPermission) {
+                        TextButton(onClick = { preferencesStore.setAutoCapture(!autoCapture) }) {
+                            Text(stringResource(if (autoCapture) R.string.cam_auto_on else R.string.cam_auto_off))
+                        }
+                    }
                     if (hasFlash && hasCameraPermission) {
                         TextButton(onClick = {
                             flashMode = when (flashMode) {
@@ -236,10 +315,10 @@ fun CameraScreen(
                     providerFuture.addListener({
                         try {
                             val provider = providerFuture.get()
-                            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                            val preview = Preview.Builder().setResolutionSelector(ratio43).build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                             provider.unbindAll()
                             val bound = provider.bindToLifecycle(
-                                lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture,
+                                lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture, imageAnalysis,
                             )
                             camera = bound
                             hasFlash = bound.cameraInfo.hasFlashUnit()
@@ -255,6 +334,11 @@ fun CameraScreen(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     ) { },
                 )
+                DocumentOutline(live, frameAspect, autoCapture)
+                // Auto capture: page held still long enough, setting on, nothing saving, not a gallery/permission state.
+                LaunchedEffect(live.isStable, autoCapture, isSaving) {
+                    if (autoCapture && live.isStable && !isSaving && camera != null) capture()
+                }
                 // Tap to focus, handled on the view so coordinates are in preview space.
                 DisposableEffect(previewView, camera) {
                     previewView.setOnTouchListener { v, event ->
@@ -375,4 +459,49 @@ private fun Context.findActivity(): Activity? {
         current = current.baseContext
     }
     return null
+}
+
+
+/** Draws the detected page outline over the (letterboxed) preview, and a hint while it settles. */
+@Composable
+private fun DocumentOutline(live: StabilityTracker.State, frameAspect: Float, autoCapture: Boolean) {
+    val quad = live.quad
+    val color = if (live.isStable) Color(0xFF34D399) else Color(0xFF38BDF8)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        if (quad == null) return@Canvas
+        // The preview is FIT_CENTER: the frame fills the view on its limiting side and is centred.
+        val vw = size.width; val vh = size.height
+        val scale = minOf(vw / frameAspect, vh) // frame height in px when width = height * aspect
+        val fh = scale; val fw = scale * frameAspect
+        val ox = (vw - fw) / 2f; val oy = (vh - fh) / 2f
+        fun pt(i: Int) = androidx.compose.ui.geometry.Offset(ox + quad.x(i) * fw, oy + quad.y(i) * fh)
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(pt(0).x, pt(0).y); lineTo(pt(1).x, pt(1).y); lineTo(pt(2).x, pt(2).y); lineTo(pt(3).x, pt(3).y); close()
+        }
+        drawPath(path, color.copy(alpha = 0.18f))
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx()))
+        for (i in 0 until 4) drawCircle(color, radius = 7.dp.toPx(), center = pt(i))
+    }
+    if (quad != null) {
+        Box(Modifier.fillMaxSize().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+            Text(
+                text = stringResource(
+                    if (live.isStable) R.string.cam_page_found
+                    else if (autoCapture) R.string.cam_hold_still else R.string.cam_page_found,
+                ),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.background(Color(0x99000000), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    } else {
+        Box(Modifier.fillMaxSize().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
+            Text(
+                text = stringResource(R.string.cam_no_page),
+                color = Color(0xFFCBD5E1),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.background(Color(0x66000000), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
 }

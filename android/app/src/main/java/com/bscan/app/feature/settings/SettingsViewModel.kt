@@ -69,6 +69,10 @@ class SettingsViewModel(
         }
     }
 
+    fun setAutoCapture(enabled: Boolean) {
+        preferencesStore.setAutoCapture(enabled)
+    }
+
     fun setSequentialSinglePageProcessing(enabled: Boolean) {
         preferencesStore.setSequentialSinglePageProcessing(enabled)
     }

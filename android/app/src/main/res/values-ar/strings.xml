@@ -176,4 +176,11 @@
     <string name="ocr_engine_paddle">PaddleOCR (موصى به)</string>
     <string name="ocr_engine_tess">Tesseract</string>
     <string name="ocr_engine_paddle_note">يقرأ PaddleOCR العربية والإنجليزية والأسطر المختلطة بنموذج واحد يعمل دون اتصال. يبقى Tesseract كخيار احتياطي.</string>
+    <string name="cam_auto_on">تلقائي: يعمل</string>
+    <string name="cam_auto_off">تلقائي: متوقف</string>
+    <string name="cam_hold_still">تم العثور على الصفحة. ثبّت الهاتف للالتقاط.</string>
+    <string name="cam_page_found">تم العثور على الصفحة</string>
+    <string name="cam_no_page">وجّه الكاميرا إلى صفحة. يمكنك الضغط على زر الالتقاط.</string>
+    <string name="settings_auto_capture">الالتقاط التلقائي</string>
+    <string name="settings_auto_capture_desc">التقاط الصورة تلقائياً عند تثبيت حدود الصفحة لنحو ثانية. يمكنك إيقافه أيضاً من الكاميرا.</string>
 </resources>

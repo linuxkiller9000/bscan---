@@ -9,6 +9,7 @@ enum class PreviewResolutionCap(val maxLongEdgePx: Int, val label: String) {
 data class ProcessingPreferences(
     val sequentialSinglePageProcessing: Boolean = true,
     val previewResolutionCap: PreviewResolutionCap = PreviewResolutionCap.BALANCED,
+    val autoCapture: Boolean = true,
 )
 
 data class StorageUsageSummary(

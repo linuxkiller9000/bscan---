@@ -24,6 +24,11 @@ class PreferencesStore(context: Context) {
         _preferences.value = readPreferences()
     }
 
+    fun setAutoCapture(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_CAPTURE, enabled).apply()
+        _preferences.value = readPreferences()
+    }
+
     private fun readPreferences(): ProcessingPreferences {
         val sequential = prefs.getBoolean(KEY_SEQUENTIAL_SINGLE_PAGE, true)
         val capName = prefs.getString(KEY_PREVIEW_CAP, PreviewResolutionCap.BALANCED.name)
@@ -32,12 +37,14 @@ class PreferencesStore(context: Context) {
         return ProcessingPreferences(
             sequentialSinglePageProcessing = sequential,
             previewResolutionCap = cap,
+            autoCapture = prefs.getBoolean(KEY_AUTO_CAPTURE, true),
         )
     }
 
     companion object {
         private const val PREFS_NAME = "bscan_preferences"
         private const val KEY_SEQUENTIAL_SINGLE_PAGE = "sequential_single_page"
+        private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
     }
 }

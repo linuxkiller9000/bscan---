@@ -239,6 +239,7 @@ fun BscanRootApp(
                 )
                 CameraScreen(
                     repository = container.projectRepository,
+                    preferencesStore = container.preferencesStore,
                     projectId = targetProjectId,
                     retakePageId = retakePageId,
                     onBack = { navController.popBackStack() },
