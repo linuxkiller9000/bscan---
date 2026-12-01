@@ -1,0 +1,378 @@
+package com.bscan.app.feature.camera
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.view.OrientationEventListener
+import android.view.Surface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.bscan.app.R
+import com.bscan.app.core.data.repository.ProjectRepository
+import com.bscan.app.core.ui.components.BscanCard
+import com.bscan.app.core.ui.icons.BscanIcons
+import com.bscan.app.core.ui.theme.BscanThemeTokens
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+/**
+ * CameraX scanner. Every capture is written straight into a project (new one on the first shot,
+ * or [projectId] when adding pages). With [retakePageId] it replaces that page's original and returns.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CameraScreen(
+    repository: ProjectRepository,
+    projectId: String?,
+    retakePageId: String?,
+    onBack: () -> Unit,
+    onFinished: (projectId: String) -> Unit,
+    onImportFromGallery: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val scope = rememberCoroutineScope()
+    val extended = BscanThemeTokens.extendedColors
+
+    val hasCameraHardware = remember {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+    var hasCameraPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var hasRequestedPermission by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasRequestedPermission = true
+        hasCameraPermission = granted
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasCameraPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    }
+    val permanentlyDenied = !hasCameraPermission && hasRequestedPermission && activity != null &&
+        !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+
+    var currentProjectId by remember { mutableStateOf(projectId) }
+    var capturedCount by remember { mutableIntStateOf(0) }
+    var isSaving by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
+    var hasFlash by remember { mutableStateOf(false) }
+
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .build()
+    }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+
+    // Keep captures upright regardless of how the phone is held.
+    DisposableEffect(context) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                imageCapture.targetRotation = when (orientation) {
+                    in 45..134 -> Surface.ROTATION_270
+                    in 135..224 -> Surface.ROTATION_180
+                    in 225..314 -> Surface.ROTATION_90
+                    else -> Surface.ROTATION_0
+                }
+            }
+        }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
+    }
+
+    fun capture() {
+        if (isSaving) return
+        isSaving = true
+        errorText = null
+        val temp = File(context.cacheDir, "capture-${UUID.randomUUID()}.jpg")
+        imageCapture.takePicture(
+            ImageCapture.OutputFileOptions.Builder(temp).build(),
+            ContextCompat.getMainExecutor(context),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    scope.launch {
+                        if (retakePageId != null) {
+                            repository.retakePage(retakePageId, temp).fold(
+                                onSuccess = { isSaving = false; onFinished(projectId.orEmpty()) },
+                                onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
+                            )
+                        } else {
+                            repository.addCapturedPage(currentProjectId, temp).fold(
+                                onSuccess = { id -> currentProjectId = id; capturedCount++; isSaving = false },
+                                onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
+                            )
+                        }
+                    }
+                }
+
+                override fun onError(exception: ImageCaptureException) {
+                    temp.delete()
+                    isSaving = false
+                    errorText = exception.localizedMessage ?: exception.toString()
+                }
+            },
+        )
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Black,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.camera_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
+                    }
+                },
+                actions = {
+                    if (hasFlash && hasCameraPermission) {
+                        TextButton(onClick = {
+                            flashMode = when (flashMode) {
+                                ImageCapture.FLASH_MODE_OFF -> ImageCapture.FLASH_MODE_AUTO
+                                ImageCapture.FLASH_MODE_AUTO -> ImageCapture.FLASH_MODE_ON
+                                else -> ImageCapture.FLASH_MODE_OFF
+                            }
+                            imageCapture.flashMode = flashMode
+                        }) {
+                            Text(
+                                when (flashMode) {
+                                    ImageCapture.FLASH_MODE_ON -> stringResource(R.string.cam_flash_on)
+                                    ImageCapture.FLASH_MODE_AUTO -> stringResource(R.string.cam_flash_auto)
+                                    else -> stringResource(R.string.cam_flash_off)
+                                },
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+            )
+        },
+    ) { innerPadding ->
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            val cameraUsable = hasCameraHardware && hasCameraPermission && cameraError == null
+            if (cameraUsable) {
+                val lifecycleOwner = LocalLifecycleOwner.current
+                val previewView = remember {
+                    PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+                }
+                LaunchedEffect(lifecycleOwner) {
+                    val providerFuture = ProcessCameraProvider.getInstance(context)
+                    providerFuture.addListener({
+                        try {
+                            val provider = providerFuture.get()
+                            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                            provider.unbindAll()
+                            val bound = provider.bindToLifecycle(
+                                lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageCapture,
+                            )
+                            camera = bound
+                            hasFlash = bound.cameraInfo.hasFlashUnit()
+                        } catch (t: Throwable) {
+                            cameraError = t.localizedMessage ?: t.javaClass.simpleName
+                        }
+                    }, ContextCompat.getMainExecutor(context))
+                }
+                AndroidView(
+                    factory = { previewView },
+                    modifier = Modifier.fillMaxSize().clickable(
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    ) { },
+                )
+                // Tap to focus, handled on the view so coordinates are in preview space.
+                DisposableEffect(previewView, camera) {
+                    previewView.setOnTouchListener { v, event ->
+                        if (event.action == android.view.MotionEvent.ACTION_UP) {
+                            camera?.let { cam ->
+                                val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                                cam.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                            }
+                            v.performClick()
+                        }
+                        true
+                    }
+                    onDispose { previewView.setOnTouchListener(null) }
+                }
+                Column(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+                        .background(Color(0x99000000)).padding(vertical = 14.dp, horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (retakePageId != null) {
+                        Text(stringResource(R.string.cam_retake_banner), color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    } else {
+                        Text(stringResource(R.string.cam_tap_focus), color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelSmall)
+                    }
+                    errorText?.let {
+                        Text(stringResource(R.string.cam_error_generic, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Box(Modifier.width(96.dp)) {
+                            OutlinedButton(onClick = onImportFromGallery, enabled = !isSaving, shape = MaterialTheme.shapes.small) {
+                                Icon(BscanIcons.PhotoLibrary, contentDescription = stringResource(R.string.action_import_photos), modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        Box(
+                            Modifier.size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(6.dp)
+                                .clip(CircleShape).background(if (isSaving) Color.Gray else Color.White)
+                                .clickable(enabled = !isSaving, onClickLabel = stringResource(R.string.cam_capture)) { capture() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSaving) CircularProgressIndicator(Modifier.size(28.dp), color = Color.Black, strokeWidth = 3.dp)
+                        }
+                        Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
+                            if (retakePageId == null && capturedCount > 0) {
+                                Button(onClick = { currentProjectId?.let(onFinished) }, enabled = !isSaving, shape = MaterialTheme.shapes.small) {
+                                    Text("${stringResource(R.string.cam_done)} ($capturedCount)")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BscanCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(BscanIcons.Camera, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                            val title = when {
+                                !hasCameraHardware -> stringResource(R.string.cam_unavailable_title)
+                                cameraError != null -> stringResource(R.string.cam_unavailable_title)
+                                else -> stringResource(R.string.camera_permission_title)
+                            }
+                            val body = when {
+                                !hasCameraHardware -> stringResource(R.string.cam_unavailable_body)
+                                cameraError != null -> stringResource(R.string.cam_error_generic, cameraError.orEmpty())
+                                permanentlyDenied -> stringResource(R.string.camera_permission_denied_permanently)
+                                else -> stringResource(R.string.camera_permission_rationale)
+                            }
+                            Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+                            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                            if (hasCameraHardware && !hasCameraPermission) {
+                                Button(
+                                    onClick = {
+                                        if (permanentlyDenied) {
+                                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                                        } else permissionLauncher.launch(Manifest.permission.CAMERA)
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(if (permanentlyDenied) stringResource(R.string.camera_permission_settings) else stringResource(R.string.camera_permission_grant))
+                                }
+                            }
+                            if (cameraError != null) {
+                                OutlinedButton(onClick = { cameraError = null }, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.action_retry))
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = onImportFromGallery,
+                                shape = MaterialTheme.shapes.small,
+                                border = BorderStroke(1.dp, extended.borderStrong),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(BscanIcons.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.camera_use_import_instead))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
