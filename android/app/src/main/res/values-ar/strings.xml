@@ -208,4 +208,5 @@
     <string name="ocr_script_arabic">العربية</string>
     <string name="ocr_script_latin">لاتينية / أوروبية</string>
     <string name="ocr_script_auto">الاثنان (أبطأ)</string>
+    <string name="ocr_partial_failure">تعذّرت قراءة %1$d من %2$d صفحات. تم حفظ الباقي.</string>
 </resources>

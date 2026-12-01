@@ -92,7 +92,12 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                         // AUTO: the second model gets a say only when it is more sure of its own reading.
                         val (best, conf) = if (rec2 != null && dict2 != null) {
                             val (t2, c2) = recognizeBox(env, rec2, bitmap, b, dict2)
-                            if (c2 > c) t2 to c2 else t to c
+                            // The Latin model has no Arabic letters, so on an Arabic line it can only produce
+                            // noise. It wins only when the Arabic reading has no Arabic letters at all (a
+                            // German line inside an Arabic document) or when it is far more confident.
+                            val arabicReading = t.any { it.isArabicScript() }
+                            val takeLatin = if (arabicReading) c2 > c + 0.15f else c2 > c
+                            if (takeLatin) t2 to c2 else t to c
                         } else {
                             t to c
                         }
@@ -192,3 +197,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         const val MAX_REC_WIDTH = 3200
     }
 }
+
+/** Arabic-script code points, used to decide whether a Latin reading can be an improvement. */
+private fun Char.isArabicScript(): Boolean =
+    this in '\u0600'..'\u06FF' || this in '\u0750'..'\u077F' || this in '\uFB50'..'\uFDFF' || this in '\uFE70'..'\uFEFF'

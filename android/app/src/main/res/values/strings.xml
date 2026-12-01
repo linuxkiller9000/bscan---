@@ -150,6 +150,7 @@
     <string name="ocr_no_result_yet">Nothing extracted yet. Pick a language and tap Read.</string>
     <string name="ocr_confidence">Confidence %1$d%%</string>
     <string name="ocr_error">Text extraction failed: %1$s</string>
+    <string name="ocr_partial_failure">Could not read %1$d of %2$d pages. The rest are saved.</string>
     <string name="export_title">Export PDF</string>
     <string name="export_quality">Quality</string>
     <string name="export_q_small">Small file</string>

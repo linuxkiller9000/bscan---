@@ -36,6 +36,7 @@ data class OcrUiState(
     val exportFile: java.io.File? = null,
     val exporting: Boolean = false,
     val exportError: String? = null,
+    val failedPages: Int = 0,
 )
 
 /** [onlyPageId] null means every page of the project. */
@@ -45,9 +46,9 @@ class OcrViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
-    private data class Run(val language: OcrLanguageChoice, val prep: OcrPrepMode, val engine: OcrEngineChoice, val script: PaddleScript, val autoCrop: Boolean?, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?)
+    private data class Run(val language: OcrLanguageChoice, val prep: OcrPrepMode, val engine: OcrEngineChoice, val script: PaddleScript, val autoCrop: Boolean?, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?, val failedPages: Int = 0)
 
-    private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, OcrEngineChoice.PADDLE, PaddleScript.AUTO, null, false, 0, 0, 0, null))
+    private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, OcrEngineChoice.PADDLE, PaddleScript.AUTO, null, false, 0, 0, 0, null, 0))
     private var job: Job? = null
 
     private data class ExportState(val file: java.io.File? = null, val busy: Boolean = false, val error: String? = null)
@@ -60,7 +61,7 @@ class OcrViewModel(
         exportState,
     ) { project, pair, ex ->
         val (r, style) = pair
-        OcrUiState(project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total, r.percent, r.error, style, ex.file, ex.busy, ex.error)
+        OcrUiState(project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total, r.percent, r.error, style, ex.file, ex.busy, ex.error, r.failedPages)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
     init { run.value = run.value.copy(script = container.preferencesStore.paddleScript.value) }
@@ -125,22 +126,31 @@ class OcrViewModel(
         if (pages.isEmpty()) return
         val language = run.value.language
         job = viewModelScope.launch {
-            run.value = run.value.copy(running = true, error = null, total = pages.size, page = 1, percent = 0)
+            run.value = run.value.copy(running = true, error = null, total = pages.size, page = 1, percent = 0, failedPages = 0)
             try {
+                var failed = 0
                 pages.forEachIndexed { index, page ->
                     run.value = run.value.copy(page = index + 1, percent = 0)
-                    // OCR sees the page the way the user edited it (crop, flatten, B&W), at a size Tesseract likes.
-                    val prepared = container.pageRenderer.prepareForOcr(page.originalFilePath, page.edits, run.value.prep)
-                    val bitmap = prepared.bitmap
-                    run.value = run.value.copy(autoCrop = prepared.autoCropped)
+                    // One unreadable page (its file was deleted, the image is corrupt) must not end the run
+                    // for the pages after it: count it and keep going.
                     try {
-                        val result = container.ocrEngine(run.value.engine).recognize(bitmap, language, run.value.script) { p -> run.value = run.value.copy(percent = p) }
-                        container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence)
-                    } finally {
-                        bitmap.recycle()
+                        // OCR sees the page the way the user edited it (crop, flatten, B&W), at a size Tesseract likes.
+                        val prepared = container.pageRenderer.prepareForOcr(page.originalFilePath, page.edits, run.value.prep)
+                        val bitmap = prepared.bitmap
+                        run.value = run.value.copy(autoCrop = prepared.autoCropped)
+                        try {
+                            val result = container.ocrEngine(run.value.engine).recognize(bitmap, language, run.value.script) { p -> run.value = run.value.copy(percent = p) }
+                            container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence)
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (t: Throwable) {
+                        failed++
                     }
                 }
-                run.value = run.value.copy(running = false, percent = 100)
+                run.value = run.value.copy(running = false, percent = 100, failedPages = failed)
             } catch (e: CancellationException) {
                 run.value = run.value.copy(running = false)
                 throw e
