@@ -27,8 +27,16 @@ interface ProjectRepository {
     fun observeAllProjects(): Flow<List<ScanProject>>
     fun observeRecentProjects(limit: Int = 5): Flow<List<ScanProject>>
     fun observeProject(projectId: String): Flow<ScanProject?>
-    suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ImportSummary>
-    suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<ImportSummary>
+    suspend fun importImagesAsNewProject(
+        uris: List<Uri>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<ImportSummary>
+
+    suspend fun addImagesToProject(
+        projectId: String,
+        uris: List<Uri>,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<ImportSummary>
     suspend fun renameProject(projectId: String, newName: String)
     suspend fun deleteProject(projectId: String)
     suspend fun getStorageUsage(): StorageUsageSummary
@@ -75,7 +83,10 @@ class LocalProjectRepository(
         return projectDao.observeProjectWithPages(projectId).map { it?.toDomain() }
     }
 
-    override suspend fun importImagesAsNewProject(uris: List<Uri>): Result<ImportSummary> =
+    override suspend fun importImagesAsNewProject(
+        uris: List<Uri>,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Result<ImportSummary> =
         withContext(Dispatchers.IO) {
             if (uris.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("No images selected"))
@@ -87,14 +98,16 @@ class LocalProjectRepository(
             var skipped = 0
 
             try {
-                uris.forEach { uri ->
+                uris.forEachIndexed { index, uri ->
                     // One unreadable pick must not throw away the rest of the selection.
                     val asset = try {
                         fileManager.copyUriToImmutableOriginal(projectId, uri)
                     } catch (t: Throwable) {
                         skipped++
-                        return@forEach
+                        onProgress(index + 1, uris.size)
+                        return@forEachIndexed
                     }
+                    onProgress(index + 1, uris.size)
                     importedPages += PageEntity(
                         id = UUID.randomUUID().toString(),
                         projectId = projectId,
@@ -134,7 +147,11 @@ class LocalProjectRepository(
             }
         }
 
-    override suspend fun addImagesToProject(projectId: String, uris: List<Uri>): Result<ImportSummary> =
+    override suspend fun addImagesToProject(
+        projectId: String,
+        uris: List<Uri>,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Result<ImportSummary> =
         withContext(Dispatchers.IO) {
             if (uris.isEmpty()) {
                 return@withContext Result.failure(IllegalArgumentException("No images selected"))
@@ -149,14 +166,16 @@ class LocalProjectRepository(
             var skipped = 0
 
             try {
-                uris.forEach { uri ->
+                uris.forEachIndexed { index, uri ->
                     // One unreadable pick must not throw away the rest of the selection.
                     val asset = try {
                         fileManager.copyUriToImmutableOriginal(projectId, uri)
                     } catch (t: Throwable) {
                         skipped++
-                        return@forEach
+                        onProgress(index + 1, uris.size)
+                        return@forEachIndexed
                     }
+                    onProgress(index + 1, uris.size)
                     newPages += PageEntity(
                         id = UUID.randomUUID().toString(),
                         projectId = projectId,

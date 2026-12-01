@@ -24,6 +24,9 @@ data class ImportedPreviewUiState(
     val errorMessage: String? = null,
     /** Selected images that could not be read; the rest of the selection still imported. */
     val skippedImages: Int = 0,
+    /** Images handled so far and the total, while pages are being added. */
+    val importDone: Int = 0,
+    val importTotal: Int = 0,
 )
 
 class ImportedPreviewViewModel(
@@ -36,6 +39,7 @@ class ImportedPreviewViewModel(
     private val isAddingPages = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val skippedImages = MutableStateFlow(0)
+    private val importProgress = MutableStateFlow(0 to 0)
 
     val uiState: StateFlow<ImportedPreviewUiState> = combine(
         combine(
@@ -59,8 +63,10 @@ class ImportedPreviewViewModel(
                 errorMessage = error,
             )
         },
-        skippedImages,
-    ) { base, skipped -> base.copy(skippedImages = skipped) }.stateIn(
+        combine(skippedImages, importProgress) { skipped, progress -> skipped to progress },
+    ) { base, extra ->
+        base.copy(skippedImages = extra.first, importDone = extra.second.first, importTotal = extra.second.second)
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ImportedPreviewUiState(isLoading = true),
@@ -76,8 +82,11 @@ class ImportedPreviewViewModel(
             isAddingPages.value = true
             errorMessage.value = null
             skippedImages.value = 0
+            importProgress.value = 0 to uris.size
             val previousCount = uiState.value.project?.pages?.size ?: 0
-            val result = projectRepository.addImagesToProject(projectId, uris)
+            val result = projectRepository.addImagesToProject(projectId, uris) { done, total ->
+                importProgress.value = done to total
+            }
             isAddingPages.value = false
             result.fold(
                 onSuccess = { summary ->

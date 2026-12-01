@@ -19,6 +19,9 @@ data class ProjectsUiState(
     val errorMessage: String? = null,
     /** Selected images that could not be read; the rest of the selection still imported. */
     val skippedImages: Int = 0,
+    /** Images handled so far and the total, while an import is running. */
+    val importDone: Int = 0,
+    val importTotal: Int = 0,
 )
 
 class ProjectsViewModel(
@@ -28,18 +31,22 @@ class ProjectsViewModel(
     private val isImporting = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val skippedImages = MutableStateFlow(0)
+    private val importProgress = MutableStateFlow(0 to 0)
 
     val uiState: StateFlow<ProjectsUiState> = combine(
         projectRepository.observeAllProjects(),
         isImporting,
         errorMessage,
         skippedImages,
-    ) { projects, importing, error, skipped ->
+        importProgress,
+    ) { projects, importing, error, skipped, progress ->
         ProjectsUiState(
             projects = projects,
             isImporting = importing,
             errorMessage = error,
             skippedImages = skipped,
+            importDone = progress.first,
+            importTotal = progress.second,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -57,7 +64,10 @@ class ProjectsViewModel(
             isImporting.value = true
             errorMessage.value = null
             skippedImages.value = 0
-            val result = projectRepository.importImagesAsNewProject(uris)
+            importProgress.value = 0 to uris.size
+            val result = projectRepository.importImagesAsNewProject(uris) { done, total ->
+                importProgress.value = done to total
+            }
             isImporting.value = false
             result.fold(
                 onSuccess = { summary ->

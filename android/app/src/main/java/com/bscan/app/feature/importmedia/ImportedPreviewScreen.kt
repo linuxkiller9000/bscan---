@@ -227,7 +227,13 @@ fun ImportedPreviewScreen(
                     }
 
                     if (uiState.isAddingPages) {
-                        BscanLoadingRow(label = stringResource(R.string.preview_importing))
+                        BscanLoadingRow(
+                            label = if (uiState.importTotal > 0) {
+                                stringResource(R.string.import_progress, uiState.importDone, uiState.importTotal)
+                            } else {
+                                stringResource(R.string.preview_importing)
+                            },
+                        )
                     }
 
                     Surface(
