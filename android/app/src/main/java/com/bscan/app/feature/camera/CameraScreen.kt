@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import android.view.OrientationEventListener
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.flow.first
 import com.bscan.app.core.model.PageEdits
 import com.bscan.app.processing.FrameLuma
+import com.bscan.app.processing.Quad
 import com.bscan.app.processing.QuadDetector
 import com.bscan.app.processing.StabilityTracker
 import androidx.camera.core.ImageCaptureException
@@ -102,6 +104,7 @@ import java.util.UUID
 @Composable
 fun CameraScreen(
     repository: ProjectRepository,
+    pageRenderer: com.bscan.app.processing.PageRenderer,
     preferencesStore: com.bscan.app.core.data.preferences.PreferencesStore,
     projectId: String?,
     retakePageId: String?,
@@ -136,6 +139,10 @@ fun CameraScreen(
     var capturedCount by remember { mutableIntStateOf(0) }
     var isSaving by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
+    var hintText by remember { mutableStateOf<String?>(null) }
+    // What the last analysed frame found: two pages for an open book, one for a page, a guess when unsure.
+    var livePages by remember { mutableStateOf<List<Quad>>(emptyList()) }
+    var liveProposal by remember { mutableStateOf<Quad?>(null) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var flashMode by remember { mutableIntStateOf(ImageCapture.FLASH_MODE_OFF) }
     var hasFlash by remember { mutableStateOf(false) }
@@ -178,8 +185,10 @@ fun CameraScreen(
                     val buf = plane.buffer
                     val bytes = ByteArray(buf.remaining()).also { buf.get(it) }
                     val gray = FrameLuma.downscaleUpright(bytes, plane.rowStride, proxy.width, proxy.height, proxy.imageInfo.rotationDegrees)
-                    val quad = QuadDetector.detect(gray.data, gray.width, gray.height)
-                    val st = tracker.update(quad, now)
+                    val det = QuadDetector.detectAll(gray.data, gray.width, gray.height)
+                    livePages = if (det.isProposal) emptyList() else det.pages
+                    liveProposal = if (det.isProposal) det.pages.firstOrNull() else null
+                    val st = tracker.update(unionOf(livePages), now)
                     frameAspect = gray.width.toFloat() / gray.height
                     live = st
                 }
@@ -211,12 +220,44 @@ fun CameraScreen(
         onDispose { listener.disable() }
     }
 
+    /**
+     * One photo of an open book becomes two pages: each half is cropped out of the same capture and stored
+     * as its own page, so neither page shares a file with the other.
+     */
+    suspend fun addSpreadPages(file: File, quads: List<Quad>) {
+        try {
+            val bmp = pageRenderer.decodeOriented(file.absolutePath, 3200)
+            val crops = quads.take(2).map { q ->
+                val cut = pageRenderer.perspectiveCrop(bmp, q)
+                val out = File(context.cacheDir, "capture-${UUID.randomUUID()}.jpg")
+                java.io.FileOutputStream(out).use { cut.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                cut.recycle()
+                out
+            }
+            bmp.recycle()
+            crops.forEach { f ->
+                repository.addCapturedPage(currentProjectId, f).fold(
+                    onSuccess = { id -> currentProjectId = id; capturedCount++ },
+                    onFailure = { errorText = it.localizedMessage ?: it.toString() },
+                )
+            }
+        } catch (t: Throwable) {
+            errorText = t.localizedMessage ?: t.toString()
+        } finally {
+            file.delete()
+            isSaving = false
+        }
+    }
+
     fun capture() {
         if (isSaving) return
-        val pageQuad = live.quad?.takeIf { it.isValid() }
+        val pages = livePages.take(2)
+        val guess = liveProposal?.takeIf { it.isValid() }
+        val pageQuad = pages.firstOrNull()?.takeIf { it.isValid() } ?: guess
         tracker.markCaptured()
         isSaving = true
         errorText = null
+        hintText = null
         val temp = File(context.cacheDir, "capture-${UUID.randomUUID()}.jpg")
         imageCapture.takePicture(
             ImageCapture.OutputFileOptions.Builder(temp).build(),
@@ -232,6 +273,8 @@ fun CameraScreen(
                                 },
                                 onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
                             )
+                        } else if (pages.size == 2) {
+                            addSpreadPages(temp, pages)
                         } else {
                             repository.addCapturedPage(currentProjectId, temp).fold(
                                 onSuccess = { id ->
@@ -242,6 +285,7 @@ fun CameraScreen(
                                             val last = repository.observeProject(id).first()?.pages?.lastOrNull()
                                             if (last != null) repository.updateEdits(last.id, PageEdits(crop = pageQuad))
                                         }
+                                        if (guess != null) hintText = context.getString(R.string.cam_crop_guess)
                                     }
                                     isSaving = false
                                 },
@@ -371,6 +415,9 @@ fun CameraScreen(
                     }
                     errorText?.let {
                         Text(stringResource(R.string.cam_error_generic, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                    hintText?.let {
+                        Text(it, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -510,4 +557,16 @@ private fun DocumentOutline(live: StabilityTracker.State, frameAspect: Float, au
             )
         }
     }
+}
+
+/** Bounding outline of what was found, so the overlay and the hold-still logic see the whole book. */
+private fun unionOf(pages: List<Quad>): Quad? {
+    if (pages.isEmpty()) return null
+    if (pages.size == 1) return pages[0]
+    var minX = 1f; var minY = 1f; var maxX = 0f; var maxY = 0f
+    for (q in pages) for (i in 0 until 4) {
+        minX = minOf(minX, q.x(i)); maxX = maxOf(maxX, q.x(i))
+        minY = minOf(minY, q.y(i)); maxY = maxOf(maxY, q.y(i))
+    }
+    return Quad(floatArrayOf(minX, minY, maxX, minY, maxX, maxY, minX, maxY))
 }

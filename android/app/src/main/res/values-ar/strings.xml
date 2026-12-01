@@ -99,6 +99,7 @@
     <string name="cam_unavailable_body">لا توجد كاميرا قابلة للاستخدام على هذا الجهاز. ما زال بإمكانك استيراد الصور من المعرض.</string>
     <string name="cam_error_generic">خطأ في الكاميرا: %1$s</string>
     <string name="cam_retake_banner">إعادة التقاط صفحة واحدة</string>
+    <string name="cam_crop_guess">لم يتم التعرف على الصفحة، والزوايا تخمين. راجعها في المحرر.</string>
     <string name="page_move_earlier">نقل الصفحة للأمام</string>
     <string name="page_move_later">نقل الصفحة للخلف</string>
     <string name="page_delete">حذف الصفحة</string>

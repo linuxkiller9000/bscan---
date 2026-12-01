@@ -252,6 +252,7 @@ fun BscanRootApp(
                 )
                 CameraScreen(
                     repository = container.projectRepository,
+                    pageRenderer = container.pageRenderer,
                     preferencesStore = container.preferencesStore,
                     projectId = targetProjectId,
                     retakePageId = retakePageId,

@@ -12,23 +12,243 @@ package com.bscan.app.processing
  */
 object QuadDetector {
 
+    /**
+     * What the detector found in one frame.
+     * - one page: [pages] has one entry
+     * - an open book: [pages] has the left and right page, split at the spine
+     * - nothing scored: [pages] holds the best guess (or is empty) and [isProposal] is true, meaning the
+     *   corners are a starting point for the user to adjust, not a result to trust.
+     */
+    data class Detection(val pages: List<Quad>, val isProposal: Boolean = false) {
+        val isSpread: Boolean get() = pages.size == 2
+    }
+
+    /** Strict single-page answer: a best guess is never returned here, only a page that passed every test. */
     fun detect(gray: ByteArray, w: Int, h: Int): Quad? {
-        if (w < 16 || h < 16 || gray.size != w * h) return null
+        val d = detectAll(gray, w, h)
+        return if (d.isProposal) null else d.pages.firstOrNull()
+    }
+
+    fun detectAll(gray: ByteArray, w: Int, h: Int): Detection {
+        if (w < 16 || h < 16 || gray.size != w * h) return Detection(emptyList(), isProposal = true)
         val blurred = boxBlur(gray, w, h)
         val thr = PixelOps.otsuThreshold(blurred)
         // Small windows: closing must not bridge a page to the object next to it.
         val rc = maxOf(1, Math.round(0.008f * maxOf(w, h)))
         val ro = maxOf(1, Math.round(0.006f * maxOf(w, h)))
         var best: Pair<Quad, Float>? = null
+        var bestWide: Quad? = null
+        val scored = ArrayList<Pair<Quad, Float>>()
+        var proposal: Pair<Quad, Float>? = null
+        var brightMask: BooleanArray? = null
         for (bright in booleanArrayOf(true, false)) {
             val raw = BooleanArray(w * h) { ((blurred[it].toInt() and 0xFF) > thr) == bright }
             val mask = cleanMask(raw, w, h, rc, ro)
+            if (bright) brightMask = mask
             for (candidate in regionQuads(mask, w, h)) {
-                val score = score(candidate, w, h) ?: continue
-                if (best == null || score > best.second) best = candidate.quad to score
+                val score = score(candidate, w, h)
+                if (score != null) {
+                    scored += candidate.quad to score
+                    if (best == null || score > best.second) best = candidate.quad to score
+                    // A wide region that still scored may be an open book seen as one page.
+                    if (aspectOf(candidate.quad, w, h) > 1.15f) bestWide = candidate.quad
+                } else if (isPlausibleProposal(candidate)) {
+                    if (proposal == null || candidate.areaFrac > proposal.second) proposal = candidate.quad to candidate.areaFrac
+                }
             }
         }
-        return best?.first
+
+        // An open book: one wide bright body with a dark gutter down the middle. Split it, because a crop
+        // of the whole spread cuts every line in half.
+        val spreadCandidate = bestWide ?: (best?.first?.takeIf { aspectOf(it, w, h) > 1.15f })
+        if (spreadCandidate != null) {
+            val mask = brightMask
+            val split = mask?.let { splitSpread(it, w, h) }
+            if (split != null && split.size == 2) return Detection(split)
+        }
+        // The gutter is often dark enough that the mask splits the spread into two pages by itself.
+        // Two pages of similar size sitting side by side are one open book, not two separate finds.
+        sideBySidePair(scored, w, h)?.let { return Detection(it) }
+        best?.let { return Detection(listOf(it.first)) }
+        return if (proposal != null) Detection(listOf(proposal.first), isProposal = true) else Detection(emptyList(), isProposal = true)
+    }
+
+    private fun aspectOf(quad: Quad, w: Int, h: Int): Float {
+        fun d(a: Int, b: Int) = kotlin.math.hypot((quad.x(a) - quad.x(b)) * w, (quad.y(a) - quad.y(b)) * h)
+        val longSide = maxOf(d(0, 1), d(3, 2))
+        val shortSide = maxOf(1e-3f, maxOf(d(0, 3), d(1, 2)))
+        return longSide / shortSide
+    }
+
+    /**
+     * A region that failed every page test can still be the page: a hand over one corner, a shadow, a
+     * page that runs off the frame. Keep it as a proposal when it is big and roughly filled, so the user
+     * gets corners to adjust instead of a dead end.
+     */
+    private fun isPlausibleProposal(c: Candidate): Boolean {
+        if (c.areaFrac < 0.12f || c.areaFrac > 0.93f) return false
+        val quad = c.quad
+        if (!quad.isValid()) return false
+        val area = quad.area()
+        if (area < 0.09f) return false
+        return c.areaFrac / area > 0.55f
+    }
+
+    private class Region(
+        val pixels: IntArray,
+        val minX: Int, val maxX: Int, val minY: Int, val maxY: Int,
+        val tl: Int, val tr: Int, val br: Int, val bl: Int,
+    )
+
+    /** Largest connected bright region of the frame, with its pixel set and extreme corners. */
+    private fun largestRegion(mask: BooleanArray, w: Int, h: Int): Region? {
+        val visited = BooleanArray(mask.size)
+        val queue = IntArray(mask.size)
+        var bestPixels: IntArray? = null
+        var bMinX = 0; var bMaxX = 0; var bMinY = 0; var bMaxY = 0
+        var bTl = 0; var bTr = 0; var bBr = 0; var bBl = 0
+        for (start in mask.indices) {
+            if (!mask[start] || visited[start]) continue
+            var head = 0; var tail = 0
+            queue[tail++] = start; visited[start] = true
+            var minX = w; var maxX = -1; var minY = h; var maxY = -1
+            var tlV = Int.MAX_VALUE; var brV = Int.MIN_VALUE; var trV = Int.MIN_VALUE; var blV = Int.MAX_VALUE
+            var tl = start; var br = start; var tr = start; var bl = start
+            while (head < tail) {
+                val p = queue[head++]
+                val x = p % w; val y = p / w
+                if (x < minX) minX = x
+                if (x > maxX) maxX = x
+                if (y < minY) minY = y
+                if (y > maxY) maxY = y
+                val s = x + y; val d = x - y
+                if (s < tlV) { tlV = s; tl = p }
+                if (s > brV) { brV = s; br = p }
+                if (d > trV) { trV = d; tr = p }
+                if (d < blV) { blV = d; bl = p }
+                if (x > 0 && mask[p - 1] && !visited[p - 1]) { visited[p - 1] = true; queue[tail++] = p - 1 }
+                if (x < w - 1 && mask[p + 1] && !visited[p + 1]) { visited[p + 1] = true; queue[tail++] = p + 1 }
+                if (y > 0 && mask[p - w] && !visited[p - w]) { visited[p - w] = true; queue[tail++] = p - w }
+                if (y < h - 1 && mask[p + w] && !visited[p + w]) { visited[p + w] = true; queue[tail++] = p + w }
+            }
+            if (bestPixels == null || tail > bestPixels.size) {
+                bestPixels = queue.copyOf(tail)
+                bMinX = minX; bMaxX = maxX; bMinY = minY; bMaxY = maxY
+                bTl = tl; bTr = tr; bBr = br; bBl = bl
+            }
+        }
+        val px = bestPixels ?: return null
+        return Region(px, bMinX, bMaxX, bMinY, bMaxY, bTl, bTr, bBr, bBl)
+    }
+
+    /**
+     * Splits an open book into its two pages: the gutter is the darkest column band near the middle of
+     * the bright body, and each half runs from that band out to the body's own outer corners.
+     */
+    internal fun splitSpread(mask: BooleanArray, w: Int, h: Int): List<Quad>? {
+        val region = largestRegion(mask, w, h) ?: return null
+        val bw = region.maxX - region.minX + 1
+        val bh = region.maxY - region.minY + 1
+        if (bh <= 0 || bw < 0.55f * w) return null
+        val aspect = bw.toFloat() / bh
+        if (aspect < 1.15f || aspect > 3.6f) return null
+        val areaFrac = region.pixels.size.toFloat() / (w * h)
+        if (areaFrac < 0.18f) return null
+
+        val colCount = IntArray(w)
+        for (p in region.pixels) colCount[p % w]++
+        val leftEdge = region.minX + Math.round(0.22f * bw)
+        val rightEdge = region.maxX - Math.round(0.22f * bw)
+        if (rightEdge - leftEdge < 4) return null
+        var spineX = -1
+        var minCount = Int.MAX_VALUE
+        for (x in leftEdge..rightEdge) {
+            if (colCount[x] < minCount) { minCount = colCount[x]; spineX = x }
+        }
+        val sideAvg = ((colCount[leftEdge - Math.max(1, bw / 10)] + colCount[rightEdge + Math.max(1, bw / 10)]) / 2).coerceAtLeast(1)
+        // A real gutter leaves a column that is clearly emptier than the text columns beside it.
+        if (spineX < 0 || minCount > 0.7f * sideAvg) return null
+
+        var topY = Int.MAX_VALUE
+        var botY = Int.MIN_VALUE
+        for (p in region.pixels) {
+            if (kotlin.math.abs((p % w) - spineX) <= 2) {
+                val y = p / w
+                if (y < topY) topY = y
+                if (y > botY) botY = y
+            }
+        }
+        if (topY == Int.MAX_VALUE || botY - topY < 0.5f * h) return null
+
+        fun nx(x: Int) = x.toFloat() / (w - 1)
+        fun ny(y: Int) = y.toFloat() / (h - 1)
+        val sx = nx(spineX)
+        val left = Quad(floatArrayOf(
+            nx(region.tl % w), ny(region.tl / w),
+            sx, ny(topY),
+            sx, ny(botY),
+            nx(region.bl % w), ny(region.bl / w),
+        ))
+        val right = Quad(floatArrayOf(
+            sx, ny(topY),
+            nx(region.tr % w), ny(region.tr / w),
+            nx(region.br % w), ny(region.br / w),
+            sx, ny(botY),
+        ))
+        if (!isPageHalf(left, w, h) || !isPageHalf(right, w, h)) return null
+        return listOf(left, right)
+    }
+
+    /**
+     * Two scored pages that sit next to each other, at the same height, with the same size, and touch at a
+     * shared vertical edge: the two halves of one open book.
+     */
+    private fun sideBySidePair(scored: List<Pair<Quad, Float>>, w: Int, h: Int): List<Quad>? {
+        if (scored.size < 2) return null
+        val sorted = scored.sortedByDescending { it.second }.take(4)
+        for (i in sorted.indices) for (j in i + 1 until sorted.size) {
+            val a = sorted[i].first
+            val b = sorted[j].first
+            val ax0 = minOf(a.x(0), a.x(3)); val ax1 = maxOf(a.x(1), a.x(2))
+            val bx0 = minOf(b.x(0), b.x(3)); val bx1 = maxOf(b.x(1), b.x(2))
+            val (l, r) = if (ax0 < bx0) a to b else b to a
+            val lx1 = maxOf(l.x(1), l.x(2)); val rx0 = minOf(r.x(0), r.x(3))
+            if (rx0 < lx1 - 0.12f) continue                     // overlapping, not side by side
+            if (rx0 - lx1 > 0.22f) continue                     // a gap: two separate sheets
+            val lTop = minOf(l.y(0), l.y(1)); val lBot = maxOf(l.y(2), l.y(3))
+            val rTop = minOf(r.y(0), r.y(1)); val rBot = maxOf(r.y(2), r.y(3))
+            val overlap = minOf(lBot, rBot) - maxOf(lTop, rTop)
+            if (overlap < 0.6f * minOf(lBot - lTop, rBot - rTop)) continue
+            val hRatio = (lBot - lTop) / (rBot - rTop).coerceAtLeast(1e-3f)
+            if (hRatio < 0.65f || hRatio > 1.55f) continue
+            val unionWidth = maxOf(lx1, maxOf(r.x(1), r.x(2))) - minOf(l.x(0), l.x(3))
+            if (unionWidth < 0.55f) continue
+            // The mask stops at the shadow of the gutter; take the two halves out to its middle so a page
+            // does not lose the column of text nearest the spine. The shadowed strip is easy to trim.
+            val spine = (lx1 + rx0) / 2f
+            val left = Quad(floatArrayOf(
+                l.x(0), l.y(0),
+                spine, l.y(1),
+                spine, l.y(2),
+                l.x(3), l.y(3),
+            ))
+            val right = Quad(floatArrayOf(
+                spine, r.y(0),
+                r.x(1), r.y(1),
+                r.x(2), r.y(2),
+                spine, r.y(3),
+            ))
+            return listOf(left, right)
+        }
+        return null
+    }
+
+    private fun isPageHalf(quad: Quad, w: Int, h: Int): Boolean {
+        if (!quad.isValid()) return false
+        val area = quad.area()
+        if (area < 0.06f || area > 0.80f) return false
+        val aspect = aspectOf(quad, w, h)
+        return aspect in 0.3f..2.2f
     }
 
     private class Candidate(val quad: Quad, val areaFrac: Float, val touches: Int)

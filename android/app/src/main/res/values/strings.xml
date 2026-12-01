@@ -99,6 +99,7 @@
     <string name="cam_unavailable_body">This device has no usable camera. You can still import photos from the gallery.</string>
     <string name="cam_error_generic">Camera error: %1$s</string>
     <string name="cam_retake_banner">Retaking one page</string>
+    <string name="cam_crop_guess">Page not found - these corners are a guess. Check them in the editor.</string>
     <string name="page_move_earlier">Move page earlier</string>
     <string name="page_move_later">Move page later</string>
     <string name="page_delete">Delete page</string>
