@@ -1,0 +1,84 @@
+package com.bscan.app.feature.ocr
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.bscan.app.AppContainer
+import com.bscan.app.core.model.ScanProject
+import com.bscan.app.ocr.OcrLanguageChoice
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class OcrUiState(
+    val project: ScanProject? = null,
+    val language: OcrLanguageChoice = OcrLanguageChoice.ARABIC_ENGLISH,
+    val running: Boolean = false,
+    val currentPageNumber: Int = 0,
+    val totalPages: Int = 0,
+    val percent: Int = 0,
+    val error: String? = null,
+)
+
+/** [onlyPageId] null means every page of the project. */
+class OcrViewModel(
+    private val projectId: String,
+    private val onlyPageId: String?,
+    private val container: AppContainer,
+) : ViewModel() {
+
+    private data class Run(val language: OcrLanguageChoice, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?)
+
+    private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, false, 0, 0, 0, null))
+    private var job: Job? = null
+
+    val state: StateFlow<OcrUiState> = combine(container.projectRepository.observeProject(projectId), run) { project, r ->
+        OcrUiState(project, r.language, r.running, r.page, r.total, r.percent, r.error)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
+
+    val onlyPage: String? get() = onlyPageId
+
+    fun setLanguage(l: OcrLanguageChoice) { if (!run.value.running) run.value = run.value.copy(language = l) }
+
+    fun dismissError() { run.value = run.value.copy(error = null) }
+
+    fun start() {
+        if (run.value.running) return
+        val project = state.value.project ?: return
+        val pages = project.pages.filter { onlyPageId == null || it.id == onlyPageId }
+        if (pages.isEmpty()) return
+        val language = run.value.language
+        job = viewModelScope.launch {
+            run.value = run.value.copy(running = true, error = null, total = pages.size, page = 1, percent = 0)
+            try {
+                pages.forEachIndexed { index, page ->
+                    run.value = run.value.copy(page = index + 1, percent = 0)
+                    // OCR sees the page the way the user edited it (crop, flatten, B&W), at a size Tesseract likes.
+                    val bitmap = container.pageRenderer.render(page.originalFilePath, page.edits, OCR_EDGE)
+                    try {
+                        val result = container.ocrEngine.recognize(bitmap, language) { p -> run.value = run.value.copy(percent = p) }
+                        container.projectRepository.saveOcrResult(page.id, result.text, language.tessCode)
+                    } finally {
+                        bitmap.recycle()
+                    }
+                }
+                run.value = run.value.copy(running = false, percent = 100)
+            } catch (e: CancellationException) {
+                run.value = run.value.copy(running = false)
+                throw e
+            } catch (t: Throwable) {
+                run.value = run.value.copy(running = false, error = t.localizedMessage ?: t.toString())
+            }
+        }
+    }
+
+    fun cancel() { job?.cancel() }
+
+    override fun onCleared() { job?.cancel() }
+
+    private companion object { const val OCR_EDGE = 2400 }
+}

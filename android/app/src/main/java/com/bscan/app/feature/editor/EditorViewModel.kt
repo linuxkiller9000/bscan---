@@ -1,0 +1,164 @@
+package com.bscan.app.feature.editor
+
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.bscan.app.AppContainer
+import com.bscan.app.core.model.PageEdits
+import com.bscan.app.core.model.ScanPage
+import com.bscan.app.processing.Quad
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class EditorMode { PREVIEW, CROP }
+
+data class EditorUiState(
+    val loading: Boolean = true,
+    val page: ScanPage? = null,
+    val edits: PageEdits = PageEdits.NONE,
+    val mode: EditorMode = EditorMode.PREVIEW,
+    val cropDraft: Quad = Quad.FULL,
+    val base: Bitmap? = null,            // oriented original, long edge <= EDIT_EDGE
+    val preview: Bitmap? = null,         // edits applied
+    val busy: Boolean = false,
+    val message: String? = null,
+    val saved: Boolean = false,
+)
+
+class EditorViewModel(
+    private val projectId: String,
+    private val pageId: String,
+    private val container: AppContainer,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(EditorUiState())
+    val state: StateFlow<EditorUiState> = _state.asStateFlow()
+
+    private var renderJob: Job? = null
+    private var geometryKey: Triple<Quad?, Boolean, Int>? = null
+    private var geometryBitmap: Bitmap? = null
+
+    init {
+        viewModelScope.launch {
+            try {
+                val project = container.projectRepository.observeProject(projectId).first()
+                val page = project?.pages?.firstOrNull { it.id == pageId }
+                if (page == null) {
+                    _state.update { it.copy(loading = false, message = "Page not found") }
+                    return@launch
+                }
+                val base = container.pageRenderer.decodeOriented(page.originalFilePath, EDIT_EDGE)
+                _state.update {
+                    it.copy(loading = false, page = page, edits = page.edits, base = base, cropDraft = page.edits.crop ?: Quad.FULL)
+                }
+                rerender()
+            } catch (t: Throwable) {
+                _state.update { it.copy(loading = false, message = t.localizedMessage ?: t.toString()) }
+            }
+        }
+    }
+
+    fun setMode(mode: EditorMode) = _state.update { it.copy(mode = mode) }
+
+    fun clearMessage() = _state.update { it.copy(message = null) }
+
+    fun edit(transform: (PageEdits) -> PageEdits) {
+        _state.update { it.copy(edits = transform(it.edits)) }
+        rerender()
+    }
+
+    fun setCropDraft(q: Quad) = _state.update { it.copy(cropDraft = q) }
+
+    fun resetCrop() = _state.update { it.copy(cropDraft = Quad.FULL) }
+
+    fun applyCrop() {
+        val q = _state.value.cropDraft
+        edit { it.copy(crop = if (q.isFullFrame) null else q, aiDewarp = false) }
+        setMode(EditorMode.PREVIEW)
+    }
+
+    fun setDewarp(enabled: Boolean) = edit {
+        if (enabled) it.copy(aiDewarp = true, crop = null) else it.copy(aiDewarp = false)
+    }
+
+    fun resetAll() {
+        _state.update { it.copy(edits = PageEdits.NONE, cropDraft = Quad.FULL) }
+        rerender()
+    }
+
+    fun autoDetect(noneFoundMessage: String) {
+        val base = _state.value.base ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true) }
+            val quad = withContext(Dispatchers.Default) { container.pageRenderer.detectQuad(base) }
+            _state.update {
+                if (quad != null) it.copy(busy = false, cropDraft = quad) else it.copy(busy = false, message = noneFoundMessage)
+            }
+        }
+    }
+
+    private fun rerender() {
+        val base = _state.value.base ?: return
+        renderJob?.cancel()
+        renderJob = viewModelScope.launch {
+            _state.update { it.copy(busy = true) }
+            try {
+                val edits = _state.value.edits
+                val result = withContext(Dispatchers.Default) {
+                    val key = Triple(edits.crop, edits.aiDewarp, edits.rotationDegrees)
+                    val geo = if (key == geometryKey && geometryBitmap != null) geometryBitmap!! else {
+                        val fresh = container.pageRenderer.geometry(base, edits.copy(filter = PageEdits.NONE.filter), EDIT_EDGE)
+                        geometryBitmap = if (fresh === base) null else fresh
+                        geometryKey = if (fresh === base) null else key
+                        fresh
+                    }
+                    // applyColor works on a copy so the cached geometry stays untouched.
+                    container.pageRenderer.applyColor(geo.copy(Bitmap.Config.ARGB_8888, true), edits)
+                }
+                _state.update { it.copy(preview = result, busy = false) }
+            } catch (t: kotlinx.coroutines.CancellationException) {
+                throw t
+            } catch (t: Throwable) {
+                // A failed flatten must not leave the page stuck: switch it off and say why.
+                _state.update {
+                    it.copy(busy = false, message = t.localizedMessage ?: t.toString(), edits = it.edits.copy(aiDewarp = false))
+                }
+                geometryKey = null
+            }
+        }
+    }
+
+    fun save(onDone: () -> Unit) {
+        val s = _state.value
+        val page = s.page ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true) }
+            try {
+                container.projectRepository.updateEdits(page.id, s.edits)
+                // Fresh thumbnail so lists show the edited result.
+                val preview = s.preview
+                if (preview != null) {
+                    val scale = 420f / maxOf(preview.width, preview.height)
+                    val thumb = withContext(Dispatchers.Default) {
+                        Bitmap.createScaledBitmap(preview, (preview.width * scale).toInt().coerceAtLeast(1), (preview.height * scale).toInt().coerceAtLeast(1), true)
+                    }
+                    val file = container.fileManager.writeThumbnail(projectId, page.id, thumb)
+                    container.projectRepository.updatePageThumbnail(page.id, file)
+                }
+                _state.update { it.copy(busy = false, saved = true) }
+                onDone()
+            } catch (t: Throwable) {
+                _state.update { it.copy(busy = false, message = t.localizedMessage ?: t.toString()) }
+            }
+        }
+    }
+}
+
+private const val EDIT_EDGE = 1600

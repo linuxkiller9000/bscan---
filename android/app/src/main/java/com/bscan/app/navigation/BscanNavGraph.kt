@@ -36,6 +36,14 @@ import com.bscan.app.core.ui.icons.BscanIcons
 import com.bscan.app.feature.camera.CameraScreen
 import com.bscan.app.feature.home.HomeScreen
 import com.bscan.app.feature.home.HomeViewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.bscan.app.feature.editor.EditorScreen
+import com.bscan.app.feature.editor.EditorViewModel
+import com.bscan.app.feature.export.ExportScreen
+import com.bscan.app.feature.export.ExportViewModel
+import com.bscan.app.feature.ocr.OcrScreen
+import com.bscan.app.feature.ocr.OcrViewModel
 import com.bscan.app.feature.importmedia.ImportedPreviewScreen
 import com.bscan.app.feature.importmedia.ImportedPreviewViewModel
 import com.bscan.app.feature.importmedia.rememberGalleryImagePicker
@@ -51,6 +59,14 @@ object BscanRoutes {
     const val CAMERA = "camera"
     const val CAMERA_PATTERN = "camera?projectId={projectId}&retake={retake}"
     const val PREVIEW = "preview/{projectId}"
+    const val EDIT = "edit/{projectId}/{pageId}"
+    const val OCR = "ocr/{projectId}/{pageId}"
+    const val EXPORT = "export/{projectId}"
+    const val ALL_PAGES = "all"
+
+    fun edit(projectId: String, pageId: String) = "edit/${Uri.encode(projectId)}/${Uri.encode(pageId)}"
+    fun ocr(projectId: String, pageId: String?) = "ocr/${Uri.encode(projectId)}/${Uri.encode(pageId ?: ALL_PAGES)}"
+    fun export(projectId: String) = "export/${Uri.encode(projectId)}"
 
     fun camera(projectId: String? = null, retakePageId: String? = null): String {
         val q = listOfNotNull(
@@ -254,8 +270,49 @@ fun BscanRootApp(
                 ImportedPreviewScreen(
                     viewModel = vm,
                     bitmapLoader = container.bitmapLoader,
+                    renderer = container.pageRenderer,
                     onBack = { navController.popBackStack() },
+                    onScanMore = { navController.navigate(BscanRoutes.camera(projectId = projectId)) },
+                    onRetake = { pid -> navController.navigate(BscanRoutes.camera(projectId = projectId, retakePageId = pid)) },
+                    onEditPage = { pid -> navController.navigate(BscanRoutes.edit(projectId, pid)) },
+                    onOcr = { pid -> navController.navigate(BscanRoutes.ocr(projectId, pid)) },
+                    onExport = { navController.navigate(BscanRoutes.export(projectId)) },
                 )
+            }
+
+            composable(
+                route = BscanRoutes.EDIT,
+                arguments = listOf(
+                    navArgument("projectId") { type = NavType.StringType },
+                    navArgument("pageId") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                val pr = entry.arguments?.getString("projectId").orEmpty()
+                val pg = entry.arguments?.getString("pageId").orEmpty()
+                val vm: EditorViewModel = viewModel(factory = viewModelFactory { initializer { EditorViewModel(pr, pg, container) } })
+                EditorScreen(viewModel = vm, onBack = { navController.popBackStack() })
+            }
+
+            composable(
+                route = BscanRoutes.OCR,
+                arguments = listOf(
+                    navArgument("projectId") { type = NavType.StringType },
+                    navArgument("pageId") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                val pr = entry.arguments?.getString("projectId").orEmpty()
+                val pg = entry.arguments?.getString("pageId")?.takeIf { it != BscanRoutes.ALL_PAGES }
+                val vm: OcrViewModel = viewModel(factory = viewModelFactory { initializer { OcrViewModel(pr, pg, container) } })
+                OcrScreen(viewModel = vm, onBack = { navController.popBackStack() })
+            }
+
+            composable(
+                route = BscanRoutes.EXPORT,
+                arguments = listOf(navArgument("projectId") { type = NavType.StringType }),
+            ) { entry ->
+                val pr = entry.arguments?.getString("projectId").orEmpty()
+                val vm: ExportViewModel = viewModel(factory = viewModelFactory { initializer { ExportViewModel(pr, container) } })
+                ExportScreen(viewModel = vm, onBack = { navController.popBackStack() })
             }
         }
     }

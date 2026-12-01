@@ -1,0 +1,121 @@
+package com.bscan.app.feature.export
+
+import android.content.Intent
+import android.net.Uri
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bscan.app.R
+import com.bscan.app.export.PdfQuality
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val savedMsg = stringResource(R.string.export_saved)
+
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
+        val file = ui.file
+        if (uri != null && file != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
+            } catch (t: Throwable) {
+                viewModel.reportError(t.localizedMessage ?: t.toString())
+            }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.export_title)) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.nav_back)) } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, titleContentColor = MaterialTheme.colorScheme.onBackground),
+            )
+        },
+    ) { inner ->
+        Column(Modifier.fillMaxSize().padding(inner).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val pageCount = ui.project?.pages?.size ?: 0
+            if (pageCount == 0) Text(stringResource(R.string.export_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.export_quality), style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PdfQuality.entries.forEach { q ->
+                    FilterChip(
+                        selected = ui.quality == q,
+                        enabled = !ui.working,
+                        onClick = { viewModel.setQuality(q) },
+                        label = {
+                            Text(
+                                when (q) {
+                                    PdfQuality.SMALL -> stringResource(R.string.export_q_small)
+                                    PdfQuality.BALANCED -> stringResource(R.string.export_q_balanced)
+                                    PdfQuality.HIGH -> stringResource(R.string.export_q_high)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+            if (ui.working) {
+                Text(stringResource(R.string.export_progress, (ui.done + 1).coerceAtMost(ui.total), ui.total))
+                LinearProgressIndicator(progress = { if (ui.total == 0) 0f else ui.done / ui.total.toFloat() }, modifier = Modifier.fillMaxWidth())
+            } else {
+                Button(onClick = viewModel::createPdf, enabled = pageCount > 0, shape = MaterialTheme.shapes.small) {
+                    Text(stringResource(R.string.export_create))
+                }
+            }
+            ui.error?.let { Text(stringResource(R.string.export_error, it), color = MaterialTheme.colorScheme.error) }
+            ui.file?.let { file ->
+                Text(stringResource(R.string.export_ready, file.name), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.export_pages_size, pageCount, Formatter.formatShortFileSize(context, file.length())), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(shape = MaterialTheme.shapes.small, onClick = {
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(send, null))
+                    }) { Text(stringResource(R.string.export_share)) }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { saveLauncher.launch(file.name) }) {
+                        Text(stringResource(R.string.export_save))
+                    }
+                }
+            }
+        }
+    }
+}

@@ -86,6 +86,20 @@ class ImportedPreviewViewModel(
         }
     }
 
+    fun movePage(pageId: String, delta: Int) {
+        viewModelScope.launch {
+            projectRepository.movePage(projectId, pageId, delta)
+            selectedPageIndex.value = (selectedPageIndex.value + delta).coerceAtLeast(0)
+        }
+    }
+
+    fun deletePage(pageId: String) {
+        viewModelScope.launch {
+            projectRepository.deletePage(pageId)
+            selectedPageIndex.value = (selectedPageIndex.value - 1).coerceAtLeast(0)
+        }
+    }
+
     fun dismissError() {
         errorMessage.value = null
     }

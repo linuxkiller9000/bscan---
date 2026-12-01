@@ -22,6 +22,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.foundation.Image
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.Bitmap
+import com.bscan.app.processing.PageRenderer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,10 +78,17 @@ import com.bscan.app.core.ui.theme.BscanThemeTokens
 fun ImportedPreviewScreen(
     viewModel: ImportedPreviewViewModel,
     bitmapLoader: SampledBitmapLoader,
+    renderer: PageRenderer,
     onBack: () -> Unit,
+    onScanMore: () -> Unit,
+    onRetake: (pageId: String) -> Unit,
+    onEditPage: (pageId: String) -> Unit,
+    onOcr: (pageId: String?) -> Unit,
+    onExport: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingDelete by remember { mutableStateOf<ScanPage?>(null) }
     val context = LocalContext.current
     val extended = BscanThemeTokens.extendedColors
     val importFallbackError = stringResource(R.string.preview_import_error)
@@ -78,6 +101,14 @@ fun ImportedPreviewScreen(
 
     val project = uiState.project
     val currentPage: ScanPage? = project?.pages?.getOrNull(uiState.selectedPageIndex)
+
+    pendingDelete?.let { page ->
+        DeletePageDialog(
+            page = page,
+            onConfirm = { viewModel.deletePage(page.id); pendingDelete = null },
+            onDismiss = { pendingDelete = null },
+        )
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -126,6 +157,15 @@ fun ImportedPreviewScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = stringResource(R.string.preview_add_pages))
+                        }
+                        TextButton(enabled = !uiState.isAddingPages, onClick = onScanMore) {
+                            Icon(
+                                imageVector = BscanIcons.Camera,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = stringResource(R.string.page_scan_more))
                         }
                     }
                 },
@@ -189,20 +229,18 @@ fun ImportedPreviewScreen(
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, extended.borderSubtle),
                     ) {
-                        SampledLocalImage(
-                            filePath = currentPage.originalFilePath,
-                            maxLongEdgePx = uiState.previewMaxEdgePx,
+                        RenderedPageImage(
+                            page = currentPage,
+                            renderer = renderer,
                             bitmapLoader = bitmapLoader,
-                            contentDescription = currentPage.displayName,
-                            contentScale = ContentScale.Fit,
-                            preferLowMemoryConfig = false,
+                            maxEdgePx = uiState.previewMaxEdgePx,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(8.dp),
                         )
                     }
 
-                    if (project.pages.size > 1) {
+                    if (project.pages.isNotEmpty()) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(vertical = 2.dp),
@@ -293,33 +331,51 @@ fun ImportedPreviewScreen(
                                 .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.preview_tools_section),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                StatusTag(label = stringResource(R.string.badge_not_implemented))
-                            }
                             Text(
-                                text = stringResource(R.string.preview_tools_milestone_note),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = stringResource(R.string.preview_tools_section),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                item { DisabledToolTile(stringResource(R.string.tool_crop), BscanIcons.Crop) }
-                                item { DisabledToolTile(stringResource(R.string.tool_rotate), BscanIcons.RotateRight) }
-                                item { DisabledToolTile(stringResource(R.string.tool_perspective), BscanIcons.Perspective) }
-                                item { DisabledToolTile(stringResource(R.string.tool_dewarp), BscanIcons.Dewarp) }
-                                item { DisabledToolTile(stringResource(R.string.tool_enhance), BscanIcons.Enhance) }
-                                item { DisabledToolTile(stringResource(R.string.tool_ocr), BscanIcons.TextOcr) }
-                                item { DisabledToolTile(stringResource(R.string.tool_export), BscanIcons.Export) }
+                            if (currentPage.ocrText != null) {
+                                Text(
+                                    text = stringResource(R.string.page_has_text_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extended.success,
+                                )
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item { ToolTile(stringResource(R.string.page_edit), Icons.Outlined.Edit) { onEditPage(currentPage.id) } }
+                                item { ToolTile(stringResource(R.string.page_ocr), Icons.Outlined.Search) { onOcr(currentPage.id) } }
+                                item { ToolTile(stringResource(R.string.page_retake), BscanIcons.Camera) { onRetake(currentPage.id) } }
+                                item {
+                                    ToolTile(
+                                        stringResource(R.string.page_move_earlier), Icons.AutoMirrored.Outlined.ArrowBack,
+                                        enabled = uiState.selectedPageIndex > 0,
+                                    ) { viewModel.movePage(currentPage.id, -1) }
+                                }
+                                item {
+                                    ToolTile(
+                                        stringResource(R.string.page_move_later), Icons.AutoMirrored.Outlined.ArrowForward,
+                                        enabled = uiState.selectedPageIndex < project.pages.lastIndex,
+                                    ) { viewModel.movePage(currentPage.id, 1) }
+                                }
+                                item { ToolTile(stringResource(R.string.page_delete), Icons.Outlined.Delete) { pendingDelete = currentPage } }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { onOcr(null) },
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(stringResource(R.string.ocr_run_all), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                Button(
+                                    onClick = onExport,
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.page_export_pdf), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -329,6 +385,17 @@ fun ImportedPreviewScreen(
             }
         }
     }
+}
+
+@Composable
+private fun DeletePageDialog(page: ScanPage, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.page_delete_title)) },
+        text = { Text(stringResource(R.string.page_delete_body)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable
@@ -351,19 +418,23 @@ private fun MetadataPair(
 }
 
 @Composable
-private fun DisabledToolTile(
+private fun ToolTile(
     label: String,
     icon: ImageVector,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
 ) {
     val extended = BscanThemeTokens.extendedColors
     Surface(
+        onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(8.dp),
-        color = extended.surfaceElevated.copy(alpha = 0.55f),
+        color = extended.surfaceElevated,
         border = BorderStroke(1.dp, extended.borderSubtle),
     ) {
         Column(
             modifier = Modifier
-                .width(78.dp)
+                .width(84.dp)
                 .padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -371,16 +442,76 @@ private fun DisabledToolTile(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = extended.textMuted,
-                modifier = Modifier.size(18.dp),
+                tint = if (enabled) MaterialTheme.colorScheme.primary else extended.textMuted,
+                modifier = Modifier.size(20.dp),
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = extended.textMuted,
-                maxLines = 1,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else extended.textMuted,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+private object RenderCache {
+    private val cache = object : android.util.LruCache<String, Bitmap>(24 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+    fun get(key: String): Bitmap? = cache.get(key)?.takeUnless { it.isRecycled }
+    fun put(key: String, bmp: Bitmap) { cache.put(key, bmp) }
+}
+
+/** Shows the page with its saved edits applied. Falls back to the untouched original if rendering fails. */
+@Composable
+private fun RenderedPageImage(
+    page: ScanPage,
+    renderer: PageRenderer,
+    bitmapLoader: SampledBitmapLoader,
+    maxEdgePx: Int,
+    modifier: Modifier = Modifier,
+) {
+    if (page.edits.isIdentity) {
+        SampledLocalImage(
+            filePath = page.originalFilePath,
+            maxLongEdgePx = maxEdgePx,
+            bitmapLoader = bitmapLoader,
+            contentDescription = page.displayName,
+            contentScale = ContentScale.Fit,
+            preferLowMemoryConfig = false,
+            modifier = modifier,
+        )
+        return
+    }
+    val key = "${page.id}|${page.originalFilePath}|${page.edits.hashCode()}|${page.edits.crop?.serialize()}|$maxEdgePx"
+    var bmp by remember(key) { mutableStateOf(RenderCache.get(key)) }
+    var failed by remember(key) { mutableStateOf(false) }
+    LaunchedEffect(key) {
+        if (bmp == null) {
+            val r = runCatching { renderer.render(page.originalFilePath, page.edits, maxEdgePx) }
+            r.getOrNull()?.let { RenderCache.put(key, it); bmp = it } ?: run { failed = true }
+        }
+    }
+    val shown = bmp
+    when {
+        shown != null -> Image(
+            bitmap = shown.asImageBitmap(),
+            contentDescription = page.displayName,
+            contentScale = ContentScale.Fit,
+            modifier = modifier,
+        )
+        failed -> SampledLocalImage(
+            filePath = page.originalFilePath,
+            maxLongEdgePx = maxEdgePx,
+            bitmapLoader = bitmapLoader,
+            contentDescription = page.displayName,
+            contentScale = ContentScale.Fit,
+            preferLowMemoryConfig = false,
+            modifier = modifier,
+        )
+        else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
     }
 }

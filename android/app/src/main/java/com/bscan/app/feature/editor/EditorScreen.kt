@@ -1,0 +1,255 @@
+package com.bscan.app.feature.editor
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bscan.app.R
+import com.bscan.app.core.model.ScanFilter
+import com.bscan.app.core.ui.icons.BscanIcons
+import com.bscan.app.processing.Quad
+import kotlin.math.hypot
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorScreen(
+    viewModel: EditorViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    val noEdges = stringResource(R.string.edit_detect_none)
+    var showOriginal by remember { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.edit_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
+                    }
+                },
+                actions = {
+                    TextButton(enabled = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW, onClick = { viewModel.save(onBack) }) {
+                        Text(stringResource(R.string.edit_apply))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+            )
+        },
+    ) { inner ->
+        if (ui.loading) {
+            Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Scaffold
+        }
+        val base = ui.base
+        if (base == null) {
+            Box(Modifier.fillMaxSize().padding(inner).padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(ui.message ?: stringResource(R.string.preview_load_error), color = MaterialTheme.colorScheme.error)
+            }
+            return@Scaffold
+        }
+        Column(Modifier.fillMaxSize().padding(inner)) {
+            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                if (ui.mode == EditorMode.CROP) {
+                    CropOverlay(
+                        bitmap = base,
+                        quad = ui.cropDraft,
+                        onQuadChange = viewModel::setCropDraft,
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                    )
+                } else {
+                    val shown = if (showOriginal) base else (ui.preview ?: base)
+                    Image(
+                        bitmap = shown.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                    )
+                }
+                if (ui.busy) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(16.dp).size(28.dp), strokeWidth = 3.dp)
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ui.message?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.action_dismiss)) }
+                }
+                if (ui.mode == EditorMode.CROP) {
+                    Text(stringResource(R.string.edit_crop_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !ui.busy, onClick = { viewModel.autoDetect(noEdges) }) { Text(stringResource(R.string.edit_auto_detect)) }
+                        OutlinedButton(onClick = viewModel::resetCrop) { Text(stringResource(R.string.edit_crop_reset)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = ui.cropDraft.isValid(), onClick = viewModel::applyCrop) { Text(stringResource(R.string.action_save)) }
+                        OutlinedButton(onClick = { viewModel.setMode(EditorMode.PREVIEW) }) { Text(stringResource(R.string.action_cancel)) }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { viewModel.setMode(EditorMode.CROP) }) {
+                            Icon(BscanIcons.Crop, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.edit_mode_crop))
+                        }
+                        OutlinedButton(onClick = { viewModel.edit { it.rotatedLeft() } }) { Text("⟲") }
+                        OutlinedButton(onClick = { viewModel.edit { it.rotatedRight() } }) { Text("⟳") }
+                        Box(
+                            Modifier.pointerInput(Unit) {
+                                detectTapGestures(onPress = { showOriginal = true; tryAwaitRelease(); showOriginal = false })
+                            },
+                        ) { OutlinedButton(onClick = {}) { Text(stringResource(R.string.edit_compare_hold)) } }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.edit_dewarp), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.edit_dewarp_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = ui.edits.aiDewarp, enabled = !ui.busy, onCheckedChange = viewModel::setDewarp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChipFor(ScanFilter.ORIGINAL, R.string.edit_filter_original, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
+                        FilterChipFor(ScanFilter.GRAYSCALE, R.string.edit_filter_gray, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
+                        FilterChipFor(ScanFilter.BLACK_WHITE, R.string.edit_filter_bw, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
+                    }
+                    Text(stringResource(R.string.edit_brightness), style = MaterialTheme.typography.labelMedium)
+                    Slider(value = ui.edits.brightness, onValueChange = { v -> viewModel.edit { it.copy(brightness = v) } }, valueRange = -0.4f..0.4f)
+                    Text(stringResource(R.string.edit_contrast), style = MaterialTheme.typography.labelMedium)
+                    Slider(value = ui.edits.contrast, onValueChange = { v -> viewModel.edit { it.copy(contrast = v) } }, valueRange = 0.6f..2f)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.edit_original_safe), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = viewModel::resetAll) { Text(stringResource(R.string.edit_reset_all)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChipFor(value: ScanFilter, label: Int, current: ScanFilter, onPick: (ScanFilter) -> Unit) {
+    FilterChip(selected = current == value, onClick = { onPick(value) }, label = { Text(stringResource(label)) })
+}
+
+
+/** Image with four draggable corner handles. The quad is in normalized image coordinates. */
+@Composable
+private fun CropOverlay(
+    bitmap: android.graphics.Bitmap,
+    quad: Quad,
+    onQuadChange: (Quad) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dragIndex by remember { mutableStateOf(-1) }
+    var boxSize by remember { mutableStateOf(Size.Zero) }
+    val density = LocalContext.current.resources.displayMetrics.density
+    val handleColor = MaterialTheme.colorScheme.primary
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(quad.pts.toList(), bitmap) {
+                val w = size.width.toFloat(); val h = size.height.toFloat()
+                val rect = fitRect(bitmap.width, bitmap.height, w, h)
+                var current = quad
+                detectDragGestures(
+                    onDragStart = { pos ->
+                        current = quad
+                        var best = -1; var bestD = 56f * density
+                        for (i in 0 until 4) {
+                            val px = rect.left + current.x(i) * rect.width; val py = rect.top + current.y(i) * rect.height
+                            val d = hypot(pos.x - px, pos.y - py)
+                            if (d < bestD) { bestD = d; best = i }
+                        }
+                        dragIndex = best
+                    },
+                    onDragEnd = { dragIndex = -1 },
+                    onDragCancel = { dragIndex = -1 },
+                ) { change, drag ->
+                    if (dragIndex >= 0) {
+                        change.consume()
+                        val pts = current.pts.copyOf()
+                        pts[dragIndex * 2] = (pts[dragIndex * 2] + drag.x / rect.width).coerceIn(0f, 1f)
+                        pts[dragIndex * 2 + 1] = (pts[dragIndex * 2 + 1] + drag.y / rect.height).coerceIn(0f, 1f)
+                        val moved = Quad(pts)
+                        if (moved.isValid()) { current = moved; onQuadChange(moved) }
+                    }
+                }
+            },
+        ) {
+            boxSize = size
+            val rect = fitRect(bitmap.width, bitmap.height, size.width, size.height)
+            drawImage(bitmap.asImageBitmap(), dstOffset = androidx.compose.ui.unit.IntOffset(rect.left.toInt(), rect.top.toInt()), dstSize = androidx.compose.ui.unit.IntSize(rect.width.toInt(), rect.height.toInt()))
+            val pts = (0 until 4).map { Offset(rect.left + quad.x(it) * rect.width, rect.top + quad.y(it) * rect.height) }
+            val path = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1..3) lineTo(pts[i].x, pts[i].y); close() }
+            drawPath(path, handleColor.copy(alpha = 0.18f))
+            drawPath(path, handleColor, style = Stroke(width = 3f * density))
+            pts.forEachIndexed { i, p ->
+                drawCircle(Color.White, radius = 13f * density, center = p)
+                drawCircle(handleColor, radius = 10f * density, center = p)
+            }
+        }
+    }
+}
+
+private data class FitRect(val left: Float, val top: Float, val width: Float, val height: Float)
+
+private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float): FitRect {
+    val scale = minOf(bw / iw, bh / ih)
+    val w = iw * scale; val h = ih * scale
+    return FitRect((bw - w) / 2f, (bh - h) / 2f, w, h)
+}
