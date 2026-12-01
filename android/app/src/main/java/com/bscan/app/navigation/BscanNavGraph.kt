@@ -15,6 +15,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -31,7 +33,7 @@ import androidx.navigation.navArgument
 import com.bscan.app.AppContainer
 import com.bscan.app.R
 import com.bscan.app.core.ui.icons.BscanIcons
-import com.bscan.app.feature.camera.CameraFoundationScreen
+import com.bscan.app.feature.camera.CameraScreen
 import com.bscan.app.feature.home.HomeScreen
 import com.bscan.app.feature.home.HomeViewModel
 import com.bscan.app.feature.importmedia.ImportedPreviewScreen
@@ -47,7 +49,16 @@ object BscanRoutes {
     const val PROJECTS = "projects"
     const val SETTINGS = "settings"
     const val CAMERA = "camera"
+    const val CAMERA_PATTERN = "camera?projectId={projectId}&retake={retake}"
     const val PREVIEW = "preview/{projectId}"
+
+    fun camera(projectId: String? = null, retakePageId: String? = null): String {
+        val q = listOfNotNull(
+            projectId?.let { "projectId=${Uri.encode(it)}" },
+            retakePageId?.let { "retake=${Uri.encode(it)}" },
+        )
+        return if (q.isEmpty()) CAMERA else "$CAMERA?${q.joinToString("&")}"
+    }
 
     fun preview(projectId: String): String = "preview/${Uri.encode(projectId)}"
 }
@@ -176,26 +187,54 @@ fun BscanRootApp(
                 SettingsScreen(viewModel = vm)
             }
 
-            composable(BscanRoutes.CAMERA) {
+            composable(
+                route = BscanRoutes.CAMERA_PATTERN,
+                arguments = listOf(
+                    navArgument("projectId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("retake") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { entry ->
+                val targetProjectId = entry.arguments?.getString("projectId")
+                val retakePageId = entry.arguments?.getString("retake")
                 val homeVm: HomeViewModel = viewModel(
                     factory = HomeViewModel.factory(container.projectRepository),
                 )
+                val scope = rememberCoroutineScope()
                 val fallbackErr = stringResource(R.string.preview_import_error)
                 val launchGallery = rememberGalleryImagePicker(
                     onImagesPicked = { uris ->
-                        homeVm.importImages(
-                            uris = uris,
-                            fallbackErrorMessage = fallbackErr,
-                            onProjectCreated = { projectId ->
-                                navController.navigate(BscanRoutes.preview(projectId)) {
-                                    popUpTo(BscanRoutes.CAMERA) { inclusive = true }
-                                }
-                            },
-                        )
+                        if (targetProjectId != null) {
+                            scope.launch {
+                                container.projectRepository.addImagesToProject(targetProjectId, uris)
+                                navController.popBackStack()
+                            }
+                        } else {
+                            homeVm.importImages(
+                                uris = uris,
+                                fallbackErrorMessage = fallbackErr,
+                                onProjectCreated = { projectId ->
+                                    navController.navigate(BscanRoutes.preview(projectId)) {
+                                        popUpTo(BscanRoutes.CAMERA_PATTERN) { inclusive = true }
+                                    }
+                                },
+                            )
+                        }
                     },
                 )
-                CameraFoundationScreen(
+                CameraScreen(
+                    repository = container.projectRepository,
+                    projectId = targetProjectId,
+                    retakePageId = retakePageId,
                     onBack = { navController.popBackStack() },
+                    onFinished = { projectId ->
+                        if (targetProjectId != null) {
+                            navController.popBackStack()
+                        } else {
+                            navController.navigate(BscanRoutes.preview(projectId)) {
+                                popUpTo(BscanRoutes.CAMERA_PATTERN) { inclusive = true }
+                            }
+                        }
+                    },
                     onImportFromGallery = { launchGallery() },
                 )
             }
