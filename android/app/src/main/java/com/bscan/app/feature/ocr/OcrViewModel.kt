@@ -6,8 +6,11 @@ import com.bscan.app.AppContainer
 import com.bscan.app.core.model.ScanProject
 import com.bscan.app.ocr.OcrEngineChoice
 import com.bscan.app.ocr.OcrLanguageChoice
+import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.processing.OcrPrepMode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +30,10 @@ data class OcrUiState(
     val totalPages: Int = 0,
     val percent: Int = 0,
     val error: String? = null,
+    val style: DocumentStyle = DocumentStyle(),
+    val exportFile: java.io.File? = null,
+    val exporting: Boolean = false,
+    val exportError: String? = null,
 )
 
 /** [onlyPageId] null means every page of the project. */
@@ -41,11 +48,57 @@ class OcrViewModel(
     private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, OcrEngineChoice.PADDLE, null, false, 0, 0, 0, null))
     private var job: Job? = null
 
-    val state: StateFlow<OcrUiState> = combine(container.projectRepository.observeProject(projectId), run) { project, r ->
-        OcrUiState(project, r.language, r.prep, r.engine, r.autoCrop, r.running, r.page, r.total, r.percent, r.error)
+    private data class ExportState(val file: java.io.File? = null, val busy: Boolean = false, val error: String? = null)
+
+    private val exportState = MutableStateFlow(ExportState())
+
+    val state: StateFlow<OcrUiState> = combine(
+        container.projectRepository.observeProject(projectId),
+        combine(run, container.preferencesStore.documentStyle) { r, style -> r to style },
+        exportState,
+    ) { project, pair, ex ->
+        val (r, style) = pair
+        OcrUiState(project, r.language, r.prep, r.engine, r.autoCrop, r.running, r.page, r.total, r.percent, r.error, style, ex.file, ex.busy, ex.error)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
     val onlyPage: String? get() = onlyPageId
+
+    fun setStyle(style: DocumentStyle) = container.preferencesStore.setDocumentStyle(style)
+
+    /** Saves the user's correction for one page. The raw OCR text is untouched. */
+    fun editPage(pageId: String, text: String) {
+        viewModelScope.launch {
+            container.projectRepository.saveEditedText(pageId, text)
+            exportState.value = exportState.value.copy(file = null)
+        }
+    }
+
+    /** Throws the correction away and shows the original OCR result again. */
+    fun resetPage(pageId: String) {
+        viewModelScope.launch { container.projectRepository.saveEditedText(pageId, null) }
+    }
+
+    /** Writes the formatted document (current template) to a PDF in the app's exports folder. */
+    fun exportPdf() {
+        val ui = state.value
+        val texts = ui.project?.pages.orEmpty().filter { onlyPageId == null || it.id == onlyPageId }.map { it.displayText.orEmpty() }
+        if (texts.all { it.isBlank() }) return
+        exportState.value = ExportState(busy = true)
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val file = java.io.File(container.fileManager.exportsDir, "BScan-text-${System.currentTimeMillis()}.pdf")
+                    com.bscan.app.export.TextDocumentPdf.write(texts, container.preferencesStore.documentStyle.value, file)
+                    file
+                }
+            }.fold(
+                onSuccess = { exportState.value = ExportState(file = it) },
+                onFailure = { exportState.value = ExportState(error = it.localizedMessage ?: it.toString()) },
+            )
+        }
+    }
+
+    fun dismissExport() { exportState.value = ExportState() }
 
     fun setLanguage(l: OcrLanguageChoice) { if (!run.value.running) run.value = run.value.copy(language = l) }
 
@@ -72,7 +125,7 @@ class OcrViewModel(
                     run.value = run.value.copy(autoCrop = prepared.autoCropped)
                     try {
                         val result = container.ocrEngine(run.value.engine).recognize(bitmap, language) { p -> run.value = run.value.copy(percent = p) }
-                        container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode)
+                        container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence)
                     } finally {
                         bitmap.recycle()
                     }

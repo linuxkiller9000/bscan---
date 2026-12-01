@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProjectEntity::class,
         PageEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class BscanDatabase : RoomDatabase() {
@@ -35,12 +35,20 @@ abstract class BscanDatabase : RoomDatabase() {
             }
         }
 
+        /** v2 -> v3: separate column for the user's corrected text; the raw OCR text is never overwritten by edits. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pages ADD COLUMN edited_text TEXT")
+                db.execSQL("ALTER TABLE pages ADD COLUMN ocr_confidence INTEGER")
+            }
+        }
+
         fun create(context: Context): BscanDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 BscanDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         }
     }
 }

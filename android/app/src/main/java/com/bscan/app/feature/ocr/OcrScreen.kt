@@ -5,17 +5,21 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
@@ -27,35 +31,59 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
+import com.bscan.app.core.model.DocumentStyle
+import com.bscan.app.core.model.PageMargin
+import com.bscan.app.core.model.PageTemplate
+import com.bscan.app.core.model.ScanPage
 import com.bscan.app.ocr.OcrEngineChoice
 import com.bscan.app.ocr.OcrLanguageChoice
 import com.bscan.app.processing.OcrPrepMode
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** The page look on screen matches what TextDocumentPdf writes, so the preview is the export. */
+private val PagePaper = Color(0xFFFFFEF9)
+private val PageInk = Color(0xFF19191E)
+private val PageRule = Color(0xFFB8C7E0)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pages = ui.project?.pages.orEmpty().filter { viewModel.onlyPage == null || it.id == viewModel.onlyPage }
-    val withText = pages.withIndex().filter { !it.value.ocrText.isNullOrBlank() }
+    val withText = pages.withIndex().filter { !it.value.displayText.isNullOrBlank() }
+    // Copy and share always use what the user sees, never a stale engine result.
     val joined = withText.joinToString("\n\n") { (i, p) ->
-        if (pages.size > 1) "--- ${i + 1} ---\n${p.ocrText}" else p.ocrText.orEmpty()
+        if (pages.size > 1) "--- ${i + 1} ---\n${p.displayText}" else p.displayText.orEmpty()
     }
     val copiedMsg = stringResource(R.string.ocr_copied)
+    var resetTicks by remember { mutableStateOf(emptyMap<String, Int>()) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -73,23 +101,126 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
             )
         },
     ) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.ocr_engine), style = MaterialTheme.typography.labelMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OcrEngineChoice.entries.forEach { e ->
-                    FilterChip(
-                        selected = ui.engine == e,
-                        enabled = !ui.running,
-                        onClick = { viewModel.setEngine(e) },
-                        label = { Text(stringResource(if (e == OcrEngineChoice.PADDLE) R.string.ocr_engine_paddle else R.string.ocr_engine_tess)) },
-                    )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(inner).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { RunControls(ui, viewModel, pages.isNotEmpty()) }
+
+            item { StyleControls(ui.style, viewModel::setStyle) }
+
+            item {
+                if (joined.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("BScan", joined))
+                                Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                            }) { Text(stringResource(R.string.ocr_copy)) }
+                            OutlinedButton(onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, joined) }
+                                context.startActivity(Intent.createChooser(send, null))
+                            }) { Text(stringResource(R.string.ocr_share)) }
+                        }
+                        Button(onClick = viewModel::exportPdf, enabled = !ui.exporting, shape = MaterialTheme.shapes.small) {
+                            Text(stringResource(R.string.ocr_export_pdf))
+                        }
+                        if (ui.exporting) Text(stringResource(R.string.ocr_export_busy), style = MaterialTheme.typography.labelSmall)
+                        ui.exportError?.let {
+                            Text(stringResource(R.string.ocr_export_error, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = viewModel::dismissExport) { Text(stringResource(R.string.action_dismiss)) }
+                        }
+                        ui.exportFile?.let { file ->
+                            Text(stringResource(R.string.ocr_export_ready, file.name), style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/pdf"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(send, null))
+                                }) { Text(stringResource(R.string.ocr_export_share)) }
+                                TextButton(onClick = viewModel::dismissExport) { Text(stringResource(R.string.action_dismiss)) }
+                            }
+                        }
+                    }
                 }
             }
-            if (ui.engine == OcrEngineChoice.PADDLE) {
-                Text(stringResource(R.string.ocr_engine_paddle_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            if (withText.isEmpty() && !ui.running) {
+                item { Text(stringResource(R.string.ocr_no_result_yet), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (ui.engine == OcrEngineChoice.TESSERACT) Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)
-            if (ui.engine == OcrEngineChoice.TESSERACT) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+            items(pages, key = { it.id }) { page ->
+                val text = page.displayText
+                if (text != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (pages.size > 1) stringResource(R.string.ocr_page_header, pages.indexOf(page) + 1) else "",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                if (page.editedText != null) {
+                                    Text(stringResource(R.string.ocr_edited), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                    TextButton(onClick = {
+                                        viewModel.resetPage(page.id)
+                                        resetTicks = resetTicks + (page.id to (resetTicks[page.id] ?: 0) + 1)
+                                    }) { Text(stringResource(R.string.ocr_reset), style = MaterialTheme.typography.labelSmall) }
+                                }
+                                page.ocrConfidence?.let {
+                                    Text(stringResource(R.string.ocr_confidence, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        if (text.isBlank()) {
+                            Text(stringResource(R.string.ocr_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            EditablePageText(
+                                pageId = page.id,
+                                text = text,
+                                resetTick = resetTicks[page.id] ?: 0,
+                                style = ui.style,
+                                onEdit = { viewModel.editPage(page.id, it) },
+                            )
+                        }
+                    }
+                }
+            }
+            item { Text(stringResource(R.string.ocr_edit_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.ocr_engine), style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OcrEngineChoice.entries.forEach { e ->
+                FilterChip(
+                    selected = ui.engine == e,
+                    enabled = !ui.running,
+                    onClick = { viewModel.setEngine(e) },
+                    label = { Text(stringResource(if (e == OcrEngineChoice.PADDLE) R.string.ocr_engine_paddle else R.string.ocr_engine_tess)) },
+                )
+            }
+        }
+        if (ui.engine == OcrEngineChoice.PADDLE) {
+            Text(stringResource(R.string.ocr_engine_paddle_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (ui.engine == OcrEngineChoice.TESSERACT) {
+            Text(stringResource(R.string.ocr_language), style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OcrLanguageChoice.entries.forEach { choice ->
                     FilterChip(
                         selected = ui.language == choice,
@@ -107,82 +238,174 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                     )
                 }
             }
-            Text(stringResource(R.string.ocr_prep), style = MaterialTheme.typography.labelMedium)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OcrPrepMode.entries.forEach { m ->
-                    FilterChip(
-                        selected = ui.prep == m,
-                        enabled = !ui.running,
-                        onClick = { viewModel.setPrep(m) },
-                        label = {
-                            Text(
-                                when (m) {
-                                    OcrPrepMode.AUTO_GRAY -> stringResource(R.string.ocr_prep_auto)
-                                    OcrPrepMode.BLACK_WHITE -> stringResource(R.string.ocr_prep_bw)
-                                    OcrPrepMode.AS_EDITED -> stringResource(R.string.ocr_prep_edited)
-                                },
-                            )
-                        },
-                    )
-                }
-            }
-            ui.usedAutoCrop?.let {
-                Text(
-                    stringResource(if (it) R.string.ocr_used_autocrop else R.string.ocr_used_nocrop),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+        Text(stringResource(R.string.ocr_prep), style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OcrPrepMode.entries.forEach { m ->
+                FilterChip(
+                    selected = ui.prep == m,
+                    enabled = !ui.running,
+                    onClick = { viewModel.setPrep(m) },
+                    label = {
+                        Text(
+                            when (m) {
+                                OcrPrepMode.AUTO_GRAY -> stringResource(R.string.ocr_prep_auto)
+                                OcrPrepMode.BLACK_WHITE -> stringResource(R.string.ocr_prep_bw)
+                                OcrPrepMode.AS_EDITED -> stringResource(R.string.ocr_prep_edited)
+                            },
+                        )
+                    },
                 )
             }
-            Text(stringResource(R.string.ocr_print_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.running) {
-                Text(stringResource(R.string.ocr_running, ui.currentPageNumber, ui.totalPages, ui.percent), style = MaterialTheme.typography.bodyMedium)
-                LinearProgressIndicator(progress = { ui.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = viewModel::cancel) { Text(stringResource(R.string.ocr_cancel)) }
-            } else {
-                Button(onClick = viewModel::start, enabled = pages.isNotEmpty(), shape = MaterialTheme.shapes.small) {
-                    Text(if (viewModel.onlyPage != null) stringResource(R.string.ocr_run_page) else stringResource(R.string.ocr_run_all))
-                }
+        }
+        ui.usedAutoCrop?.let {
+            Text(
+                stringResource(if (it) R.string.ocr_used_autocrop else R.string.ocr_used_nocrop),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(stringResource(R.string.ocr_print_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ui.running) {
+            Text(stringResource(R.string.ocr_running, ui.currentPageNumber, ui.totalPages, ui.percent), style = MaterialTheme.typography.bodyMedium)
+            LinearProgressIndicator(progress = { ui.percent / 100f }, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = viewModel::cancel) { Text(stringResource(R.string.ocr_cancel)) }
+        } else {
+            Button(onClick = viewModel::start, enabled = hasPages, shape = MaterialTheme.shapes.small) {
+                Text(if (viewModel.onlyPage != null) stringResource(R.string.ocr_run_page) else stringResource(R.string.ocr_run_all))
             }
-            ui.error?.let {
-                Text(stringResource(R.string.ocr_error, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.action_dismiss)) }
+        }
+        ui.error?.let {
+            Text(stringResource(R.string.ocr_error, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.action_dismiss)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.doc_section), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.doc_template), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageTemplate.entries.forEach { t ->
+                FilterChip(
+                    selected = style.template == t,
+                    onClick = { onChange(style.copy(template = t)) },
+                    label = {
+                        Text(
+                            when (t) {
+                                PageTemplate.PLAIN -> stringResource(R.string.doc_template_plain)
+                                PageTemplate.RULED -> stringResource(R.string.doc_template_ruled)
+                                PageTemplate.GRID -> stringResource(R.string.doc_template_grid)
+                            },
+                        )
+                    },
+                )
             }
-            if (joined.isNotBlank()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("BScan", joined))
-                        Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
-                    }) { Text(stringResource(R.string.ocr_copy)) }
-                    OutlinedButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, joined) }
-                        context.startActivity(Intent.createChooser(send, null))
-                    }) { Text(stringResource(R.string.ocr_share)) }
-                }
+        }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(stringResource(R.string.doc_font_size, style.fontSize.roundToInt()), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            IconButton(onClick = { onChange(style.copy(fontSize = (style.fontSize - 2f).coerceAtLeast(DocumentStyle.MIN_FONT))) }) {
+                Text("A-", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             }
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (withText.isEmpty() && !ui.running) {
-                    item { Text(stringResource(R.string.ocr_no_result_yet), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-                items(pages, key = { it.id }) { page ->
-                    val text = page.ocrText
-                    if (text != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (pages.size > 1) {
-                                Text(stringResource(R.string.ocr_page_header, pages.indexOf(page) + 1), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            }
-                            if (text.isBlank()) {
-                                Text(stringResource(R.string.ocr_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                // TextDirection.Content picks RTL for Arabic and LTR for English per paragraph.
-                                SelectionContainer {
-                                    Text(text, style = TextStyle(textDirection = TextDirection.Content, color = MaterialTheme.colorScheme.onSurface, fontSize = MaterialTheme.typography.bodyLarge.fontSize, lineHeight = MaterialTheme.typography.bodyLarge.lineHeight), modifier = Modifier.fillMaxWidth())
-                                }
+            IconButton(onClick = { onChange(style.copy(fontSize = (style.fontSize + 2f).coerceAtMost(DocumentStyle.MAX_FONT))) }) {
+                Text("A+", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text(stringResource(R.string.doc_line_spacing, style.lineSpacing), style = MaterialTheme.typography.labelSmall)
+        Slider(
+            value = style.lineSpacing,
+            onValueChange = { onChange(style.copy(lineSpacing = ((it * 10f).roundToInt() / 10f).coerceIn(DocumentStyle.MIN_SPACING, DocumentStyle.MAX_SPACING))) },
+            valueRange = DocumentStyle.MIN_SPACING..DocumentStyle.MAX_SPACING,
+        )
+        Text(stringResource(R.string.doc_margin), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageMargin.entries.forEach { m ->
+                FilterChip(
+                    selected = style.margin == m,
+                    onClick = { onChange(style.copy(margin = m)) },
+                    label = {
+                        Text(
+                            when (m) {
+                                PageMargin.SMALL -> stringResource(R.string.doc_margin_small)
+                                PageMargin.MEDIUM -> stringResource(R.string.doc_margin_medium)
+                                PageMargin.LARGE -> stringResource(R.string.doc_margin_large)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The page itself: an editable text field sitting on the chosen template. The lines drawn under the
+ * text come from the real text layout, so they sit exactly on the baseline of each line.
+ */
+@Composable
+private fun EditablePageText(
+    pageId: String,
+    text: String,
+    resetTick: Int,
+    style: DocumentStyle,
+    onEdit: (String) -> Unit,
+) {
+    var draft by remember(pageId, resetTick) { mutableStateOf(text) }
+    var lineBottoms by remember(pageId) { mutableStateOf(IntArray(0)) }
+    val lineHeight = (style.fontSize * style.lineSpacing).sp
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(PagePaper, RoundedCornerShape(6.dp))
+            .padding(12.dp),
+    ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val inset = maxWidth * style.margin.fraction
+            BasicTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it
+                    onEdit(it)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 260.dp)
+                    .padding(horizontal = inset, vertical = 2.dp)
+                    .drawBehind {
+                        val firstBottom = (lineBottoms.firstOrNull() ?: 0).toFloat()
+                        val pitch = if (lineBottoms.size > 1) firstBottom else (lineBottoms.firstOrNull()?.toFloat() ?: size.height)
+                        if (style.template != PageTemplate.PLAIN && pitch > 1f) {
+                            val stroke = 1.dp.toPx()
+                            var y = firstBottom
+                            while (y < size.height) {
+                                drawLine(PageRule, Offset(0f, y), Offset(size.width, y), stroke)
+                                y += pitch
                             }
                         }
-                    }
-                }
-            }
+                        if (style.template == PageTemplate.GRID && pitch > 1f) {
+                            val stroke = 1.dp.toPx()
+                            var x = pitch
+                            while (x < size.width) {
+                                drawLine(PageRule.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), stroke)
+                                x += pitch
+                            }
+                        }
+                    },
+                textStyle = TextStyle(
+                    color = PageInk,
+                    fontSize = style.fontSize.sp,
+                    lineHeight = lineHeight,
+                    textDirection = TextDirection.Content,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                onTextLayout = { result: TextLayoutResult ->
+                    lineBottoms = IntArray(result.lineCount) { i -> result.getLineBottom(i).roundToInt() }
+                },
+            )
         }
     }
 }

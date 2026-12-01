@@ -183,4 +183,25 @@
     <string name="cam_no_page">وجّه الكاميرا إلى صفحة. يمكنك الضغط على زر الالتقاط.</string>
     <string name="settings_auto_capture">الالتقاط التلقائي</string>
     <string name="settings_auto_capture_desc">التقاط الصورة تلقائياً عند تثبيت حدود الصفحة لنحو ثانية. يمكنك إيقافه أيضاً من الكاميرا.</string>
+    <string name="doc_section">تنسيق المستند</string>
+    <string name="doc_template">قالب الصفحة</string>
+    <string name="doc_template_plain">نظيف</string>
+    <string name="doc_template_ruled">مسطّر</string>
+    <string name="doc_template_grid">مربعات</string>
+    <string name="doc_font_size">حجم النص %1$d</string>
+    <string name="doc_line_spacing">تباعد الأسطر %1$.1f</string>
+    <string name="doc_margin">الهامش</string>
+    <string name="doc_margin_small">صغير</string>
+    <string name="doc_margin_medium">متوسط</string>
+    <string name="doc_margin_large">كبير</string>
+    <string name="doc_font_decrease">نص أصغر</string>
+    <string name="doc_font_increase">نص أكبر</string>
+    <string name="ocr_edited">معدّل</string>
+    <string name="ocr_reset">إرجاع النص الأصلي</string>
+    <string name="ocr_edit_hint">اضغط على النص لتصحيحه. النسخ والمشاركة يستخدمان ما تراه هنا.</string>
+    <string name="ocr_export_pdf">تصدير المستند PDF</string>
+    <string name="ocr_export_busy">جارٍ كتابة المستند…</string>
+    <string name="ocr_export_ready">المستند جاهز: %1$s</string>
+    <string name="ocr_export_error">تعذّر كتابة المستند: %1$s</string>
+    <string name="ocr_export_share">مشاركة PDF</string>
 </resources>

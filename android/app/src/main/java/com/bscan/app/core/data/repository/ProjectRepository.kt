@@ -38,7 +38,9 @@ interface ProjectRepository {
     suspend fun retakePage(pageId: String, file: File): Result<Unit>
     suspend fun updateEdits(pageId: String, edits: PageEdits)
     suspend fun updatePageThumbnail(pageId: String, thumbnail: File)
-    suspend fun saveOcrResult(pageId: String, text: String?, language: String?)
+    suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int? = null)
+    /** Saves the corrected text. Null clears it and goes back to the raw OCR result. */
+    suspend fun saveEditedText(pageId: String, text: String?)
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
     suspend fun deletePage(pageId: String)
 }
@@ -229,8 +231,12 @@ class LocalProjectRepository(
         if (old != null && old != thumbnail.absolutePath) fileManager.deletePageFiles(null, old)
     }
 
-    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?) {
-        projectDao.updateOcr(pageId, text, language)
+    override suspend fun saveEditedText(pageId: String, text: String?) {
+        projectDao.updateEditedText(pageId, text)
+    }
+
+    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?) {
+        projectDao.updateOcr(pageId, text, language, confidence)
     }
 
     override suspend fun movePage(projectId: String, pageId: String, delta: Int) {
@@ -292,6 +298,8 @@ class LocalProjectRepository(
                 ),
                 ocrText = entity.ocrText,
                 ocrLanguage = entity.ocrLanguage,
+                editedText = entity.editedText,
+                ocrConfidence = entity.ocrConfidence,
             )
         }
         val coverPath = orderedPages.firstOrNull()?.thumbnailFilePath

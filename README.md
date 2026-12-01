@@ -6,12 +6,16 @@ App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (t
 
 ## Features
 - Camera scanning with CameraX: permission handling, flash, tap to focus, multi-page, retake, no-camera fallback to gallery import.
+- Live document detection in the viewfinder: the detected page is drawn as an outline, and when it holds still the photo is taken automatically (toggle "Auto: on/off" in the top bar, on by default). The captured page keeps the detected corners, so the crop matches what the outline showed. Corners can still be dragged by hand in the editor.
 - Import photos from the gallery into a project.
 - Page editor (non-destructive, original file is never modified): manual crop with draggable corners, automatic edge detection, optional UVDoc flattening, original / grayscale / black-and-white filters, brightness, contrast, rotation, compare with original.
 - Project screen: page strip, reorder, delete, retake, add pages.
-- OCR with PaddleOCR PP-OCRv5 mobile (default; Arabic, English and mixed lines, line and paragraph structure, logical RTL order) or Tesseract as fallback. Page is first auto-cropped and cleaned (modes: auto grayscale, black and white, as edited). Progress, cancel, copy, share. Results display with per-paragraph text direction (RTL for Arabic).
+- OCR with PaddleOCR PP-OCRv5 mobile (default; Arabic, English and mixed lines, line and paragraph structure, logical RTL order) or Tesseract as fallback. The page is first auto-cropped and cleaned (modes: auto grayscale, black and white, as edited), then rotated upright, then run through the engine. Progress, cancel, mean per-page confidence.
+- Extracted text is an editable document. Each page's text can be corrected in place, and the raw OCR result is kept untouched in its own column, so "Reset to original OCR" always restores it. Copy and share use what the page shows.
+- Page templates: clean, lined or grid, with text size, line spacing and margin controls. The style is one persisted setting, shared by the preview and the PDF. Switching template never touches the text.
+- "Export document as PDF": the corrected text is laid out on A4 pages with the chosen template, one PDF page per scanned page, flowing onto more pages when long. Arabic paragraphs are shaped right-to-left, English and mixed paragraphs pick their own direction.
 - PDF export: multi-page, A4 portrait or landscape per page, quality choice (small, balanced, high), share or save. Pages are rendered and written one at a time, so large projects are not held in memory.
-- Room database with a migration from v1 to v2 (existing projects are kept).
+- Room database with migrations v1 to v2 and v2 to v3 (existing projects are kept; v3 adds the edited-text and confidence columns).
 
 ## Models (all bundled in the APK, no downloads)
 | File in APK (assets/) | What | Size | Licence |
@@ -32,22 +36,33 @@ Requirements: JDK 17, Android SDK platform 35 and build-tools 35.0.0. Build time
 cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
-APK: `android/app/build/outputs/apk/debug/app-debug.apk` (large, about 72 MB, because it carries the 31 MB UVDoc model plus ONNX Runtime and Tesseract native libraries).
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`, about 86 MB uncompressed (85.2 MB as the published v0.2.1 asset). The size is the bundled models: 31.7 MB UVDoc, 12.8 MB PaddleOCR, 5.5 MB Tesseract data, plus ONNX Runtime and Tesseract native libraries. The PaddleOCR models alone added +12.85 MB over the pre-OCR build (72.30 MB to 85.16 MB).
 
 ## Offline behaviour
 No INTERNET permission. Models are copied from assets to private storage on first use and verified by checksum.
 
+## Measured numbers
+What was actually measured, and where:
+- OCR accuracy (desktop proxy, not the phone): synthetic printed Arabic, English and mixed pages compared with the known text. Flat page: PaddleOCR 0.985 similarity, Tesseract 0.80. Photographed scenes after auto-crop and grayscale: PaddleOCR 0.95-0.987, Tesseract 0.83-0.93. Uncropped angled photos: PaddleOCR 0.00-0.80, Tesseract 0.00-0.88. Cropping before OCR is the largest single factor.
+- OCR speed (desktop, onnxruntime on one core): 0.2-0.35 s per page for detection plus recognition. Not measured on the Realme 5 Pro.
+- APK size: v0.2.0 72,301,976 B, v0.2.1 85,156,183 B.
+- Per-page time, memory use and thermal behaviour on the Realme 5 Pro: not measured. Nothing in this project has been run on a physical phone by the author of these changes.
+
 ## Limitations
-- Only English and Arabic OCR. Handwriting and low-quality photos give poor text.
+- Only English and Arabic OCR. Handwriting is not solved: PaddleOCR reads part of English handwriting, Arabic handwriting comes out wrong, and Tesseract is worse on both. Low-quality photos give poor text.
+- A line that starts with English and continues in Arabic can lose its first word in the bidi reordering.
+- Templates and the document PDF have not been checked on a real screen or in a PDF viewer on the phone; layout was only verified by unit tests of the page-splitting logic.
 - UVDoc flattening is slow on a mid-range phone and can fail on non-document images; the manual crop is the fallback.
 - Debug-signed APK only.
 - Unit tests run on the JVM. Camera, OCR speed and UVDoc on a real device have NOT been tested by the author of this change; see the checklist.
 
 ## Manual checklist for a Realme 5 Pro (not yet run)
-1. Install the APK, open the app, deny then grant camera permission.
+1. Install the APK, open the app, deny then grant camera permission. Point the camera at a page: the outline should follow it and it should capture by itself when steady; toggle Auto off and capture manually.
 2. Scan 3 pages, reorder, delete one, retake one.
 3. Edit: crop, detect edges, flatten, B&W, rotate, compare.
-4. OCR an English page, an Arabic page, and a mixed page. Check RTL, copy, share.
+4. OCR an English page, an Arabic page, and a mixed page. Check RTL, copy, share, per-page confidence.
+4b. Correct a word in the text, switch template (clean / lined / grid) and text size, confirm the text survives, then Reset to original OCR.
+4c. Export document as PDF, open it, check the template, Arabic shaping and page breaks.
 5. Export PDF at each quality; open it in a PDF viewer; share and save.
 6. Airplane mode: repeat steps 2-5.
 7. Rotate the phone; background and return mid-OCR.

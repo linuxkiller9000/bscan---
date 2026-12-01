@@ -25,4 +25,9 @@ data class ScanPage(
     val edits: PageEdits = PageEdits.NONE,
     val ocrText: String? = null,
     val ocrLanguage: String? = null,
-)
+    val editedText: String? = null,
+    val ocrConfidence: Int? = null,
+) {
+    /** What the user sees and exports: their corrected text if any, else the raw OCR result. */
+    val displayText: String? get() = editedText ?: ocrText
+}

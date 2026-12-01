@@ -1,6 +1,9 @@
 package com.bscan.app.core.data.preferences
 
 import android.content.Context
+import com.bscan.app.core.model.DocumentStyle
+import com.bscan.app.core.model.PageMargin
+import com.bscan.app.core.model.PageTemplate
 import com.bscan.app.core.model.PreviewResolutionCap
 import com.bscan.app.core.model.ProcessingPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +27,29 @@ class PreferencesStore(context: Context) {
         _preferences.value = readPreferences()
     }
 
+    private val _documentStyle = MutableStateFlow(readStyle())
+    val documentStyle: StateFlow<DocumentStyle> = _documentStyle.asStateFlow()
+
+    fun setDocumentStyle(style: DocumentStyle) {
+        prefs.edit()
+            .putString(KEY_DOC_TEMPLATE, style.template.name)
+            .putFloat(KEY_DOC_FONT, style.fontSize.coerceIn(DocumentStyle.MIN_FONT, DocumentStyle.MAX_FONT))
+            .putFloat(KEY_DOC_SPACING, style.lineSpacing.coerceIn(DocumentStyle.MIN_SPACING, DocumentStyle.MAX_SPACING))
+            .putString(KEY_DOC_MARGIN, style.margin.name)
+            .apply()
+        _documentStyle.value = readStyle()
+    }
+
+    private fun readStyle(): DocumentStyle {
+        val d = DocumentStyle()
+        return DocumentStyle(
+            template = PageTemplate.entries.firstOrNull { it.name == prefs.getString(KEY_DOC_TEMPLATE, null) } ?: d.template,
+            fontSize = prefs.getFloat(KEY_DOC_FONT, d.fontSize).coerceIn(DocumentStyle.MIN_FONT, DocumentStyle.MAX_FONT),
+            lineSpacing = prefs.getFloat(KEY_DOC_SPACING, d.lineSpacing).coerceIn(DocumentStyle.MIN_SPACING, DocumentStyle.MAX_SPACING),
+            margin = PageMargin.entries.firstOrNull { it.name == prefs.getString(KEY_DOC_MARGIN, null) } ?: d.margin,
+        )
+    }
+
     fun setAutoCapture(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_CAPTURE, enabled).apply()
         _preferences.value = readPreferences()
@@ -44,6 +70,10 @@ class PreferencesStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "bscan_preferences"
         private const val KEY_SEQUENTIAL_SINGLE_PAGE = "sequential_single_page"
+        private const val KEY_DOC_TEMPLATE = "doc_template"
+        private const val KEY_DOC_FONT = "doc_font_size"
+        private const val KEY_DOC_SPACING = "doc_line_spacing"
+        private const val KEY_DOC_MARGIN = "doc_margin"
         private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
     }

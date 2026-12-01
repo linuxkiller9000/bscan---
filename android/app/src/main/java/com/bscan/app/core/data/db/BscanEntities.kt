@@ -75,6 +75,12 @@ data class PageEntity(
     val ocrText: String? = null,
     @ColumnInfo(name = "ocr_language")
     val ocrLanguage: String? = null,
+    /** The user's corrected copy. ocr_text always stays exactly what the engine returned. */
+    @ColumnInfo(name = "edited_text")
+    val editedText: String? = null,
+    /** Mean character confidence of the last OCR run, 0-100. Null when the engine gave none. */
+    @ColumnInfo(name = "ocr_confidence")
+    val ocrConfidence: Int? = null,
 )
 
 data class ProjectWithPages(
