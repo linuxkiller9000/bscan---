@@ -79,6 +79,14 @@ class OcrViewModel(
     }
 
     /** Throws the correction away and shows the original OCR result again. */
+    /** Swaps the engine text back to the result the page had before the last run. */
+    fun restorePrevious(pageId: String) {
+        viewModelScope.launch {
+            container.projectRepository.restorePreviousOcr(pageId)
+            exportState.value = exportState.value.copy(file = null)
+        }
+    }
+
     fun resetPage(pageId: String) {
         viewModelScope.launch { container.projectRepository.saveEditedText(pageId, null) }
     }

@@ -101,7 +101,7 @@ fun EditorScreen(
         val base = ui.base
         if (base == null) {
             Box(Modifier.fillMaxSize().padding(inner).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(ui.message ?: stringResource(R.string.preview_load_error), color = MaterialTheme.colorScheme.error)
+                Text(ui.messageRes?.let { stringResource(it) } ?: ui.message ?: stringResource(R.string.preview_load_error), color = MaterialTheme.colorScheme.error)
             }
             return@Scaffold
         }
@@ -129,7 +129,7 @@ fun EditorScreen(
                 Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ui.message?.let {
+                (ui.messageRes?.let { stringResource(it) } ?: ui.message)?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = viewModel::clearMessage) { Text(stringResource(R.string.action_dismiss)) }
                 }

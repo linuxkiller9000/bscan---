@@ -28,7 +28,8 @@ data class EditorUiState(
     val base: Bitmap? = null,            // oriented original, long edge <= EDIT_EDGE
     val preview: Bitmap? = null,         // edits applied
     val busy: Boolean = false,
-    val message: String? = null,
+    val message: String? = null,          // raw detail (an exception), shown as-is
+    val messageRes: Int? = null,          // app-authored message, resolved from string resources
     val saved: Boolean = false,
 )
 
@@ -51,7 +52,7 @@ class EditorViewModel(
                 val project = container.projectRepository.observeProject(projectId).first()
                 val page = project?.pages?.firstOrNull { it.id == pageId }
                 if (page == null) {
-                    _state.update { it.copy(loading = false, message = "Page not found") }
+                    _state.update { it.copy(loading = false, messageRes = com.bscan.app.R.string.editor_page_missing) }
                     return@launch
                 }
                 val base = container.pageRenderer.decodeOriented(page.originalFilePath, EDIT_EDGE)

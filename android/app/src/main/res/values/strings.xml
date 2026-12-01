@@ -150,6 +150,9 @@
     <string name="ocr_no_result_yet">Nothing extracted yet. Pick a language and tap Read.</string>
     <string name="ocr_confidence">Confidence %1$d%%</string>
     <string name="ocr_error">Text extraction failed: %1$s</string>
+    <string name="ocr_previous_result">Previous result</string>
+    <string name="ocr_new_engine_text">A newer OCR run replaced the engine text. Your corrections are shown and kept; Previous result goes back to the older text.</string>
+    <string name="editor_page_missing">This page is no longer in the project. It was probably deleted.</string>
     <string name="ocr_partial_failure">Could not read %1$d of %2$d pages. The rest are saved.</string>
     <string name="export_title">Export PDF</string>
     <string name="export_quality">Quality</string>

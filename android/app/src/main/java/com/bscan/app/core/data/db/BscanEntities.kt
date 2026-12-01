@@ -81,6 +81,9 @@ data class PageEntity(
     /** Mean character confidence of the last OCR run, 0-100. Null when the engine gave none. */
     @ColumnInfo(name = "ocr_confidence")
     val ocrConfidence: Int? = null,
+    /** The engine text this page had before the last run, kept so a re-run can always be undone. */
+    @ColumnInfo(name = "ocr_previous_text")
+    val ocrPreviousText: String? = null,
 )
 
 data class ProjectWithPages(

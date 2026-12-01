@@ -177,10 +177,22 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                                         resetTicks = resetTicks + (page.id to (resetTicks[page.id] ?: 0) + 1)
                                     }) { Text(stringResource(R.string.ocr_reset), style = MaterialTheme.typography.labelSmall) }
                                 }
+                                if (page.previousOcrText != null) {
+                                    TextButton(onClick = { viewModel.restorePrevious(page.id) }) {
+                                        Text(stringResource(R.string.ocr_previous_result), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                                 page.ocrConfidence?.let {
                                     Text(stringResource(R.string.ocr_confidence, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
+                        }
+                        if (page.editedText != null && page.previousOcrText != null) {
+                            Text(
+                                stringResource(R.string.ocr_new_engine_text),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                         if (text.isBlank()) {
                             Text(stringResource(R.string.ocr_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)

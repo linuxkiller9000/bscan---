@@ -53,8 +53,12 @@ interface ProjectDao {
     @Query("UPDATE pages SET rotation_degrees = :rotation, filter = :filter, brightness = :brightness, contrast = :contrast, crop_quad = :cropQuad, ai_dewarp = :aiDewarp WHERE id = :pageId")
     suspend fun updateEdits(pageId: String, rotation: Int, filter: String, brightness: Float, contrast: Float, cropQuad: String?, aiDewarp: Boolean)
 
-    @Query("UPDATE pages SET ocr_text = :text, ocr_language = :language, ocr_confidence = :confidence, edited_text = NULL WHERE id = :pageId")
+    /** New engine output. The user's corrections are never touched; the previous engine text is kept. */
+    @Query("UPDATE pages SET ocr_previous_text = ocr_text, ocr_text = :text, ocr_language = :language, ocr_confidence = :confidence WHERE id = :pageId")
     suspend fun updateOcr(pageId: String, text: String?, language: String?, confidence: Int?)
+
+    @Query("UPDATE pages SET ocr_text = ocr_previous_text, ocr_previous_text = ocr_text WHERE id = :pageId AND ocr_previous_text IS NOT NULL")
+    suspend fun restorePreviousOcr(pageId: String)
 
     @Query("UPDATE pages SET edited_text = :text WHERE id = :pageId")
     suspend fun updateEditedText(pageId: String, text: String?)

@@ -209,4 +209,7 @@
     <string name="ocr_script_latin">لاتينية / أوروبية</string>
     <string name="ocr_script_auto">الاثنان (أبطأ)</string>
     <string name="ocr_partial_failure">تعذّرت قراءة %1$d من %2$d صفحات. تم حفظ الباقي.</string>
+    <string name="ocr_previous_result">النتيجة السابقة</string>
+    <string name="ocr_new_engine_text">استبدلت قراءة أحدث نص المحرّك. تصحيحاتك معروضة ومحفوظة، وزر النتيجة السابقة يعيد النص الأقدم.</string>
+    <string name="editor_page_missing">هذه الصفحة لم تعد في المشروع، ربما حُذفت.</string>
 </resources>
