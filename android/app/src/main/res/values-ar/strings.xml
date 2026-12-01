@@ -67,7 +67,7 @@
 
     <string name="settings_title">الإعدادات</string>
     <string name="settings_section_ocr">لغات التعرف على النص (Tesseract 5)</string>
-    <string name="settings_ocr_summary">ستتم إدارة حزم اللغات محلياً دون تحميلات إجبارية. لا توجد حزم مثبتة حالياً.</string>
+    <string name="settings_ocr_summary">نماذج التعرف على النص للإنجليزية والعربية مضمّنة في التطبيق وتعمل دون اتصال. لا حاجة لأي تنزيل.</string>
     <string name="settings_ocr_not_installed">غير مثبتة</string>
     <string name="settings_section_processing">المعالجة والذاكرة</string>
     <string name="settings_processing_sequential">معالجة متسلسلة لصفحة واحدة</string>
@@ -164,4 +164,5 @@
     <string name="export_saved">تم الحفظ</string>
     <string name="export_error">فشل التصدير: %1$s</string>
     <string name="export_empty">أضف صفحة واحدة على الأقل أولًا.</string>
+    <string name="settings_ocr_installed">مضمّن</string>
 </resources>

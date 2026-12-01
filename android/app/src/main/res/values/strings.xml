@@ -67,7 +67,7 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_section_ocr">OCR languages (Tesseract 5)</string>
-    <string name="settings_ocr_summary">Offline language packs will be managed locally without mandatory downloads. None are bundled yet.</string>
+    <string name="settings_ocr_summary">English and Arabic OCR models are bundled in the app and run fully offline. No downloads needed.</string>
     <string name="settings_ocr_not_installed">Not installed</string>
     <string name="settings_section_processing">Processing &amp; memory</string>
     <string name="settings_processing_sequential">Sequential single-page processing</string>
@@ -164,4 +164,5 @@
     <string name="export_saved">Saved</string>
     <string name="export_error">Export failed: %1$s</string>
     <string name="export_empty">Add at least one page first.</string>
+    <string name="settings_ocr_installed">Bundled</string>
 </resources>

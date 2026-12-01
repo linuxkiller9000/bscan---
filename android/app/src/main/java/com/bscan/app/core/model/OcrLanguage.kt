@@ -10,12 +10,7 @@ data class OcrLanguage(
 
 object SupportedOcrLanguages {
     val initialCatalog: List<OcrLanguage> = listOf(
-        OcrLanguage("eng", "English", "English", isRtl = false, isInstalled = false),
-        OcrLanguage("ara", "Arabic", "العربية", isRtl = true, isInstalled = false),
-        OcrLanguage("fra", "French", "Français", isRtl = false, isInstalled = false),
-        OcrLanguage("deu", "German", "Deutsch", isRtl = false, isInstalled = false),
-        OcrLanguage("spa", "Spanish", "Español", isRtl = false, isInstalled = false),
-        OcrLanguage("ita", "Italian", "Italiano", isRtl = false, isInstalled = false),
-        OcrLanguage("tur", "Turkish", "Türkçe", isRtl = false, isInstalled = false),
+        OcrLanguage("eng", "English", "English", isRtl = false, isInstalled = true),
+        OcrLanguage("ara", "Arabic", "العربية", isRtl = true, isInstalled = true),
     )
 }

@@ -143,7 +143,7 @@ fun SettingsScreen(
                                     )
                                 }
                                 StatusTag(
-                                    label = stringResource(R.string.settings_ocr_not_installed),
+                                    label = stringResource(if (lang.isInstalled) R.string.settings_ocr_installed else R.string.settings_ocr_not_installed),
                                 )
                             }
                         }
