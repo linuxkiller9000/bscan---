@@ -8,6 +8,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import com.bscan.app.core.model.DocumentGrid
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
@@ -41,6 +42,9 @@ object TextDocumentPdf {
                     .setIncludePad(false)
                     .build()
                 val bottoms = IntArray(layout.lineCount) { layout.getLineBottom(it) }
+                // One line height for the whole document: the layout's own, so the rules follow the text.
+                val step = if (bottoms.size >= 2) (bottoms[1] - bottoms[0]).toFloat()
+                else DocumentGrid.lineStep(style.fontSize, style.lineSpacing)
                 for (range in Paginator.split(bottoms, usable)) {
                     pageNo++
                     val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
@@ -48,7 +52,8 @@ object TextDocumentPdf {
                     c.drawColor(Color.rgb(255, 254, 249))
                     val top = if (range.isEmpty()) 0 else if (range.first == 0) 0 else bottoms[range.first - 1]
                     val bottom = if (range.isEmpty()) 0 else bottoms[range.last]
-                    drawTemplate(c, style, rule, margin, top, bottom, bottoms, range)
+                    val pageBottoms = IntArray(range.count()) { bottoms[range.first + it] - top }
+                    drawTemplate(c, style, rule, margin, pageBottoms, step)
                     if (!range.isEmpty()) {
                         c.save()
                         c.translate(margin.toFloat(), (margin - top).toFloat())
@@ -65,18 +70,23 @@ object TextDocumentPdf {
         }
     }
 
-    private fun drawTemplate(c: Canvas, style: DocumentStyle, p: Paint, margin: Int, top: Int, bottom: Int, bottoms: IntArray, range: IntRange) {
+    /**
+     * Rules come from the shared grid: one under every text line, then the same pitch to the bottom of the
+     * page. [pageBottoms] are the line bottoms of this page, relative to the top of its text block.
+     */
+    private fun drawTemplate(c: Canvas, style: DocumentStyle, p: Paint, margin: Int, pageBottoms: IntArray, step: Float) {
         if (style.template == PageTemplate.PLAIN) return
-        val step = maxOf(8f, style.fontSize * style.lineSpacing)
         val x0 = margin * 0.6f; val x1 = PAGE_W - margin * 0.6f
-        val yEnd = (PAGE_H - margin).toFloat()
-        // Rules sit exactly under each laid-out line, then continue down the empty rest of the page.
-        for (i in range) { val y = (margin + bottoms[i] - top).toFloat(); c.drawLine(x0, y, x1, y, p) }
-        var y = if (range.isEmpty()) margin + step else margin + (bottom - top) + step
-        while (y <= yEnd) { c.drawLine(x0, y, x1, y, p); y += step }
+        val usable = (PAGE_H - 2 * margin).toFloat()
+        for (ry in DocumentGrid.rulePositions(pageBottoms, step, usable)) {
+            val y = margin + ry
+            c.drawLine(x0, y, x1, y, p)
+        }
         if (style.template == PageTemplate.GRID) {
-            var x = x0
-            while (x <= x1) { c.drawLine(x, margin.toFloat(), x, yEnd, p); x += step }
+            // Squares of one line height, starting at the left margin, so a character cell is a square.
+            var x = margin + step
+            val yTop = margin.toFloat(); val yEnd = (PAGE_H - margin).toFloat()
+            while (x <= x1) { c.drawLine(x, yTop, x, yEnd, p); x += step }
         }
     }
 }

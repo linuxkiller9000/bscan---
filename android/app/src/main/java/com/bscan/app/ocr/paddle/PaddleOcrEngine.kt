@@ -83,28 +83,31 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 onProgress(5)
                 val boxes = detect(env, det, bitmap, speed.detLimit)
                 currentCoroutineContext().ensureActive()
-                val lines = LineGrouper.groupInColumns(boxes)
+                // Text set sideways is not part of the page's line flow; it gets its own pass and its own block.
+                val (verticalBoxes, uprightBoxes) = boxes.partition { it.isVertical() }
+                val lines = LineGrouper.groupInColumns(uprightBoxes)
                 val breaks = LineGrouper.paragraphBreaks(lines)
                 val text = StringBuilder()
                 var confSum = 0f; var confN = 0
+
+                if (verticalBoxes.isNotEmpty()) {
+                    val sideText = StringBuilder()
+                    for (b in verticalBoxes.sortedWith(compareBy({ it.x0 }, { it.y0 }))) {
+                        currentCoroutineContext().ensureActive()
+                        val (t, c) = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
+                        if (OcrLineFilter.keep(t, c)) {
+                            if (sideText.isNotEmpty()) sideText.append('\n')
+                            sideText.append(BidiOrder.visualToLogical(t))
+                            confSum += c; confN++
+                        }
+                    }
+                    if (sideText.isNotEmpty()) text.append(sideText).append("\n\n")
+                }
                 lines.forEachIndexed { li, line ->
                     currentCoroutineContext().ensureActive()
                     val parts = line.map { b ->
-                        val (t, c) = recognizeBox(env, rec, bitmap, b, dict)
-                        // AUTO: the second model gets a say only when it is more sure of its own reading.
-                        val (best, conf) = if (rec2 != null && dict2 != null) {
-                            val (t2, c2) = recognizeBox(env, rec2, bitmap, b, dict2)
-                            // The Latin model has no Arabic letters, so on an Arabic line it can only produce
-                            // noise. It wins only when the Arabic reading has no Arabic letters at all (a
-                            // German line inside an Arabic document) or when it is far more confident.
-                            val arabicReading = t.any { it.isArabicScript() }
-                            val takeLatin = if (arabicReading) c2 > c + 0.15f else c2 > c
-                            if (takeLatin) t2 to c2 else t to c
-                        } else {
-                            t to c
-                        }
-                        if (best.isNotBlank()) { confSum += conf; confN++ }
-                        best
+                        val (best, conf) = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
+                        if (OcrLineFilter.keep(best, conf)) { confSum += conf; confN++; best } else ""
                     }.filter { it.isNotBlank() }
                     if (parts.isNotEmpty()) {
                         if (text.isNotEmpty()) text.append(if (breaks[li]) "\n\n" else "\n")
@@ -162,11 +165,65 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         }
     }
 
-    private fun recognizeBox(env: OrtEnvironment, rec: OrtSession, bmp: Bitmap, b: TextBox, dict: List<String>): Pair<String, Float> {
+    /**
+     * Reads one box with the best orientation and model. Sideways boxes are tried both ways round; an
+     * upright box that reads badly gets one upside-down attempt. Both extra passes are rare by design.
+     */
+    private fun bestReading(
+        env: OrtEnvironment,
+        rec: OrtSession,
+        rec2: OrtSession?,
+        bmp: Bitmap,
+        b: TextBox,
+        dict: List<String>,
+        dict2: List<String>?,
+        vertical: Boolean,
+    ): Pair<String, Float> {
+        fun read(session: OrtSession, chars: List<String>, rotation: Int): Pair<String, Float> =
+            recognizeBox(env, session, bmp, b, chars, rotation)
+
+        fun bestFor(session: OrtSession, chars: List<String>): Pair<String, Float> {
+            if (vertical) {
+                // Down the page or up it: the crop is square either way once turned, so try both.
+                val cw = read(session, chars, 90)
+                val ccw = read(session, chars, 270)
+                return if (ccw.second > cw.second) ccw else cw
+            }
+            val upright = read(session, chars, 0)
+            if (upright.second >= 0.45f) return upright
+            // Upside-down print costs one more pass, and only on a line that already read badly.
+            val flipped = read(session, chars, 180)
+            return if (flipped.second > upright.second + 0.15f) flipped else upright
+        }
+
+        val (t, c) = bestFor(rec, dict)
+        if (rec2 == null || dict2 == null) return t to c
+        val (t2, c2) = bestFor(rec2, dict2)
+        // The Latin model has no Arabic letters, so on an Arabic line it can only produce noise. It wins
+        // only when the Arabic reading has no Arabic letters at all (a German line inside an Arabic
+        // document) or when it is far more confident.
+        val arabicReading = t.any { it.isArabicScript() }
+        val takeLatin = if (arabicReading) c2 > c + 0.15f else c2 > c
+        return if (takeLatin) t2 to c2 else t to c
+    }
+
+    private fun recognizeBox(
+        env: OrtEnvironment,
+        rec: OrtSession,
+        bmp: Bitmap,
+        b: TextBox,
+        dict: List<String>,
+        rotationDegrees: Int = 0,
+    ): Pair<String, Float> {
         val x0 = max(0, b.x0.toInt()); val y0 = max(0, b.y0.toInt())
         val x1 = min(bmp.width, ceil(b.x1).toInt()); val y1 = min(bmp.height, ceil(b.y1).toInt())
         if (x1 - x0 < 4 || y1 - y0 < 4) return "" to 0f
-        val crop = Bitmap.createBitmap(bmp, x0, y0, x1 - x0, y1 - y0)
+        val raw = Bitmap.createBitmap(bmp, x0, y0, x1 - x0, y1 - y0)
+        // Sideways text is turned upright before it reaches a recogniser that expects a wide line.
+        val crop = if (rotationDegrees == 0) raw else {
+            val m = android.graphics.Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true).also { if (it !== raw) raw.recycle() }
+        }
         val rw = min(MAX_REC_WIDTH, max(16, ceil(REC_HEIGHT * crop.width.toFloat() / crop.height).toInt()))
         val scaled = Bitmap.createScaledBitmap(crop, rw, REC_HEIGHT, true)
         if (scaled !== crop) crop.recycle()

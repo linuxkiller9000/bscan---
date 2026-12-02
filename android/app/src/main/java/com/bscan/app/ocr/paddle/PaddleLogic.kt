@@ -8,6 +8,27 @@ data class TextBox(val x0: Float, val y0: Float, val x1: Float, val y1: Float, v
     val width get() = x1 - x0
     val height get() = y1 - y0
     val centerY get() = (y0 + y1) / 2f
+
+    /**
+     * A tall box: text set sideways (a book spine, a cover title running down the page). A recogniser that
+     * expects a wide line cannot read these as they are, so they get their own rotated pass.
+     */
+    fun isVertical(): Boolean = height > 1.35f * width && height > 48f
+}
+
+/** Which recognised lines are worth keeping. */
+object OcrLineFilter {
+    /**
+     * A one or two character reading off a graphic (a logo mark, a flask outline) is noise, not text.
+     * Real short text - a page number, a chapter digit - is read confidently and stays.
+     */
+    fun keep(text: String, confidence: Float): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return false
+        val alnum = t.count { it.isLetterOrDigit() }
+        if (alnum == 0) return false
+        return alnum >= 3 || confidence >= 0.65f
+    }
 }
 
 /** Turns the detector's probability map into text boxes (the DB post-process, simplified to upright boxes). */

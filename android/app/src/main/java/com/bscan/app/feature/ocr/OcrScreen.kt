@@ -59,6 +59,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
+import com.bscan.app.core.model.DocumentGrid
 import com.bscan.app.core.model.PageTemplate
 import com.bscan.app.core.model.ScanPage
 import com.bscan.app.ocr.OcrEngineChoice
@@ -409,6 +413,9 @@ private fun EditablePageText(
     var draft by remember(pageId, resetTick) { mutableStateOf(text) }
     var lineBottoms by remember(pageId) { mutableStateOf(IntArray(0)) }
     val lineHeight = (style.fontSize * style.lineSpacing).sp
+    val density = LocalDensity.current
+    // The pitch the rules are laid out on: the same line height the text is given, in px.
+    val stepPx = with(density) { DocumentGrid.lineStep(style.fontSize, style.lineSpacing).sp.toPx() }
 
     Box(
         Modifier
@@ -427,31 +434,33 @@ private fun EditablePageText(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 260.dp)
-                    .padding(horizontal = inset, vertical = 2.dp)
+                    .padding(horizontal = inset)
                     .drawBehind {
-                        val firstBottom = (lineBottoms.firstOrNull() ?: 0).toFloat()
-                        val pitch = if (lineBottoms.size > 1) firstBottom else (lineBottoms.firstOrNull()?.toFloat() ?: size.height)
-                        if (style.template != PageTemplate.PLAIN && pitch > 1f) {
-                            val stroke = 1.dp.toPx()
-                            var y = firstBottom
-                            while (y < size.height) {
-                                drawLine(PageRule, Offset(0f, y), Offset(size.width, y), stroke)
-                                y += pitch
-                            }
+                        if (style.template == PageTemplate.PLAIN) return@drawBehind
+                        val stroke = 1.dp.toPx()
+                        // Same grid as the PDF: a rule under every text line, then the same pitch downward.
+                        for (y in DocumentGrid.rulePositions(lineBottoms, stepPx, size.height)) {
+                            if (y in 0f..size.height) drawLine(PageRule, Offset(0f, y), Offset(size.width, y), stroke)
                         }
-                        if (style.template == PageTemplate.GRID && pitch > 1f) {
-                            val stroke = 1.dp.toPx()
-                            var x = pitch
+                        if (style.template == PageTemplate.GRID) {
+                            var x = stepPx
                             while (x < size.width) {
                                 drawLine(PageRule.copy(alpha = 0.6f), Offset(x, 0f), Offset(x, size.height), stroke)
-                                x += pitch
+                                x += stepPx
                             }
                         }
                     },
+                // Line boxes are exactly the line height and start at the top of the block, so line i's
+                // bottom is where rule i is drawn: the text sits on the rules instead of floating between them.
                 textStyle = TextStyle(
                     color = PageInk,
                     fontSize = style.fontSize.sp,
                     lineHeight = lineHeight,
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.None,
+                    ),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
                     textDirection = TextDirection.Content,
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

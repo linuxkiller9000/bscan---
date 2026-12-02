@@ -4,6 +4,8 @@ Offline Android document scanner (Kotlin, Jetpack Compose, Material 3, Room). Ar
 
 App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (target device: Realme 5 Pro).
 
+**Current state, what is half-done and what is known imperfect: [docs/STATUS.md](docs/STATUS.md).** Read that first if you are picking the project up.
+
 ## Features
 - Camera scanning with CameraX: permission handling, flash, tap to focus, multi-page, retake, no-camera fallback to gallery import.
 - Live document detection in the viewfinder: the detected page is drawn as an outline, and when it holds still the photo is taken automatically (toggle "Auto: on/off" in the top bar, on by default). The captured page keeps the detected corners, so the crop matches what the outline showed. Corners can still be dragged by hand in the editor.
@@ -11,10 +13,11 @@ App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (t
 - Page editor (non-destructive, original file is never modified): manual crop with draggable corners, automatic edge detection, optional UVDoc flattening, original / grayscale / black-and-white filters, brightness, contrast, rotation, compare with original.
 - Project screen: page strip, reorder, delete, retake, add pages.
 - OCR with PaddleOCR PP-OCRv5 mobile (default) or Tesseract as fallback. Two Paddle recognition models ship in the app: an Arabic one (Arabic, English, mixed) and a Latin/European one (German, French and other Latin-script languages, with umlauts and accents). "Text language" picks Arabic, Latin/European or Both; Both runs each line through both models and keeps the more confident reading, which is slower.
+- Sideways text: after detection, a box that is clearly taller than it is wide is read at 90 and 270 degrees, so a title running down a book cover is recognised instead of coming back empty. Short low-confidence boxes read off a logo or a graphic are dropped.
 - Multi-column reading order: detected lines are clustered into columns, columns are read left to right and lines top to bottom inside a column, so a two-column textbook page is not interleaved line by line.
 - One unreadable page (file deleted from storage, corrupt image) no longer stops an OCR run: the page is skipped, the rest are saved, and the screen says how many failed. The page is first auto-cropped and cleaned (modes: auto grayscale, black and white, as edited), then rotated upright, then run through the engine. Progress, cancel, mean per-page confidence.
 - Extracted text is an editable document. Each page's text can be corrected in place, and the raw OCR result is kept untouched in its own column, so "Reset to original OCR" always restores it. Copy and share use what the page shows.
-- Page templates: clean, lined or grid, with text size, line spacing and margin controls. The style is one persisted setting, shared by the preview and the PDF. Switching template never touches the text.
+- Page templates: clean, lined or grid, with text size, line spacing and margin controls. The ruled and grid templates are one grid: the rule pitch is the text line height, so every text line sits on a rule, and the screen preview and the PDF export call the same two functions (unit-tested in `DocumentGridTest`). The style is one persisted setting, shared by the preview and the PDF. Switching template never touches the text.
 - "Export document as PDF": the corrected text is laid out on A4 pages with the chosen template, one PDF page per scanned page, flowing onto more pages when long. Arabic paragraphs are shaped right-to-left, English and mixed paragraphs pick their own direction.
 - PDF export: multi-page, A4 portrait or landscape per page, quality choice (small, balanced, high), share or save. Pages are rendered and written one at a time, so large projects are not held in memory.
 - Room database with migrations v1 to v2 and v2 to v3 (existing projects are kept; v3 adds the edited-text and confidence columns).
