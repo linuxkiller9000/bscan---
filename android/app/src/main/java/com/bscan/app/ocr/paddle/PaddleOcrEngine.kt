@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.graphics.Bitmap
 import android.graphics.Rect
+import com.bscan.app.core.model.OcrSpeed
 import com.bscan.app.models.BundledModel
 import com.bscan.app.models.ModelIntegrityException
 import com.bscan.app.models.ModelStore
@@ -36,6 +37,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         bitmap: Bitmap,
         language: OcrLanguageChoice,
         script: PaddleScript,
+        speed: OcrSpeed,
         onProgress: (Int) -> Unit,
     ): OcrResult =
         withContext(Dispatchers.Default) {
@@ -79,7 +81,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 rec = env.createSession(recFile.absolutePath, opts)
                 if (recFile2 != null) rec2 = env.createSession(recFile2.absolutePath, opts)
                 onProgress(5)
-                val boxes = detect(env, det, bitmap)
+                val boxes = detect(env, det, bitmap, speed.detLimit)
                 currentCoroutineContext().ensureActive()
                 val lines = LineGrouper.groupInColumns(boxes)
                 val breaks = LineGrouper.paragraphBreaks(lines)
@@ -126,9 +128,9 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             }
         }
 
-    private fun detect(env: OrtEnvironment, det: OrtSession, bmp: Bitmap): List<TextBox> {
+    private fun detect(env: OrtEnvironment, det: OrtSession, bmp: Bitmap, detLimit: Int): List<TextBox> {
         val long = max(bmp.width, bmp.height)
-        val scale = if (long > DET_LIMIT) DET_LIMIT.toFloat() / long else 1f
+        val scale = if (long > detLimit) detLimit.toFloat() / long else 1f
         val nw = max(32, (bmp.width * scale / 32f).roundToInt() * 32)
         val nh = max(32, (bmp.height * scale / 32f).roundToInt() * 32)
         val small = Bitmap.createScaledBitmap(bmp, nw, nh, true)
@@ -192,7 +194,6 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
     }
 
     private companion object {
-        const val DET_LIMIT = 1280
         const val REC_HEIGHT = 48
         const val MAX_REC_WIDTH = 3200
     }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
+import com.bscan.app.core.model.OcrSpeed
 import com.bscan.app.core.model.PreviewResolutionCap
 import com.bscan.app.core.model.ProcessingPreferences
 import com.bscan.app.ocr.PaddleScript
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class PreferencesStore(context: Context) {
 
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _preferences = MutableStateFlow(readPreferences())
@@ -36,9 +38,17 @@ class PreferencesStore(context: Context) {
         _paddleScript.value = script
     }
 
+    /**
+     * Default script for the recogniser. "Both" runs two models over every line, which roughly doubles the
+     * time per page, so a single-language phone starts on the script it actually reads: Arabic if the
+     * phone is in Arabic, Latin otherwise. Both stays available in the OCR screen.
+     */
     private fun readPaddleScript(): PaddleScript {
         val name = prefs.getString(KEY_PADDLE_SCRIPT, null)
-        return PaddleScript.entries.firstOrNull { it.name == name } ?: PaddleScript.AUTO
+        val stored = PaddleScript.entries.firstOrNull { it.name == name }
+        if (stored != null) return stored
+        val arabicPhone = appContext.resources.configuration.locales[0].language == "ar"
+        return if (arabicPhone) PaddleScript.ARABIC else PaddleScript.LATIN
     }
 
     private val _documentStyle = MutableStateFlow(readStyle())
@@ -64,6 +74,11 @@ class PreferencesStore(context: Context) {
         )
     }
 
+    fun setOcrSpeed(speed: OcrSpeed) {
+        prefs.edit().putString(KEY_OCR_SPEED, speed.name).apply()
+        _preferences.value = readPreferences()
+    }
+
     fun setAutoCapture(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_CAPTURE, enabled).apply()
         _preferences.value = readPreferences()
@@ -78,6 +93,8 @@ class PreferencesStore(context: Context) {
             sequentialSinglePageProcessing = sequential,
             previewResolutionCap = cap,
             autoCapture = prefs.getBoolean(KEY_AUTO_CAPTURE, true),
+            ocrSpeed = OcrSpeed.entries.firstOrNull { it.name == prefs.getString(KEY_OCR_SPEED, null) }
+                ?: OcrSpeed.BALANCED,
         )
     }
 
@@ -91,5 +108,6 @@ class PreferencesStore(context: Context) {
         private const val KEY_DOC_MARGIN = "doc_margin"
         private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
+        private const val KEY_OCR_SPEED = "ocr_speed"
     }
 }

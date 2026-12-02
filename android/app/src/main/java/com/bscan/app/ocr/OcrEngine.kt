@@ -2,6 +2,7 @@ package com.bscan.app.ocr
 
 import android.graphics.Bitmap
 import android.content.Context
+import com.bscan.app.core.model.OcrSpeed
 import com.bscan.app.models.ModelStore
 import com.bscan.app.models.ModelIntegrityException
 import com.googlecode.tesseract.android.TessBaseAPI
@@ -13,7 +14,13 @@ import kotlinx.coroutines.withContext
 
 interface OcrEngine {
     /** Runs off the main thread. [onProgress] gets 0..100. The bitmap is not recycled. */
-    suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, script: PaddleScript = PaddleScript.AUTO, onProgress: (Int) -> Unit): OcrResult
+    suspend fun recognize(
+        bitmap: Bitmap,
+        language: OcrLanguageChoice,
+        script: PaddleScript = PaddleScript.AUTO,
+        speed: OcrSpeed = OcrSpeed.BALANCED,
+        onProgress: (Int) -> Unit,
+    ): OcrResult
 }
 
 /** Offline Tesseract 5 (Tesseract4Android). A fresh native instance per call, always released. */
@@ -22,7 +29,13 @@ class TesseractOcrEngine(
     private val store: ModelStore,
 ) : OcrEngine {
 
-    override suspend fun recognize(bitmap: Bitmap, language: OcrLanguageChoice, script: PaddleScript, onProgress: (Int) -> Unit): OcrResult =
+    override suspend fun recognize(
+        bitmap: Bitmap,
+        language: OcrLanguageChoice,
+        script: PaddleScript,
+        speed: OcrSpeed,
+        onProgress: (Int) -> Unit,
+    ): OcrResult =
         withContext(Dispatchers.Default) {
             try {
                 language.models.forEach { store.ensure(it) }

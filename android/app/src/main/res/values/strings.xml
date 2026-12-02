@@ -167,6 +167,16 @@
     <string name="export_skipped_pages">%1$d pages could not be read and were left out of the PDF. Their files may be missing or damaged.</string>
     <string name="import_skipped_images">%1$d selected images could not be read and were skipped.</string>
     <string name="import_progress">Importing %1$d of %2$d…</string>
+    <string name="settings_ocr_speed">OCR speed</string>
+    <string name="settings_ocr_speed_desc">How much of the page the text detector looks at. Faster settings save time on a slow phone; the sharpest helps with small print.</string>
+    <string name="ocr_speed_fast">Fast (960 px)</string>
+    <string name="ocr_speed_balanced">Balanced (1280 px)</string>
+    <string name="ocr_speed_sharp">Sharp (1920 px)</string>
+    <string name="preview_cap_balanced">Balanced (1600 px)</string>
+    <string name="preview_cap_low">Low memory (1200 px)</string>
+    <string name="preview_cap_high">High detail (2048 px)</string>
+    <string name="ocr_time_last_page">Last page: %1$.1f s (page %2$d of %3$d)</string>
+    <string name="ocr_time_total">Whole run: %1$.1f s for %2$d pages</string>
     <string name="export_share">Share</string>
     <string name="export_save">Save to device</string>
     <string name="export_saved">Saved</string>

@@ -163,6 +163,16 @@
     <string name="export_skipped_pages">تعذرت قراءة %1$d صفحة وتم استبعادها من ملف PDF. قد تكون ملفاتها مفقودة أو تالفة.</string>
     <string name="import_skipped_images">تعذرت قراءة %1$d من الصور المحددة وتم تخطيها.</string>
     <string name="import_progress">جارٍ استيراد %1$d من %2$d…</string>
+    <string name="settings_ocr_speed">سرعة التعرف على النص</string>
+    <string name="settings_ocr_speed_desc">مقدار ما ينظر إليه محرك اكتشاف النص من الصفحة. الإعدادات الأسرع توفر الوقت على الهاتف الضعيف، والأعلى دقة تساعد مع الخط الصغير.</string>
+    <string name="ocr_speed_fast">سريع (960 بكسل)</string>
+    <string name="ocr_speed_balanced">متوازن (1280 بكسل)</string>
+    <string name="ocr_speed_sharp">حاد (1920 بكسل)</string>
+    <string name="preview_cap_balanced">متوازن (1600 بكسل)</string>
+    <string name="preview_cap_low">ذاكرة منخفضة (1200 بكسل)</string>
+    <string name="preview_cap_high">تفاصيل عالية (2048 بكسل)</string>
+    <string name="ocr_time_last_page">آخر صفحة: %1$.1f ث (الصفحة %2$d من %3$d)</string>
+    <string name="ocr_time_total">الرحلة كاملة: %1$.1f ث لـ %2$d صفحة</string>
     <string name="export_share">مشاركة</string>
     <string name="export_save">حفظ على الجهاز</string>
     <string name="export_saved">تم الحفظ</string>

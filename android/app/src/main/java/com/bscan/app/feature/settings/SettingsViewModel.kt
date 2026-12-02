@@ -77,6 +77,10 @@ class SettingsViewModel(
         preferencesStore.setSequentialSinglePageProcessing(enabled)
     }
 
+    fun setOcrSpeed(speed: com.bscan.app.core.model.OcrSpeed) {
+        preferencesStore.setOcrSpeed(speed)
+    }
+
     fun setPreviewResolutionCap(cap: PreviewResolutionCap) {
         preferencesStore.setPreviewResolutionCap(cap)
     }

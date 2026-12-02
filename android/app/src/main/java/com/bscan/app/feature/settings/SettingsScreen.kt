@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.BuildConfig
 import com.bscan.app.R
+import com.bscan.app.core.model.OcrSpeed
 import com.bscan.app.core.model.PreviewResolutionCap
 import com.bscan.app.core.ui.components.BscanCard
 import com.bscan.app.core.ui.components.BscanFormatters
@@ -238,7 +239,52 @@ fun SettingsScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = cap.label,
+                                        text = stringResource(
+                                            when (cap) {
+                                                PreviewResolutionCap.BALANCED -> R.string.preview_cap_balanced
+                                                PreviewResolutionCap.CONSERVATIVE -> R.string.preview_cap_low
+                                                PreviewResolutionCap.HIGH -> R.string.preview_cap_high
+                                            },
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = extended.borderSubtle)
+
+                        Text(
+                            text = stringResource(R.string.settings_ocr_speed),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_ocr_speed_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            OcrSpeed.entries.forEach { speed ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = uiState.processingPreferences.ocrSpeed == speed,
+                                        onClick = { viewModel.setOcrSpeed(speed) },
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(
+                                            when (speed) {
+                                                OcrSpeed.FAST -> R.string.ocr_speed_fast
+                                                OcrSpeed.BALANCED -> R.string.ocr_speed_balanced
+                                                OcrSpeed.SHARP -> R.string.ocr_speed_sharp
+                                            },
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )

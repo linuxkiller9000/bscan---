@@ -37,6 +37,10 @@ data class OcrUiState(
     val exporting: Boolean = false,
     val exportError: String? = null,
     val failedPages: Int = 0,
+    /** Time the last page took (preparation plus recognition), and the time the whole run took. */
+    val lastPageMs: Long = 0,
+    val lastPageNumber: Int = 0,
+    val runTotalMs: Long = 0,
 )
 
 /** [onlyPageId] null means every page of the project. */
@@ -46,7 +50,22 @@ class OcrViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
-    private data class Run(val language: OcrLanguageChoice, val prep: OcrPrepMode, val engine: OcrEngineChoice, val script: PaddleScript, val autoCrop: Boolean?, val running: Boolean, val page: Int, val total: Int, val percent: Int, val error: String?, val failedPages: Int = 0)
+    private data class Run(
+        val language: OcrLanguageChoice,
+        val prep: OcrPrepMode,
+        val engine: OcrEngineChoice,
+        val script: PaddleScript,
+        val autoCrop: Boolean?,
+        val running: Boolean,
+        val page: Int,
+        val total: Int,
+        val percent: Int,
+        val error: String?,
+        val failedPages: Int = 0,
+        val lastPageMs: Long = 0,
+        val lastPageNumber: Int = 0,
+        val runTotalMs: Long = 0,
+    )
 
     private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, OcrEngineChoice.PADDLE, PaddleScript.AUTO, null, false, 0, 0, 0, null, 0))
     private var job: Job? = null
@@ -61,7 +80,11 @@ class OcrViewModel(
         exportState,
     ) { project, pair, ex ->
         val (r, style) = pair
-        OcrUiState(project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total, r.percent, r.error, style, ex.file, ex.busy, ex.error, r.failedPages)
+        OcrUiState(
+            project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total,
+            r.percent, r.error, style, ex.file, ex.busy, ex.error, r.failedPages,
+            r.lastPageMs, r.lastPageNumber, r.runTotalMs,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
     init { run.value = run.value.copy(script = container.preferencesStore.paddleScript.value) }
@@ -134,11 +157,17 @@ class OcrViewModel(
         if (pages.isEmpty()) return
         val language = run.value.language
         job = viewModelScope.launch {
-            run.value = run.value.copy(running = true, error = null, total = pages.size, page = 1, percent = 0, failedPages = 0)
+            run.value = run.value.copy(
+                running = true, error = null, total = pages.size, page = 1, percent = 0, failedPages = 0,
+                lastPageMs = 0, lastPageNumber = 0, runTotalMs = 0,
+            )
+            val speed = container.preferencesStore.preferences.value.ocrSpeed
+            val runStarted = android.os.SystemClock.elapsedRealtime()
             try {
                 var failed = 0
                 pages.forEachIndexed { index, page ->
                     run.value = run.value.copy(page = index + 1, percent = 0)
+                    val pageStarted = android.os.SystemClock.elapsedRealtime()
                     // One unreadable page (its file was deleted, the image is corrupt) must not end the run
                     // for the pages after it: count it and keep going.
                     try {
@@ -147,7 +176,7 @@ class OcrViewModel(
                         val bitmap = prepared.bitmap
                         run.value = run.value.copy(autoCrop = prepared.autoCropped)
                         try {
-                            val result = container.ocrEngine(run.value.engine).recognize(bitmap, language, run.value.script) { p -> run.value = run.value.copy(percent = p) }
+                            val result = container.ocrEngine(run.value.engine).recognize(bitmap, language, run.value.script, speed) { p -> run.value = run.value.copy(percent = p) }
                             container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence)
                         } finally {
                             bitmap.recycle()
@@ -156,9 +185,18 @@ class OcrViewModel(
                         throw e
                     } catch (t: Throwable) {
                         failed++
+                    } finally {
+                        // What the page cost him, preparation included: that is the number he feels.
+                        run.value = run.value.copy(
+                            lastPageMs = android.os.SystemClock.elapsedRealtime() - pageStarted,
+                            lastPageNumber = index + 1,
+                        )
                     }
                 }
-                run.value = run.value.copy(running = false, percent = 100, failedPages = failed)
+                run.value = run.value.copy(
+                    running = false, percent = 100, failedPages = failed,
+                    runTotalMs = android.os.SystemClock.elapsedRealtime() - runStarted,
+                )
             } catch (e: CancellationException) {
                 run.value = run.value.copy(running = false)
                 throw e

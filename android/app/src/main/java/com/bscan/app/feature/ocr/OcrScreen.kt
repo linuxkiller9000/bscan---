@@ -311,6 +311,20 @@ private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boole
             Text(stringResource(R.string.ocr_error, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = viewModel::dismissError) { Text(stringResource(R.string.action_dismiss)) }
         }
+        if (!ui.running && ui.lastPageMs > 0) {
+            Text(
+                stringResource(R.string.ocr_time_last_page, ui.lastPageMs / 1000f, ui.lastPageNumber, ui.totalPages),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (ui.totalPages > 1 && ui.runTotalMs > 0) {
+                Text(
+                    stringResource(R.string.ocr_time_total, ui.runTotalMs / 1000f, ui.totalPages),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (ui.failedPages > 0) {
             Text(
                 stringResource(R.string.ocr_partial_failure, ui.failedPages, ui.totalPages),
