@@ -20,7 +20,7 @@ data class ProcessingPreferences(
     val sequentialSinglePageProcessing: Boolean = true,
     val previewResolutionCap: PreviewResolutionCap = PreviewResolutionCap.BALANCED,
     val autoCapture: Boolean = true,
-    val ocrSpeed: OcrSpeed = OcrSpeed.BALANCED,
+    val ocrSpeed: OcrSpeed = OcrSpeed.FAST,
 )
 
 data class StorageUsageSummary(

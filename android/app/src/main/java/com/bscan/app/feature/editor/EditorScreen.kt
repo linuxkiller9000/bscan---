@@ -69,6 +69,7 @@ fun EditorScreen(
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val noEdges = stringResource(R.string.edit_detect_none)
+    val cropGuess = stringResource(R.string.edit_crop_guess)
     var showOriginal by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -136,7 +137,7 @@ fun EditorScreen(
                 if (ui.mode == EditorMode.CROP) {
                     Text(stringResource(R.string.edit_crop_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(enabled = !ui.busy, onClick = { viewModel.autoDetect(noEdges) }) { Text(stringResource(R.string.edit_auto_detect)) }
+                        OutlinedButton(enabled = !ui.busy, onClick = { viewModel.autoDetect(noEdges, cropGuess) }) { Text(stringResource(R.string.edit_auto_detect)) }
                         OutlinedButton(onClick = viewModel::resetCrop) { Text(stringResource(R.string.edit_crop_reset)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -94,13 +94,21 @@ class EditorViewModel(
         rerender()
     }
 
-    fun autoDetect(noneFoundMessage: String) {
+    fun autoDetect(noneFoundMessage: String, guessMessage: String = noneFoundMessage) {
         val base = _state.value.base ?: return
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
-            val quad = withContext(Dispatchers.Default) { container.pageRenderer.detectQuad(base) }
+            val found = withContext(Dispatchers.Default) { container.pageRenderer.detectPages(base) }
             _state.update {
-                if (quad != null) it.copy(busy = false, cropDraft = quad) else it.copy(busy = false, message = noneFoundMessage)
+                when {
+                    // A guess is better than nothing here: the corners are on screen and he can drag them.
+                    found.pages.isNotEmpty() -> it.copy(
+                        busy = false,
+                        cropDraft = found.pages.first(),
+                        message = if (found.isProposal) guessMessage else it.message,
+                    )
+                    else -> it.copy(busy = false, message = noneFoundMessage)
+                }
             }
         }
     }

@@ -141,6 +141,21 @@ class PageRenderer(private val corrector: UvDocCorrector) {
         const val OCR_MIN_EDGE = 2400
     }
 
+    /**
+     * What the frame holds: one page, the two halves of an open book, or a flagged best guess. The editor
+     * uses this so its auto-crop offers corners to adjust instead of refusing.
+     */
+    fun detectPages(bitmap: Bitmap): QuadDetector.Detection {
+        val scale = 256f / maxOf(bitmap.width, bitmap.height)
+        val w = (bitmap.width * scale).toInt().coerceAtLeast(16)
+        val h = (bitmap.height * scale).toInt().coerceAtLeast(16)
+        val small = Bitmap.createScaledBitmap(bitmap, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        if (small !== bitmap) small.recycle()
+        return QuadDetector.detectAll(PixelOps.toGray(px), w, h)
+    }
+
     fun detectQuad(bitmap: Bitmap): Quad? {
         val scale = 256f / maxOf(bitmap.width, bitmap.height)
         val w = (bitmap.width * scale).toInt().coerceAtLeast(16)

@@ -93,8 +93,9 @@ class PreferencesStore(context: Context) {
             sequentialSinglePageProcessing = sequential,
             previewResolutionCap = cap,
             autoCapture = prefs.getBoolean(KEY_AUTO_CAPTURE, true),
+            // Fast is the default: on a clean page it read the same text at about half the detector time.
             ocrSpeed = OcrSpeed.entries.firstOrNull { it.name == prefs.getString(KEY_OCR_SPEED, null) }
-                ?: OcrSpeed.BALANCED,
+                ?: OcrSpeed.FAST,
         )
     }
 

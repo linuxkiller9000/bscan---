@@ -114,6 +114,7 @@
     <string name="page_has_text_badge">Text extracted</string>
     <string name="edit_title">Edit page</string>
     <string name="edit_auto_detect">Detect edges</string>
+    <string name="edit_crop_guess">No clear page edge here, so these corners are a guess. Drag them to fit.</string>
     <string name="edit_detect_none">No document edges found. Drag the corners by hand.</string>
     <string name="edit_crop_reset">Reset corners</string>
     <string name="edit_crop_hint">Drag the corners to match the page. The crop is applied with perspective correction.</string>

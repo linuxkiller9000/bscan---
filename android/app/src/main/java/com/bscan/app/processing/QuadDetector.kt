@@ -160,13 +160,18 @@ object QuadDetector {
         val leftEdge = region.minX + Math.round(0.22f * bw)
         val rightEdge = region.maxX - Math.round(0.22f * bw)
         if (rightEdge - leftEdge < 4) return null
+
         var spineX = -1
+        // 1. A shadowed gutter: a column with far less paper than the columns beside it.
         var minCount = Int.MAX_VALUE
         for (x in leftEdge..rightEdge) {
             if (colCount[x] < minCount) { minCount = colCount[x]; spineX = x }
         }
         val sideAvg = ((colCount[leftEdge - Math.max(1, bw / 10)] + colCount[rightEdge + Math.max(1, bw / 10)]) / 2).coerceAtLeast(1)
-        // A real gutter leaves a column that is clearly emptier than the text columns beside it.
+        // A gutter that is not in shadow cannot be told apart from the middle of a single landscape page:
+        // measured on synthetic photos, the print-free strip of an open book and the column gap of one wide
+        // page have the same profile, and splitting the wrong one cuts a good page in half. So the automatic
+        // split needs the shadow; an unshadowed spread is left whole for the user to cut in the editor.
         if (spineX < 0 || minCount > 0.7f * sideAvg) return null
 
         var topY = Int.MAX_VALUE

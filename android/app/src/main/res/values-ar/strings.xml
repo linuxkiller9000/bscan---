@@ -114,6 +114,7 @@
     <string name="page_has_text_badge">تم استخراج النص</string>
     <string name="edit_title">تعديل الصفحة</string>
     <string name="edit_auto_detect">اكتشاف الحواف</string>
+    <string name="edit_crop_guess">لا توجد حدود واضحة للصفحة، لذا هذه الزوايا تخمين. اسحبها لتناسب الصفحة.</string>
     <string name="edit_detect_none">لم يتم العثور على حواف المستند. اسحب الزوايا يدويًا.</string>
     <string name="edit_crop_reset">إعادة الزوايا</string>
     <string name="edit_crop_hint">اسحب الزوايا لتطابق الصفحة. يتم القص مع تصحيح المنظور.</string>

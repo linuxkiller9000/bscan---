@@ -53,6 +53,17 @@ class QuadDetectorSpreadTest {
     }
 
     @Test
+    fun openBookWithNoGutterShadowIsNotSplitAutomatically() {
+        // Pages pressed flat with no shadow at the spine. Measured: its profile is identical to the middle of
+        // a single landscape page, so an automatic split there would cut good pages in half. It stays one
+        // image on purpose; cutting it is the editor's job, with the user's eyes on it.
+        val (g, w, h) = loadPgm(resource("book_spread_flat"))
+        val d = QuadDetector.detectAll(g, w, h)
+        assertFalse("a shadowless spread must not be guessed at", d.isProposal)
+        assertEquals("shadowless spread must not be split automatically", 1, d.pages.size)
+    }
+
+    @Test
     fun aSinglePageIsNeverSplit() {
         for (name in listOf("portrait_skewed", "landscape", "light_desk", "shadow_gradient")) {
             val (g, w, h) = loadPgm(resource(name))
