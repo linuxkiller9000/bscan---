@@ -31,12 +31,13 @@ identical commit; it now prints the build log tail in the job summary when it fa
 
 ## Released versions
 
-Latest good release: **v0.4.6** (versionCode 11).
-https://github.com/linuxkiller9000/bscan---/releases/download/v0.4.6/BScan-v0.4.6-debug.apk
-93,323,547 B. Debug-signed, arm64-v8a.
+Latest good release: **v0.4.7** (versionCode 12, commit 62d673a).
+https://github.com/linuxkiller9000/bscan---/releases/download/v0.4.7/BScan-v0.4.7-debug.apk
+93,339,931 B. Debug-signed, arm64-v8a.
 
 | Version | Commit | What it changed |
 |---|---|---|
+| v0.4.7 | 62d673a | One shared grid for the ruled/grid templates, sideways text at 90/270, junk-box filter (details in the next section) |
 | v0.4.6 | e90d547 | OCR speed setting defaults to Fast; editor auto-crop offers a guess instead of dead-ending |
 | v0.4.5 | 4fa110c | OCR speed setting (detection 960/1280) and per-page time shown after a run |
 | v0.4.4 | 3da9e10 | Split an open book photo into two pages; "no page found" opens the editor with a guessed quad |
@@ -47,11 +48,10 @@ Note on v0.4.6's Fast default: detection at 960 px measured 0.981 similarity aga
 on the synthetic two-column exam page, at roughly half the detection time. Quality held because
 recognition runs on the full-resolution crop, not on the detector's input.
 
-## Built and tested (on `main`, unreleased at the time of writing)
+## Built and tested, in v0.4.7
 
-These are in the tree at the commit that added this file, and `testDebugUnitTest` passes (91 tests,
-18 suites, 0 failures). They are NOT in any released APK, and none of them has been looked at on a
-phone.
+`testDebugUnitTest` passes (91 tests, 18 suites, 0 failures) and `assembleDebug` builds. None of it has
+been looked at on a phone: the on-device behaviour of items 1 and 2 below is unverified.
 
 1. **One grid for the ruled/grid templates** (`core/model/DocumentStyle.kt` → `object DocumentGrid`).
    `lineStep(fontSize, lineSpacing)` is the text line height, and it is the rule pitch.
