@@ -368,6 +368,15 @@ From v0.5.6 on there is one release key:
   password (store and key password)"). They are write-only: nothing can print them back, including
   the owner in the vault UI. The copy links shown when they were created are the only route to the
   value for a human, and they expire after seven days.
+- Recovery has two routes, and only one of them is verified end to end:
+  1. `signing/bscan-release-keystore.jks.enc.b64` in this repo, AES-256-CBC with 200 000 PBKDF2
+     iterations, passphrase in the vault. Verified on 2026-12-14 by decrypting the committed blob,
+     comparing the bytes with the original keystore and reading the certificate SHA-256 back as
+     `e6a064a5...1f3cd0`. This route works as soon as the vault allows sandbox use for the
+     passphrase entry, and needs nothing else.
+  2. The base64 keystore stored in the vault itself. **Unverified**: nothing can read a vault value
+     back without the owner allowing sandbox use for that item once, so nobody has ever read this
+     copy back. Treat it as a second place the key might be, not as a proven backup.
 - Recovery on a fresh machine: `tools vault write-file --name "<keystore entry>" --key password`
   writes the base64 to a private file, which needs the owner to allow sandbox use for that item once
   (the command returns an approval link until he does). Then `base64 -d` the file to `release.jks`
