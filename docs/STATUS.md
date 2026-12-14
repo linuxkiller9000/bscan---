@@ -298,9 +298,17 @@ memory: +330 MB peak in the harness for the 2x2 configuration, which holds numpy
 read, saved and its bitmap recycled inside its own permit, so at most two bitmaps and two sets of OCR
 sessions exist at once. `PARALLEL_PAGES` is the single knob.
 
-**Not covered:** there is no unit test for the OCR run loop (it needs a container of fakes), so this change
-is compile-verified and reasoned from the measurement above, not behaviour-tested. The device checklist
-should confirm that a multi-page OCR run still counts pages, still skips a bad page, and still cancels.
+**Tested.** The loop is `PageRun` (its own class precisely so it can be tested without a container), and
+`PageRunTest` covers the behaviours rather than the implementation: never more than two pages in flight
+(twelve pages, peak measured at exactly 2), a page that throws is counted and the other five still finish,
+every page starts and finishes exactly once, a run where every page fails does not leak a permit (the next
+run still gets both), and cancelling stops the queue instead of draining it.
+
+Two of those tests failed the first time, and the failure was in the test, not the app: `runBlocking` runs
+its children on one thread, so a blocking `Thread.sleep` in the fake page stopped the second page from ever
+starting and the measured peak was 1. Running the tests on `Dispatchers.Default` made them measure what they
+claim to. In the app the same shape holds: each page hops to IO for preparation and to Default for
+inference, so two pages are genuinely in flight while the UI updates stay on the main thread.
 
 **Camera head start: not done.** Starting OCR on the page just captured while the camera stays open needs a
 background queue that competes with the camera pipeline for the same cores, and nothing here can measure

@@ -207,70 +207,54 @@ class OcrViewModel(
             )
             val speed = container.preferencesStore.preferences.value.ocrSpeed
             val runStarted = android.os.SystemClock.elapsedRealtime()
-            // Two pages in flight. Measured on the harness (one core, ten pages): one page at a time took
-            // 76.4 s, two pages at once with two threads each took 54.1 s, and the text was identical line
-            // for line. The phone has eight cores, so the gain there should be at least this. The gate is
-            // what keeps memory flat: at most two prepared bitmaps and two sets of OCR sessions exist at any
-            // moment, and each page's bitmap is recycled as soon as it is read.
-            val gate = Semaphore(PARALLEL_PAGES)
-            val done = java.util.concurrent.atomic.AtomicInteger(0)
-            val failed = java.util.concurrent.atomic.AtomicInteger(0)
-            try {
-                coroutineScope {
-                    pages.forEach { page ->
-                        launch {
-                            gate.withPermit {
-                                val pageStarted = android.os.SystemClock.elapsedRealtime()
-                                // One unreadable page (its file was deleted, the image is corrupt) must not
-                                // end the run for the pages after it: count it and keep going.
-                                try {
-                                    // OCR sees the page the way the user edited it (crop, flatten, B&W),
-                                    // at a size Tesseract likes.
-                                    val prepared = container.pageRenderer.prepareForOcr(
-                                        page.originalFilePath, page.edits, run.value.prep,
-                                    )
-                                    val bitmap = prepared.bitmap
-                                    run.value = run.value.copy(autoCrop = prepared.autoCropped)
-                                    try {
-                                        val engine = run.value.engine
-                                        val result = container.ocrEngine(engine).recognize(
-                                            bitmap, language, run.value.script, speed,
-                                        ) { p -> run.value = run.value.copy(percent = p) }
-                                        container.projectRepository.saveOcrResult(
-                                            page.id, result.text,
-                                            if (engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode,
-                                            result.confidence, result.lines,
-                                        )
-                                    } finally {
-                                        bitmap.recycle()
-                                    }
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (t: Throwable) {
-                                    failed.incrementAndGet()
-                                } finally {
-                                    // What the page cost him, preparation included: that is the number he feels.
-                                    val finished = done.incrementAndGet()
-                                    run.value = run.value.copy(
-                                        page = (finished + 1).coerceAtMost(pages.size),
-                                        lastPageMs = android.os.SystemClock.elapsedRealtime() - pageStarted,
-                                        lastPageNumber = finished,
-                                    )
-                                }
-                            }
+            // Two pages in flight: see PageRun for the measurement behind the number.
+            val failed = try {
+                PageRun(PARALLEL_PAGES).run(
+                    items = pages.indices.toList(),
+                    onPageStart = { index -> run.value = run.value.copy(page = index + 1, percent = 0) },
+                ) { index ->
+                    val page = pages[index]
+                    val pageStarted = android.os.SystemClock.elapsedRealtime()
+                    try {
+                        // OCR sees the page the way the user edited it (crop, flatten, B&W), at a size
+                        // Tesseract likes.
+                        val prepared = container.pageRenderer.prepareForOcr(
+                            page.originalFilePath, page.edits, run.value.prep,
+                        )
+                        val bitmap = prepared.bitmap
+                        run.value = run.value.copy(autoCrop = prepared.autoCropped)
+                        try {
+                            val engine = run.value.engine
+                            val result = container.ocrEngine(engine).recognize(
+                                bitmap, language, run.value.script, speed,
+                            ) { p -> run.value = run.value.copy(percent = p) }
+                            container.projectRepository.saveOcrResult(
+                                page.id, result.text,
+                                if (engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode,
+                                result.confidence, result.lines,
+                            )
+                        } finally {
+                            bitmap.recycle()
                         }
+                    } finally {
+                        // What the page cost him, preparation included: that is the number he feels.
+                        run.value = run.value.copy(
+                            lastPageMs = android.os.SystemClock.elapsedRealtime() - pageStarted,
+                            lastPageNumber = index + 1,
+                        )
                     }
                 }
-                run.value = run.value.copy(
-                    running = false, percent = 100, failedPages = failed.get(),
-                    runTotalMs = android.os.SystemClock.elapsedRealtime() - runStarted,
-                )
             } catch (e: CancellationException) {
                 run.value = run.value.copy(running = false)
                 throw e
             } catch (t: Throwable) {
                 run.value = run.value.copy(running = false, error = t.localizedMessage ?: t.toString())
+                return@launch
             }
+            run.value = run.value.copy(
+                running = false, percent = 100, failedPages = failed,
+                runTotalMs = android.os.SystemClock.elapsedRealtime() - runStarted,
+            )
         }
     }
 
