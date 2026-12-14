@@ -67,22 +67,25 @@ class ProjectsViewModel(
 
     val uiState: StateFlow<ProjectsUiState> = combine(
         projectRepository.observeAllProjects(),
-        combine(isImporting, errorMessage, skippedImages, importProgress) { a, b, c, d -> listOf(a, b, c, d) },
+        isImporting,
+        errorMessage,
+        skippedImages,
+        importProgress,
         query,
         hits,
         searching,
-    ) { projects, first, q, found, busy ->
+    ) { values ->
         @Suppress("UNCHECKED_CAST")
         ProjectsUiState(
-            projects = projects,
-            isImporting = first[0] as Boolean,
-            errorMessage = first[1] as String?,
-            skippedImages = first[2] as Int,
-            importDone = (first[3] as Pair<Int, Int>).first,
-            importTotal = (first[3] as Pair<Int, Int>).second,
-            query = q,
-            hits = found,
-            searching = busy,
+            projects = values[0] as List<com.bscan.app.core.model.ScanProject>,
+            isImporting = values[1] as Boolean,
+            errorMessage = values[2] as String?,
+            skippedImages = values[3] as Int,
+            importDone = (values[4] as Pair<Int, Int>).first,
+            importTotal = (values[4] as Pair<Int, Int>).second,
+            query = values[5] as String,
+            hits = values[6] as List<com.bscan.app.core.data.db.PageSearchRow>,
+            searching = values[7] as Boolean,
         )
     }.stateIn(
         scope = viewModelScope,
