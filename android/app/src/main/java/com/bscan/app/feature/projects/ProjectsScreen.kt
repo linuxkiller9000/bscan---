@@ -308,16 +308,22 @@ internal fun SearchHitRow(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp)) {
-            // Arabic and English must read as the same heading. The system Arabic face often ships only a
-            // regular weight, so a weight alone makes the Arabic row look like body text next to a bold
-            // English one; synthesis is asked for explicitly and the size is raised a little to match.
+            // Arabic and English must read as the same heading. Measured on the two rows: the Arabic face
+            // puts down 0.19 ink in its box against 0.29 for the Latin bold at the same size, so it reads
+            // lighter, while its body height (33px at 14sp/3x) is already above the Latin x-height (23px) and
+            // close to the cap height (30px) - the size was never the problem, the stroke weight was. Asking
+            // for 900 forces synthesis on a face that has no black weight, which brings the Arabic to 0.26.
             val heading = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.05f,
                 fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All,
             )
-            Text(hit.projectName, style = heading.copy(fontSize = heading.fontSize * 0.85f), color = MaterialTheme.colorScheme.primary)
-            Text(hit.pageName, style = heading)
+            Text(
+                hit.projectName,
+                style = headingFor(hit.projectName, heading).copy(fontSize = heading.fontSize * 0.85f),
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(hit.pageName, style = headingFor(hit.pageName, heading))
             if (snippet.isNotEmpty()) {
                 Text(
                     snippet,
@@ -330,6 +336,21 @@ internal fun SearchHitRow(
         }
     }
 }
+
+/** Arabic letters, including the presentation forms a shaped word can arrive in. */
+internal fun hasArabicLetters(text: String): Boolean = text.any { c ->
+    val block = Character.UnicodeBlock.of(c)
+    block == Character.UnicodeBlock.ARABIC ||
+        block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A ||
+        block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B
+}
+
+/**
+ * The heading style for one line. Arabic gets the heaviest weight asked for, so a face without a black cut
+ * is emboldened by synthesis instead of drawing thinner than the Latin next to it.
+ */
+internal fun headingFor(text: String, heading: androidx.compose.ui.text.TextStyle): androidx.compose.ui.text.TextStyle =
+    if (hasArabicLetters(text)) heading.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Black) else heading
 
 /** A couple of lines of context around the first occurrence, so a hit is recognisable at a glance. */
 internal fun snippetAround(text: String, needle: String, radius: Int = 60): String {

@@ -12,6 +12,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bscan.app.core.data.db.PageSearchRow
 import com.bscan.app.core.ui.theme.BscanTheme
 import com.bscan.app.feature.projects.SearchHitRow
+import com.bscan.app.feature.projects.hasArabicLetters
+import com.bscan.app.feature.projects.headingFor
 import com.bscan.app.feature.projects.snippetAround
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -52,6 +54,21 @@ class SearchRowTest {
         val text = "سؤال: " + "تمارين. ".repeat(15) + "ثم شرح المُحَاضَرَة الأولى في الفصل."
         val snippet = snippetAround(text, "المحاضرة")
         assertTrue("the marks in the page must not hide the match: $snippet", snippet.contains("المُحَاضَرَة"))
+    }
+
+    @Test
+    fun anArabicHeadingAsksForTheHeaviestWeightAndALatinOneDoesNot() {
+        val heading = androidx.compose.ui.text.TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        assertEquals(
+            androidx.compose.ui.text.font.FontWeight.Black,
+            headingFor("كيمياء عضوية", heading).fontWeight,
+        )
+        assertEquals(
+            androidx.compose.ui.text.font.FontWeight.Bold,
+            headingFor("Chemistry chapter 2", heading).fontWeight,
+        )
+        assertTrue(hasArabicLetters("صفحة ٣"))
+        assertTrue(!hasArabicLetters("Page 3"))
     }
 
     @Test

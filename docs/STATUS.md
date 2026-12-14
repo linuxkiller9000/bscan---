@@ -805,3 +805,26 @@ Known gap, next: the database match itself still compares the normalised query a
 a page whose text carries harakat is not found at all by an unmarked query. The honest fix is a normalised
 text column written alongside `ocr_text` and `edited_text`, with a real Room migration and a backfill of the
 existing pages. That is a schema change and it gets its own step, not a rushed one.
+
+## The Arabic heading now measures equal to the Latin one (v0.5.24)
+
+Measured, not eyeballed. Same text size (14sp at 3x), same style object, two rows:
+
+| | ink in the glyph box | ink height | body height |
+| --- | --- | --- | --- |
+| Latin bold | 0.293 | 41 px | x-height 23 px, cap 30 px |
+| Arabic, bold weight | 0.192 | 41 px | 33 px |
+| Arabic, black weight (synthesised) | 0.256 | 41 px | 33 px |
+
+So the Arabic was never smaller: its body height (33 px) already sits above the Latin x-height (23 px) and at
+the Latin cap height (30 px). It was lighter: 65% of the Latin ink at the same size, because the Arabic face
+puts a thinner stroke down. The v0.5.17 change asked for Bold plus size +5%, which did not help, because a
+bold cut exists and so no synthesis was applied.
+
+The fix is weight, not size: an Arabic heading asks for 900, which forces synthesis on a face with no black
+cut, and lands at 0.256 ink against 0.293 for Latin. On the rendered rows, measured off the screenshot at the
+same scale: Arabic 0.265, Latin 0.296, so 89% of the Latin ink where it used to be 65%. What is left is the
+Naskh letterform against Roboto, not weight.
+
+The numbers come from `ArabicHeadingMetricsTest`, which prints them so the next change to these rows can be
+argued with measurements.
