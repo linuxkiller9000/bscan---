@@ -23,6 +23,9 @@ val BscanTextSecondaryDark = Color(0xFF94A3B8)
  */
 val BscanTextMutedDark = Color(0xFF8394AB)
 
+/** Dimmed text for a control that cannot be used. Deliberately dimmer than the muted colour above. */
+val BscanDisabledDark = Color(0xFF64748B)
+
 val BscanErrorDark = Color(0xFFF87171)
 val BscanErrorContainerDark = Color(0xFF351820)
 val BscanOnErrorContainerDark = Color(0xFFFECACA)

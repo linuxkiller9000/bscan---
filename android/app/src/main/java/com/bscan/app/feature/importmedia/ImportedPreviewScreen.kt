@@ -460,13 +460,13 @@ private fun ToolTile(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (enabled) MaterialTheme.colorScheme.primary else extended.textMuted,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else extended.disabled,
                 modifier = Modifier.size(20.dp),
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else extended.textMuted,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else extended.disabled,
                 maxLines = 2,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,

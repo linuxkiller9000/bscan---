@@ -19,6 +19,11 @@ data class BscanExtendedColors(
     val successContainer: Color,
     val warning: Color,
     val warningContainer: Color,
+    /**
+     * Dimmed text for a control that cannot be used. Kept dimmer than [textMuted] on purpose: raising the
+     * muted colour for legibility must not make a disabled control look available.
+     */
+    val disabled: Color,
 )
 
 private val DarkExtendedColors = BscanExtendedColors(
@@ -30,6 +35,7 @@ private val DarkExtendedColors = BscanExtendedColors(
     successContainer = BscanSuccessContainerDark,
     warning = BscanWarningDark,
     warningContainer = BscanWarningContainerDark,
+    disabled = BscanDisabledDark,
 )
 
 private val LightExtendedColors = BscanExtendedColors(
@@ -43,6 +49,7 @@ private val LightExtendedColors = BscanExtendedColors(
     // Light theme: #D97706 measured 2.97:1. This measures 4.7:1.
     warning = Color(0xFFB45309),
     warningContainer = Color(0xFFFEF3C7),
+    disabled = Color(0xFF7C8CA0),
 )
 
 val LocalBscanColors = staticCompositionLocalOf { DarkExtendedColors }

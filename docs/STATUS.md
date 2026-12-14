@@ -960,3 +960,17 @@ Everything else already passed: onBackground 17.1, secondary 7.3, accent (dark) 
 `ContrastTest` now checks these pairs and fails below 4.5:1, so the next change to a colour token has to argue
 with numbers. The muted colour is used by the project card's date line, the settings and the import preview; all
 of them get the raised value.
+
+## Disabled controls keep their own colour (v0.5.32)
+
+Raising the muted colour for legibility (v0.5.31) had a side effect worth catching: the import preview used
+that same colour to dim a control that cannot be used, so the fix would have made disabled controls look
+available.
+
+`disabled` is its own token now: 3.20:1 on the dark background, still dimmer than muted text (6.05:1), used by
+the import preview's disabled icon and label. Disabled controls are exempt from the 4.5:1 rule, but they still
+have to read as disabled, so `ContrastTest` checks both halves of that: the disabled colour is dimmer than the
+muted one, and it is not invisible (at least 3:1).
+
+Rendered and inspected the project card with the raised muted colour: the date line is legible without competing
+with the project name or the unread line.

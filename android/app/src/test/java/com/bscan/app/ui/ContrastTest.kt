@@ -13,6 +13,7 @@ import com.bscan.app.core.ui.theme.BscanTextPrimaryLight
 import com.bscan.app.core.ui.theme.BscanTextSecondaryDark
 import com.bscan.app.core.ui.theme.BscanTextSecondaryLight
 import com.bscan.app.core.ui.theme.BscanWarningDark
+import com.bscan.app.core.ui.theme.BscanDisabledDark
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -60,6 +61,19 @@ class ContrastTest {
             assertReadable("$name on background", colour, BscanNavyBackground)
             assertReadable("$name on elevated surface", colour, BscanNavySurfaceElevated)
         }
+    }
+
+    @Test
+    fun aDisabledControlStaysVisiblyDimmerThanALabel() {
+        // Disabled controls are exempt from the 4.5:1 rule, but they must still look disabled: raising the
+        // muted colour for legibility must not have made a disabled control read as available.
+        val darkMuted = ratio(BscanTextMutedDark, BscanNavyBackground)
+        val darkDisabled = ratio(BscanDisabledDark, BscanNavyBackground)
+        assertTrue(
+            "disabled (%.2f:1) must stay dimmer than muted text (%.2f:1)".format(darkDisabled, darkMuted),
+            darkDisabled < darkMuted,
+        )
+        assertTrue("but still visible at all", darkDisabled >= 3.0)
     }
 
     @Test
