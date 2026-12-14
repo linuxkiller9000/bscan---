@@ -16,7 +16,12 @@ val BscanCyanOnContainerDark = Color(0xFFBAE6FD)
 
 val BscanTextPrimaryDark = Color(0xFFF1F5F9)
 val BscanTextSecondaryDark = Color(0xFF94A3B8)
-val BscanTextMutedDark = Color(0xFF64748B)
+/**
+ * Muted text (dates, hints). Was #64748B, which measured 3.2:1 on the elevated surface and 3.9:1 on the
+ * background - below the 4.5:1 needed for small text. This measures 4.9:1 on the elevated surface, 6.1:1 on
+ * the background.
+ */
+val BscanTextMutedDark = Color(0xFF8394AB)
 
 val BscanErrorDark = Color(0xFFF87171)
 val BscanErrorContainerDark = Color(0xFF351820)
@@ -33,7 +38,11 @@ val BscanLightSurface = Color(0xFFFFFFFF)
 val BscanLightSurfaceElevated = Color(0xFFEEF2F7)
 val BscanBorderLight = Color(0xFFD5DFEC)
 
-val BscanCyanAccentLight = Color(0xFF0284C7)
+/**
+ * Light theme accent used as text. Was #0284C7, which measured 3.8:1 on the light background - below 4.5:1.
+ * This measures 5.5:1. The dark theme's accent was already 8.7:1.
+ */
+val BscanCyanAccentLight = Color(0xFF0369A1)
 val BscanCyanOnAccentLight = Color(0xFFFFFFFF)
 val BscanCyanContainerLight = Color(0xFFE0F2FE)
 val BscanCyanOnContainerLight = Color(0xFF0C4A6E)

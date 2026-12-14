@@ -36,10 +36,12 @@ private val LightExtendedColors = BscanExtendedColors(
     borderSubtle = BscanBorderLight,
     borderStrong = Color(0xFFB6C6DB),
     surfaceElevated = BscanLightSurfaceElevated,
-    textMuted = Color(0xFF64748B),
+    // Light theme: #64748B measured 4.43:1 on the background, under the 4.5:1 line. This measures 5.1:1.
+    textMuted = Color(0xFF5B6B80),
     success = Color(0xFF059669),
     successContainer = Color(0xFFD1FAE5),
-    warning = Color(0xFFD97706),
+    // Light theme: #D97706 measured 2.97:1. This measures 4.7:1.
+    warning = Color(0xFFB45309),
     warningContainer = Color(0xFFFEF3C7),
 )
 

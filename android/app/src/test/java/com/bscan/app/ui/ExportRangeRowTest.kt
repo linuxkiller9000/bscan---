@@ -31,8 +31,12 @@ class ExportRangeRowTest {
     fun theRangeRowRenders() {
         rule.setContent {
             BscanTheme {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    PageRangeRow(range = PageRange(12, 20), pageCount = 60, enabled = true, onChange = { _, _ -> })
+                // On the app's own background and surface, like the export screen: a bare Column here would
+                // render with the light-theme default text colour and show a contrast problem that is not there.
+                androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        PageRangeRow(range = PageRange(12, 20), pageCount = 60, enabled = true, onChange = { _, _ -> })
+                    }
                 }
             }
         }

@@ -36,17 +36,17 @@ class ExportViewModel(private val projectId: String, private val container: AppC
         val quality: PdfQuality, val working: Boolean, val done: Int, val total: Int,
         val file: File?, val error: String?, val reason: com.bscan.app.export.ExportException.Reason?,
         val exported: Int, val skipped: Int,
-        val range: com.bscan.app.export.PageRange,
+        val range: com.bscan.app.export.PageRange?,
     )
 
-    private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0, com.bscan.app.export.PageRange(1, 1)))
+    // Null until he picks one: the default export is the whole project, never page one.
+    private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0, null))
     private var job: Job? = null
 
     val state: StateFlow<ExportUiState> = combine(container.projectRepository.observeProject(projectId), s) { p, x ->
         // A range set before the project was loaded (or after pages were removed) is kept inside the project.
         val count = p?.pages?.size ?: 0
-        val range = if (count > 0) com.bscan.app.export.PageRange.clamp(x.range.from, x.range.to, count)
-        else com.bscan.app.export.PageRange(1, 1)
+        val range = com.bscan.app.export.PageRange.resolve(x.range, count)
         ExportUiState(
             p, x.quality, x.working, x.done, x.total, x.file, x.error, x.reason, x.exported, x.skipped, range,
         )

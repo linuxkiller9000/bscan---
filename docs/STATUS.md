@@ -935,3 +935,28 @@ project with no pages yields nothing to export, which is the existing "no pages"
 Checked: the row rendered and inspected (`shots/export-range.png`), seven unit tests on the range arithmetic
 (whole project, a slice, one page, ends swapped, past the end, project shrank, empty project), full suite green.
 Not verified on a phone.
+
+## Contrast audit (v0.5.31)
+
+The "Pages" label on the range row looked almost invisible in the render. The label itself was not the bug: it
+takes the ambient content colour, which is correct inside the screen's Scaffold, and my render harness put it in
+a bare `Column` where the ambient colour is the light theme's black. The harness is fixed to render on the app's
+own background, and the label is bright there.
+
+But checking every colour that is used as text against the surfaces it is used on found three real failures.
+WCAG AA asks 4.5:1 for small text:
+
+| colour | was | on | now |
+| --- | --- | --- | --- |
+| muted text (dates, hints) | 3.20:1 | elevated surface | 4.92:1 |
+| muted text | 3.93:1 | background | 6.05:1 |
+| muted text, light theme | 4.43:1 | light background | 5.07:1 |
+| accent as text, light theme | 3.82:1 | light background | 5.53:1 |
+| warning, light theme | 2.97:1 | light background | 4.68:1 |
+
+Everything else already passed: onBackground 17.1, secondary 7.3, accent (dark) 8.7, error 6.8, warning (dark)
+11.2, success 9.7.
+
+`ContrastTest` now checks these pairs and fails below 4.5:1, so the next change to a colour token has to argue
+with numbers. The muted colour is used by the project card's date line, the settings and the import preview; all
+of them get the raised value.

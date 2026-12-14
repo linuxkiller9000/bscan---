@@ -42,6 +42,19 @@ class PageRangeTest {
     }
 
     @Test
+    fun withNothingPickedTheWholeProjectIsExported() {
+        // The screen opens with no range chosen: exporting must mean every page, not page one.
+        assertEquals(0..59, PageRange.resolve(null, 60).slice(60))
+        assertEquals(0..0, PageRange.resolve(null, 1).slice(1))
+    }
+
+    @Test
+    fun aRangeHePickedIsKept() {
+        assertEquals(11..19, PageRange.resolve(PageRange(12, 20), 60).slice(60))
+        assertEquals(4..9, PageRange.resolve(PageRange(5, 20), 10).slice(10))
+    }
+
+    @Test
     fun anEmptyProjectHasNothingToExport() {
         assertEquals(IntRange.EMPTY, PageRange(1, 5).slice(0))
         assertEquals(0, PageRange(1, 5).count(0))
