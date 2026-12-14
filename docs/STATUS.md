@@ -462,6 +462,18 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Bug pass over tonight's changes (14 Dec, late)
+
+- **Sideways-only pages probed the wrong script.** The routing probe looked only at upright lines, so a page
+  whose only text runs down it (a book spine, a cover title) had nothing to probe, defaulted to Latin and read
+  Arabic sideways text with the wrong model. The probe now falls back to the sideways boxes. Page 1 of his
+  photos is exactly this case.
+- **A page queued twice was read twice.** A retake, or two callbacks for one capture, would put the same page
+  in the background queue again. The queue now remembers what is waiting and reads a page once; a test pins it.
+- Session cache: checked, no bug. The cache holds at most four sessions (detector, two recognisers, and the
+  duplicate a second model set would need), and a stale session can only exist if the model files change
+  underneath a running process, which the checksum check prevents.
+
 ## Failures speak the person's language (14 Dec, night)
 
 Export failures used to be English sentences thrown from the writer, wrapped by the screen in a localised

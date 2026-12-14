@@ -72,6 +72,18 @@ class BackgroundOcrTest {
     }
 
     @Test
+    fun theSamePageQueuedTwiceIsReadOnce() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val reads = AtomicInteger(0)
+        val queue = BackgroundOcr(scope, capacity = 4) { _, _ -> reads.incrementAndGet(); gate.await() }
+        assertTrue(queue.enqueue("p", "page-1"))
+        assertFalse("a page already waiting is not queued again", queue.enqueue("p", "page-1"))
+        gate.complete(Unit)
+        withTimeout(5_000) { while (queue.pending() > 0) delay(10) }
+        assertEquals(1, reads.get())
+    }
+
+    @Test
     fun cancellingStopsTheWork() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val queue = BackgroundOcr(scope) { _, _ -> started.complete(Unit); Thread.sleep(200) }

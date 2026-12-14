@@ -161,7 +161,10 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         // pages: an English page re-reads 0 of 47 lines, an Arabic worksheet 7 of 44, and the result matches
         // the best single model for the page at that model's own cost.
         val dominantArabic = if (rec2 == null || dict2 == null) true else {
-            uprightBoxes.take(4).any { b ->
+            // A page whose only text runs down it - a book spine, a cover title - has no upright boxes to
+            // probe, and defaulting to Latin there would read Arabic sideways text with the wrong model.
+            val probe = (if (uprightBoxes.isNotEmpty()) uprightBoxes else verticalBoxes).take(4)
+            probe.any { b ->
                 runCatching { recognizeBox(env, rec, bmp, b, dict, 0, 0f).first }
                     .getOrDefault("").any { it.isArabicScript() }
             }

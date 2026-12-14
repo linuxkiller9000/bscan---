@@ -25,13 +25,19 @@ class BackgroundOcr(
 
     private val channel = Channel<Pair<String, String>>(capacity)
     private val pending = AtomicInteger(0)
+    /** Pages already waiting. A page enqueued twice (a retake, a double callback) is read once. */
+    private val queued = java.util.Collections.synchronizedSet(HashSet<String>())
     private val started = AtomicBoolean(false)
     private var worker: Job? = null
 
     /** Queues a page, or does nothing when the queue is already full. Returns whether it was queued. */
     fun enqueue(projectId: String, pageId: String): Boolean {
         start()
-        if (channel.trySend(projectId to pageId).isFailure) return false
+        if (!queued.add(pageId)) return false
+        if (channel.trySend(projectId to pageId).isFailure) {
+            queued.remove(pageId)
+            return false
+        }
         pending.incrementAndGet()
         return true
     }
@@ -55,6 +61,7 @@ class BackgroundOcr(
                 } catch (t: Throwable) {
                     // One unreadable page must not stop the ones after it.
                 } finally {
+                    queued.remove(pageId)
                     pending.decrementAndGet()
                 }
             }
