@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,6 +25,11 @@ data class ProjectsUiState(
     /** Images handled so far and the total, while an import is running. */
     val importDone: Int = 0,
     val importTotal: Int = 0,
+    /** What he typed in the search field. */
+    val query: String = "",
+    /** Pages whose text contains the query, across every project. */
+    val hits: List<com.bscan.app.core.data.db.PageSearchRow> = emptyList(),
+    val searching: Boolean = false,
 )
 
 class ProjectsViewModel(
@@ -32,21 +40,49 @@ class ProjectsViewModel(
     private val errorMessage = MutableStateFlow<String?>(null)
     private val skippedImages = MutableStateFlow(0)
     private val importProgress = MutableStateFlow(0 to 0)
+    private val query = MutableStateFlow("")
+    private val searching = MutableStateFlow(false)
+    private val hits = MutableStateFlow<List<com.bscan.app.core.data.db.PageSearchRow>>(emptyList())
+
+    init {
+        // Search runs as he types, one query at a time: a new keystroke cancels the previous search.
+        viewModelScope.launch {
+            query
+                .debounce(180)
+                .distinctUntilChanged()
+                .collectLatest { q ->
+                    if (q.trim().length < 2) {
+                        hits.value = emptyList()
+                        searching.value = false
+                    } else {
+                        searching.value = true
+                        hits.value = runCatching { projectRepository.searchPages(q.trim()) }.getOrDefault(emptyList())
+                        searching.value = false
+                    }
+                }
+        }
+    }
+
+    fun setQuery(text: String) { query.value = text }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
         projectRepository.observeAllProjects(),
-        isImporting,
-        errorMessage,
-        skippedImages,
-        importProgress,
-    ) { projects, importing, error, skipped, progress ->
+        combine(isImporting, errorMessage, skippedImages, importProgress) { a, b, c, d -> listOf(a, b, c, d) },
+        query,
+        hits,
+        searching,
+    ) { projects, first, q, found, busy ->
+        @Suppress("UNCHECKED_CAST")
         ProjectsUiState(
             projects = projects,
-            isImporting = importing,
-            errorMessage = error,
-            skippedImages = skipped,
-            importDone = progress.first,
-            importTotal = progress.second,
+            isImporting = first[0] as Boolean,
+            errorMessage = first[1] as String?,
+            skippedImages = first[2] as Int,
+            importDone = (first[3] as Pair<Int, Int>).first,
+            importTotal = (first[3] as Pair<Int, Int>).second,
+            query = q,
+            hits = found,
+            searching = busy,
         )
     }.stateIn(
         scope = viewModelScope,

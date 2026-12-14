@@ -20,8 +20,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
@@ -51,6 +56,8 @@ fun ProjectsScreen(
     viewModel: ProjectsViewModel,
     bitmapLoader: SampledBitmapLoader,
     onOpenProject: (String) -> Unit,
+    /** A search hit opens that page in the editor, wherever in the library it lives. */
+    onOpenPage: (projectId: String, pageId: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -107,6 +114,44 @@ fun ProjectsScreen(
                     Text(text = stringResource(R.string.action_import_photos))
                 }
             }
+        }
+
+        item(key = "search") {
+            OutlinedTextField(
+                value = uiState.query,
+                onValueChange = viewModel::setQuery,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
+                label = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (uiState.query.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setQuery("") }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.search_clear))
+                        }
+                    }
+                },
+            )
+        }
+
+        if (uiState.query.trim().length >= 2) {
+            if (uiState.hits.isEmpty() && !uiState.searching) {
+                item(key = "search_none") {
+                    Text(
+                        text = stringResource(R.string.search_no_hits),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            items(uiState.hits, key = { "hit_" + it.pageId }) { hit ->
+                SearchHitRow(
+                    hit = hit,
+                    onClick = { onOpenPage(hit.projectId, hit.pageId) },
+                )
+            }
+            return@LazyColumn
         }
 
         if (uiState.errorMessage != null) {
@@ -234,4 +279,40 @@ fun ProjectsScreen(
             },
         )
     }
+}
+
+/** One page that contains what he typed, with enough of the sentence around it to recognise it. */
+@Composable
+internal fun SearchHitRow(hit: com.bscan.app.core.data.db.PageSearchRow, onClick: () -> Unit) {
+    val text = hit.text.orEmpty()
+    val snippet = remember(text) { snippetAround(text, hit.pageName) }
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(hit.projectName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(hit.pageName, style = MaterialTheme.typography.titleSmall)
+            if (snippet.isNotEmpty()) {
+                Text(
+                    snippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** A couple of lines of context around the first occurrence, so a hit is recognisable at a glance. */
+internal fun snippetAround(text: String, needle: String, radius: Int = 60): String {
+    if (text.isBlank()) return ""
+    val i = text.indexOf(needle, ignoreCase = true)
+    val start = if (i <= 0) 0 else (i - radius).coerceAtLeast(0)
+    val end = if (i < 0) (radius * 2).coerceAtMost(text.length) else (i + needle.length + radius).coerceAtMost(text.length)
+    return text.substring(start, end).replace('\n', ' ').trim()
 }

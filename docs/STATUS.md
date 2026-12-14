@@ -462,6 +462,32 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Search across every project (14 Dec, night)
+
+A student's second need after scanning is finding something weeks later, and there was no search anywhere,
+not even inside one project.
+
+- **No migration.** Search reads the text that is already stored on each page (`edited_text`, falling back to
+  `ocr_text`), so there is no new table to keep in step and nothing that can lose an existing project. The
+  v6 schema is untouched.
+- **Substring, not word matching.** A word tokenizer would not find "المحاضرة" when he types "محاضرة". The
+  query is `LIKE '%query%'` over both text columns, joined to the project for its name, newest project first,
+  capped at 100 hits. At the size of a student's library - hundreds of pages of a few kilobytes - this is a
+  scan of a few hundred kilobytes.
+- Tested with his words: "محاضرة" finds "المحاضرة", a search finds his edited text rather than only the
+  original, a word in the middle of a sentence is found, and a page that does not contain it is not returned.
+- The results screen: a search field at the top of the projects list, results as rows with the project name,
+  the page name and two lines of context around the match, tapping a row opens that page in the editor. The
+  field searches as he types (180 ms debounce, the previous search cancelled), and fewer than two characters
+  clears the results instead of searching everything.
+
+## Read one page again from the editor (14 Dec, night)
+
+A wrong crop is the biggest cause of wrong text, so the editor now has "Read this page": it saves the crop he
+just set, reads that one page with the current engine settings, and saves the text - without touching the
+rest of the project. Before, he had to go to the OCR screen and either read the whole project again or work
+out how to target one page.
+
 ## Bug pass over tonight's changes (14 Dec, late)
 
 - **Sideways-only pages probed the wrong script.** The routing probe looked only at upright lines, so a page

@@ -253,4 +253,7 @@
     <string name="cam_no_page">Point at a page. You can still tap capture.</string>
     <string name="settings_auto_capture">Auto capture</string>
     <string name="settings_auto_capture_desc">Take the photo automatically when a page outline is held still for about a second. You can also switch it off from the camera.</string>
+    <string name="search_hint">Search every page</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_no_hits">No page contains that.</string>
 </resources>

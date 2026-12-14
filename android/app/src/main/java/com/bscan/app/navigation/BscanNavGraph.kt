@@ -191,6 +191,9 @@ fun BscanRootApp(
                     onOpenProject = { projectId ->
                         navController.navigate(BscanRoutes.preview(projectId))
                     },
+                    onOpenPage = { projectId, pageId ->
+                        navController.navigate(BscanRoutes.edit(projectId, pageId))
+                    },
                 )
             }
 
