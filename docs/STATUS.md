@@ -227,9 +227,14 @@ against. Not adopted. Also measured and rejected: padding every crop by 15 perce
 (page 2's correct first sentence became gibberish, page 5 went from 16 lines to 2), because the wider crop
 pulls in the line above and below.
 
-So the remaining prose failures on pages 2, 3 and 5 are not crop geometry and not line joining. The next
-thing worth trying is a second recognition pass on lines whose confidence is low, at a larger crop of the
-same line.
+So the remaining prose failures on pages 2, 3 and 5 are not crop geometry and not line joining.
+
+**Upscaling the tight crop is not possible with this recogniser.** The bundled PP-OCRv5 mobile recognition
+model has a fixed input height of 48: feeding a 96-pixel-tall crop fails with `Got invalid dimensions for
+input: x`. Every crop, small or large, is resampled to that same 48 pixels, so scaling a crop up before
+recognition cannot give the model more detail; it changes nothing at all (a 2x upscale followed by the
+model's own resize is the same image). A second pass on low-confidence lines would have to differ some
+other way (another model, or a different preprocessing), and the cheap options are exhausted here.
 
 ## Arabic: Both mode is not worth its cost
 
