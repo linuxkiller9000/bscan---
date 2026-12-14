@@ -31,11 +31,15 @@ identical commit; it now prints the build log tail in the job summary when it fa
 
 ## Released versions
 
-Latest good release: **v0.5.1** (versionCode 14, commit 5135eca). Debug-signed, arm64-v8a.
-Asset: https://github.com/linuxkiller9000/bscan---/releases/download/v0.5.1/BScan-v0.5.1-debug.apk (93,377,359 B)
+Latest good release: **v0.5.2** (versionCode 15, commit 6089f1e). Debug-signed, arm64-v8a.
+Asset: https://github.com/linuxkiller9000/bscan---/releases/download/v0.5.2/BScan-v0.5.2-debug.apk (93,377,355 B)
+
+Note: a v0.5.3 tag was created and deleted by mistake on the same commit; if a v0.5.3 release exists it is
+identical noise and should be deleted. Use v0.5.2.
 
 | Version | Commit | What it changed |
 |---|---|---|
+| v0.5.2 | 6089f1e | Turned pages read upright (3 lines to 26 on his graphs page), line direction by dominant script, text page looks finished, JVM screenshots in the test suite |
 | v0.5.1 | 5135eca | Per-line editing in same layout, flow-edit fallback rule, sideways lines joined, lost lines dropped instead of printed |
 | v0.5.0 | 3e30f8a | Same-layout text document as the default mode (line boxes stored, Room v5), flow text kept |
 | v0.4.7 | 62d673a | One shared grid for the ruled/grid templates, sideways text at 90/270, junk-box filter (details in the next section) |
