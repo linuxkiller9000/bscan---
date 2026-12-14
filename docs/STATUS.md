@@ -870,3 +870,19 @@ Two real holes, both fixed:
 
 New tests: the chained upgrade, and "going back to the previous reading changes what a fresh search finds"
 (through the real repository, not hand-made rows).
+
+## Pages nobody read are now visible (v0.5.27)
+
+The background reading queue is bounded (three waiting, one in flight) and skips a page when it is full, on
+purpose: a full queue must not stall the camera. The consequence was invisible - a long chapter could end up
+with pages that were never read, so they were not searchable, and nothing said so.
+
+Now a project knows `pagesNotRead`: pages with no engine text and no correction of his own. The project card
+says "%d page(s) not read yet - tap to read them" in the warning colour (pending work, not a failure), and
+tapping it opens the reading screen for that project. It shows on the home list and the projects list, which
+share the card.
+
+Checked visually: the card was rendered with one unread page and one read page, and the line reads clearly in
+the amber warning colour without crowding the page count or the date (shot: `shots/project-card-unread.png`).
+Tests: `PagesNotReadTest` - unread pages counted, a correction alone counts as read, whitespace is not a
+reading, a fully read project counts none.

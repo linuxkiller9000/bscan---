@@ -55,6 +55,8 @@ fun HomeScreen(
     onScanDocumentClick: () -> Unit,
     onOpenProject: (String) -> Unit,
     onViewAllProjects: () -> Unit,
+    /** Opens the reading screen for a project whose pages were not all read. */
+    onReadProject: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -277,6 +279,7 @@ fun HomeScreen(
                     project = project,
                     bitmapLoader = bitmapLoader,
                     onClick = { onOpenProject(project.id) },
+                    onReadUnreadClick = { onReadProject(project.id) },
                 )
             }
         }

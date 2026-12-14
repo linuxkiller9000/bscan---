@@ -169,6 +169,9 @@ fun BscanRootApp(
                     onOpenProject = { projectId ->
                         navController.navigate(BscanRoutes.preview(projectId))
                     },
+                    onReadProject = { projectId ->
+                        navController.navigate(BscanRoutes.ocr(projectId, null))
+                    },
                     onViewAllProjects = {
                         navController.navigate(BscanRoutes.PROJECTS) {
                             popUpTo(navController.graph.findStartDestination().id) {
@@ -193,6 +196,9 @@ fun BscanRootApp(
                     },
                     onOpenPage = { projectId, pageId ->
                         navController.navigate(BscanRoutes.edit(projectId, pageId))
+                    },
+                    onReadProject = { projectId ->
+                        navController.navigate(BscanRoutes.ocr(projectId, null))
                     },
                 )
             }

@@ -10,7 +10,14 @@ data class ScanProject(
     val pageCount: Int,
     val coverThumbnailPath: String?,
     val pages: List<ScanPage> = emptyList(),
-)
+) {
+    /**
+     * Pages with no reading and no correction: not searchable, not exportable as text. A long chapter can leave
+     * some of these behind when the background queue is full, and nothing used to say so.
+     */
+    val pagesNotRead: Int
+        get() = pages.count { it.ocrText.isNullOrBlank() && it.editedText.isNullOrBlank() }
+}
 
 data class ScanPage(
     val id: String,

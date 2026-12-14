@@ -92,6 +92,7 @@
     <string name="cam_flash_auto">Flash auto</string>
     <string name="cam_capture">Capture page</string>
     <string name="cam_done">Done</string>
+    <string name="project_pages_not_read">%1$d page(s) not read yet - tap to read them</string>
     <string name="cam_saving_pages">Saving %1$d</string>
     <string name="editor_read_superseded">A newer reading of this page replaced this one.</string>
     <string name="cam_save_failed">%1$d page(s) could not be saved. They are still on the phone and will be tried again.</string>

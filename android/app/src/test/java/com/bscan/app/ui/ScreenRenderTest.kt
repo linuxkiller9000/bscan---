@@ -103,6 +103,35 @@ class ScreenRenderTest {
         shot("edit-line-dialog")
     }
 
+    /** A project card that has pages nobody read: the line has to be visible and legible, not just present. */
+    @Test
+    fun aProjectWithUnreadPagesSaysSo() {
+        val unread = com.bscan.app.core.model.ScanPage(
+            id = "u1", projectId = "p", pageOrder = 0, displayName = "Page 1",
+            originalFilePath = "/tmp/u1.jpg", thumbnailFilePath = null,
+            widthPx = 100, heightPx = 140, fileSizeBytes = 1, mimeType = "image/jpeg", createdAtEpochMs = 0,
+        )
+        val read = unread.copy(id = "u2", pageOrder = 1, displayName = "Page 2", ocrText = "المحاضرة الأولى")
+        val project = com.bscan.app.core.model.ScanProject(
+            id = "p", name = "كيمياء عضوية", createdAtEpochMs = 0, updatedAtEpochMs = 0,
+            pageCount = 2, coverThumbnailPath = null, pages = listOf(unread, read),
+        )
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    com.bscan.app.core.ui.components.ProjectListItemCard(
+                        project = project,
+                        bitmapLoader = com.bscan.app.core.data.storage.SampledBitmapLoader(),
+                        onClick = {},
+                        onReadUnreadClick = {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("project-card-unread")
+    }
+
     @Test
     fun flowTextPageRenders() {
         rule.setContent {

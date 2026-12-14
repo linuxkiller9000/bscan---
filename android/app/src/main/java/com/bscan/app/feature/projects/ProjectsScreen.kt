@@ -58,6 +58,8 @@ fun ProjectsScreen(
     onOpenProject: (String) -> Unit,
     /** A search hit opens that page in the editor, wherever in the library it lives. */
     onOpenPage: (projectId: String, pageId: String) -> Unit = { _, _ -> },
+    /** Opens the reading screen for a project whose pages were not all read. */
+    onReadProject: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -222,6 +224,7 @@ fun ProjectsScreen(
                     onClick = { onOpenProject(project.id) },
                     onRenameClick = { projectPendingRename = project },
                     onDeleteClick = { projectPendingDelete = project },
+                    onReadUnreadClick = { onReadProject(project.id) },
                 )
             }
         }

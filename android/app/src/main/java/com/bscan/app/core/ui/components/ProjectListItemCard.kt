@@ -1,6 +1,7 @@
 package com.bscan.app.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,8 @@ fun ProjectListItemCard(
     modifier: Modifier = Modifier,
     onRenameClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
+    /** Opens the reading screen for this project when the pages that were never read are tapped. */
+    onReadUnreadClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val extended = BscanThemeTokens.extendedColors
@@ -99,6 +102,20 @@ fun ProjectListItemCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                if (project.pagesNotRead > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.project_pages_not_read, project.pagesNotRead),
+                        style = MaterialTheme.typography.labelSmall,
+                        // Pending work, not a failure: the warning colour, not the error colour.
+                        color = extended.warning,
+                        modifier = if (onReadUnreadClick != null) {
+                            Modifier.clickable(onClick = onReadUnreadClick)
+                        } else {
+                            Modifier
+                        },
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = BscanFormatters.formatDate(project.updatedAtEpochMs),
