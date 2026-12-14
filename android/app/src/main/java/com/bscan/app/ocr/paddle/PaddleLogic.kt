@@ -87,6 +87,26 @@ object DbPostProcess {
 
 /** Groups boxes into reading lines (top to bottom, boxes inside a line left to right). */
 object LineGrouper {
+    /**
+     * Groups sideways boxes into lines. Turned text runs down the page, so the boxes of one line share a
+     * horizontal band and stack vertically: group by x-overlap, order the groups left to right, and inside
+     * a group read top to bottom. Without this a line split into several words came back as fragments.
+     */
+    fun groupVertical(boxes: List<TextBox>): List<List<TextBox>> {
+        if (boxes.isEmpty()) return emptyList()
+        val groups = ArrayList<MutableList<TextBox>>()
+        for (b in boxes.sortedBy { it.y0 }) {
+            val g = groups.firstOrNull { l ->
+                val x0 = l.minOf { it.x0 }; val x1 = l.maxOf { it.x1 }
+                min(b.x1, x1) - max(b.x0, x0) > 0.5f * b.width
+            }
+            if (g != null) g += b else groups += mutableListOf(b)
+        }
+        return groups
+            .map { g -> g.sortedBy { it.y0 } }
+            .sortedBy { g -> g.map { (it.x0 + it.x1) / 2f }.average() }
+    }
+
     fun group(boxes: List<TextBox>): List<List<TextBox>> {
         val lines = ArrayList<MutableList<TextBox>>()
         for (b in boxes.sortedBy { it.centerY }) {

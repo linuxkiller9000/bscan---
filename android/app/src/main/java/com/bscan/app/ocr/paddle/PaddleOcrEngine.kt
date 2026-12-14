@@ -95,15 +95,25 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
 
                 if (verticalBoxes.isNotEmpty()) {
                     val sideText = StringBuilder()
-                    for (b in verticalBoxes.sortedWith(compareBy({ it.x0 }, { it.y0 }))) {
+                    // A line of turned text is often several boxes: group them, then join their words.
+                    for (group in LineGrouper.groupVertical(verticalBoxes)) {
                         currentCoroutineContext().ensureActive()
-                        val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
-                        if (OcrLineFilter.keep(reading.text, reading.confidence)) {
-                            val logical = BidiOrder.visualToLogical(reading.text)
+                        var box: TextBox? = null
+                        var rotation = 90
+                        val parts = group.map { b ->
+                            val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
+                            if (OcrLineFilter.keep(reading.text, reading.confidence)) {
+                                confSum += reading.confidence; confN++
+                                box = box?.union(b) ?: b
+                                rotation = reading.rotationDegrees
+                                reading.text
+                            } else ""
+                        }.filter { it.isNotBlank() }
+                        if (parts.isNotEmpty()) {
+                            val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
                             if (sideText.isNotEmpty()) sideText.append('\n')
                             sideText.append(logical)
-                            confSum += reading.confidence; confN++
-                            placed += placedLine(logical, b, reading.rotationDegrees, bitmap)
+                            box?.let { placed += placedLine(logical, it, rotation, bitmap) }
                         }
                     }
                     if (sideText.isNotEmpty()) text.append(sideText).append("\n\n")
