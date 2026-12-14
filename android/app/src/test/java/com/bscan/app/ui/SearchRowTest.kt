@@ -39,6 +39,22 @@ class SearchRowTest {
     }
 
     @Test
+    fun theSnippetIsShownAroundWhatHeTypedNotAroundThePageTitle() {
+        // The title words appear at the start; the word he searched for is far down the page.
+        val text = "صفحة ٣ كيمياء عضوية\n" + "تمارين على الذرات. ".repeat(20) + "وهنا الحديث عن المحاضرة الأولى."
+        val snippet = snippetAround(text, "المحاضرة")
+        assertTrue("the snippet must land on the match: $snippet", snippet.contains("المحاضرة الأولى"))
+        assertTrue("and it must not be the top of the page", !snippet.contains("تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. تمارين على الذرات. "))
+    }
+
+    @Test
+    fun theSnippetFindsTheWordEvenWhenThePagePrintsItWithHarakat() {
+        val text = "سؤال: " + "تمارين. ".repeat(15) + "ثم شرح المُحَاضَرَة الأولى في الفصل."
+        val snippet = snippetAround(text, "المحاضرة")
+        assertTrue("the marks in the page must not hide the match: $snippet", snippet.contains("المُحَاضَرَة"))
+    }
+
+    @Test
     fun aPageWithNoTextGivesAnEmptySnippet() {
         assertEquals("", snippetAround("", "anything"))
     }
@@ -51,14 +67,16 @@ class SearchRowTest {
                     SearchHitRow(
                         PageSearchRow("p1", "proj1", "كيمياء عضوية", "صفحة ٣", 2,
                             "سؤال ٢٦: المحاضرة الأولى في الكيمياء العضوية، ثم تمارين على الذرات"),
+                        query = "المحاضرة",
                         onClick = {},
                     )
                     SearchHitRow(
                         PageSearchRow("p2", "proj2", "Chemistry chapter 2", "Page 4", 3,
                             "Methane reacts with chlorine through a series of substitution reactions."),
+                        query = "chlorine",
                         onClick = {},
                     )
-                    SearchHitRow(PageSearchRow("p3", "proj2", "Chemistry chapter 2", "Page 9", 8, null), onClick = {})
+                    SearchHitRow(PageSearchRow("p3", "proj2", "Chemistry chapter 2", "Page 9", 8, null), query = "chlorine", onClick = {})
                 }
             }
         }

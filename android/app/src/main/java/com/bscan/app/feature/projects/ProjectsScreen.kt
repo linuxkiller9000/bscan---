@@ -157,6 +157,7 @@ fun ProjectsScreen(
             items(uiState.hits, key = { "hit_" + it.pageId }) { hit ->
                 SearchHitRow(
                     hit = hit,
+                    query = uiState.query,
                     onClick = { onOpenPage(hit.projectId, hit.pageId) },
                 )
             }
@@ -292,9 +293,14 @@ fun ProjectsScreen(
 
 /** One page that contains what he typed, with enough of the sentence around it to recognise it. */
 @Composable
-internal fun SearchHitRow(hit: com.bscan.app.core.data.db.PageSearchRow, onClick: () -> Unit) {
+internal fun SearchHitRow(
+    hit: com.bscan.app.core.data.db.PageSearchRow,
+    /** What he typed: the snippet is shown around that, not around the page title. */
+    query: String,
+    onClick: () -> Unit,
+) {
     val text = hit.text.orEmpty()
-    val snippet = remember(text) { snippetAround(text, hit.pageName) }
+    val snippet = remember(text, query) { snippetAround(text, query) }
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
@@ -328,7 +334,7 @@ internal fun SearchHitRow(hit: com.bscan.app.core.data.db.PageSearchRow, onClick
 /** A couple of lines of context around the first occurrence, so a hit is recognisable at a glance. */
 internal fun snippetAround(text: String, needle: String, radius: Int = 60): String {
     if (text.isBlank()) return ""
-    val i = text.indexOf(needle, ignoreCase = true)
+    val i = com.bscan.app.core.data.search.SearchText.findLoose(text, needle)
     val start = if (i <= 0) 0 else (i - radius).coerceAtLeast(0)
     val end = if (i < 0) (radius * 2).coerceAtMost(text.length) else (i + needle.length + radius).coerceAtMost(text.length)
     return text.substring(start, end).replace('\n', ' ').trim()

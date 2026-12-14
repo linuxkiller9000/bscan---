@@ -14,8 +14,8 @@ android {
         applicationId = "com.bscan.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "0.5.22"
+        versionCode = 36
+        versionName = "0.5.23"
 
         // Realme 5 Pro is arm64. Dropping 32-bit and x86 keeps the APK about 3x smaller.
         ndk { abiFilters += listOf("arm64-v8a") }

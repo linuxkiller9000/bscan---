@@ -786,3 +786,22 @@ Checked and deliberately not changed:
 - A search cannot read a half-written page: `updateOcr` is one UPDATE statement, so a reader sees the old row
   or the new row, never a mix.
 - Double-tapping re-read is already refused by the `busy` guard.
+
+## Search hits now show the words he searched for (v0.5.23)
+
+The snippet under a search hit was cut around the page title, not around the match: on a page of a few
+thousand characters it showed the top of the page, which is the one place the match is not. It is cut around
+what he typed now.
+
+The snippet also finds the match when the page prints the word with harakat, using the same loose comparison
+the query normalisation already used. Measured on the corpus: 1 of the 10 OCR text files contains Arabic
+marks (2 marks in 400 characters, the grammar page), so a page that prints them is rare but real, and it is
+exactly a page he would search.
+
+Tests: the snippet lands on the match rather than the top of the page, and it finds a marked word from an
+unmarked query. Both in `SearchRowTest`, which also renders the row for the screenshot.
+
+Known gap, next: the database match itself still compares the normalised query against the raw stored text, so
+a page whose text carries harakat is not found at all by an unmarked query. The honest fix is a normalised
+text column written alongside `ocr_text` and `edited_text`, with a real Room migration and a backfill of the
+existing pages. That is a schema change and it gets its own step, not a rushed one.
