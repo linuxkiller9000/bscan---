@@ -1,7 +1,10 @@
 package com.bscan.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -13,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.ScanPage
+import com.bscan.app.feature.export.SearchablePdfRow
 import com.bscan.app.feature.editor.EditorTopBarActions
 import com.bscan.app.feature.editor.SplitConfirmText
 import com.bscan.app.feature.ocr.EditLineDialog
@@ -135,6 +139,21 @@ class ScreenRenderTest {
         }
         rule.waitForIdle()
         shot("editor-actions")
+    }
+
+    @Test
+    fun exportSearchableSwitchRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        SearchablePdfRow(checked = true, enabled = true, onChange = {})
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("export-searchable")
     }
 
     @Test

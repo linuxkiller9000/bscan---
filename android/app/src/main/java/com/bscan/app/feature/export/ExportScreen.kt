@@ -93,17 +93,7 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                 }
             }
             val searchable by viewModel.searchable.collectAsStateWithLifecycle()
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.export_searchable), style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        stringResource(R.string.export_searchable_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = searchable, enabled = !ui.working, onCheckedChange = viewModel::setSearchable)
-            }
+            SearchablePdfRow(checked = searchable, enabled = !ui.working, onChange = viewModel::setSearchable)
             if (ui.working) {
                 Text(stringResource(R.string.export_progress, (ui.done + 1).coerceAtMost(ui.total), ui.total))
                 LinearProgressIndicator(progress = { if (ui.total == 0) 0f else ui.done / ui.total.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -142,5 +132,21 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                 }
             }
         }
+    }
+}
+
+/** The searchable-PDF switch, kept separate so a screenshot test can render it without a ViewModel. */
+@Composable
+internal fun SearchablePdfRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.export_searchable), style = MaterialTheme.typography.labelMedium)
+            Text(
+                stringResource(R.string.export_searchable_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
