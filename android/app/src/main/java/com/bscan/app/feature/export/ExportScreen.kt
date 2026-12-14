@@ -139,7 +139,8 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
 @Composable
 internal fun SearchablePdfRow(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        // Room between the words and the switch: without it the last word on a line touches it.
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(stringResource(R.string.export_searchable), style = MaterialTheme.typography.labelMedium)
             Text(
                 stringResource(R.string.export_searchable_note),
