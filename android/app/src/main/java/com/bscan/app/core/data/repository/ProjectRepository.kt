@@ -41,6 +41,9 @@ interface ProjectRepository {
     ): Result<ImportSummary>
     suspend fun renameProject(projectId: String, newName: String)
     suspend fun deleteProject(projectId: String)
+    /** Pages whose text contains [query], across every project. Substring, so Arabic with or without the article matches. */
+    suspend fun searchPages(query: String, limit: Int = 100): List<com.bscan.app.core.data.db.PageSearchRow>
+
     suspend fun getStorageUsage(): StorageUsageSummary
     suspend fun clearPreviewCache()
 
@@ -225,6 +228,12 @@ class LocalProjectRepository(
         projectDao.deleteProjectById(projectId)
         fileManager.deleteProjectFiles(projectId)
     }
+
+    override suspend fun searchPages(query: String, limit: Int): List<com.bscan.app.core.data.db.PageSearchRow> =
+        withContext(Dispatchers.IO) {
+            val q = query.trim()
+            if (q.length < 2) emptyList() else projectDao.searchPages(q, limit)
+        }
 
     override suspend fun getStorageUsage(): StorageUsageSummary {
         return fileManager.calculateStorageUsage()

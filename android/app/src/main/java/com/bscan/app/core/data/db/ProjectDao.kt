@@ -32,6 +32,27 @@ interface ProjectDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPages(pages: List<PageEntity>)
 
+    /**
+     * Pages whose text contains [query], wherever they live.
+     *
+     * A substring match rather than a word index on purpose: a student types "محاضرة" and the page says
+     * "المحاضرة", and a word tokenizer would not find it. At the size of a student's library - hundreds of
+     * pages of a few kilobytes each - scanning is a few milliseconds, and it needs no index to fall out of
+     * step with the text.
+     */
+    @Query(
+        """
+        SELECT p.id AS pageId, p.project_id AS projectId, pr.name AS projectName,
+               p.display_name AS pageName, p.page_order AS pageOrder,
+               COALESCE(NULLIF(p.edited_text, ''), p.ocr_text) AS text
+        FROM pages p JOIN projects pr ON pr.id = p.project_id
+        WHERE (p.edited_text LIKE '%' || :query || '%') OR (p.ocr_text LIKE '%' || :query || '%')
+        ORDER BY pr.updated_at_epoch_ms DESC, p.page_order ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun searchPages(query: String, limit: Int = 100): List<PageSearchRow>
+
     @Query("SELECT COALESCE(MAX(page_order), -1) FROM pages WHERE project_id = :projectId")
     suspend fun getMaxPageOrder(projectId: String): Int
 
