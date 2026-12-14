@@ -31,12 +31,12 @@ identical commit; it now prints the build log tail in the job summary when it fa
 
 ## Released versions
 
-Latest good release: **v0.4.7** (versionCode 12, commit 62d673a).
-https://github.com/linuxkiller9000/bscan---/releases/download/v0.4.7/BScan-v0.4.7-debug.apk
-93,339,931 B. Debug-signed, arm64-v8a.
+Latest good release: **v0.5.0** (versionCode 13, commit 3e30f8a). Debug-signed, arm64-v8a.
+Asset: https://github.com/linuxkiller9000/bscan---/releases/tag/v0.5.0
 
 | Version | Commit | What it changed |
 |---|---|---|
+| v0.5.0 | 3e30f8a | Same-layout text document as the default mode (line boxes stored, Room v5), flow text kept |
 | v0.4.7 | 62d673a | One shared grid for the ruled/grid templates, sideways text at 90/270, junk-box filter (details in the next section) |
 | v0.4.6 | e90d547 | OCR speed setting defaults to Fast; editor auto-crop offers a guess instead of dead-ending |
 | v0.4.5 | 4fa110c | OCR speed setting (detection 960/1280) and per-page time shown after a run |
@@ -79,55 +79,39 @@ been looked at on a phone: the on-device behaviour of items 1 and 2 below is unv
 
 ## Half done / not started
 
-### The text document needs a second mode: "Same layout"
+### The text document: "Same layout" is built, per-line editing is not
 
-The owner's request: he wants the words in the same place and with the same look, on clean paper.
-Today the text document is flow text only. The plan, agreed with him through the assistant:
+Built in v0.5.0 (commit 3e30f8a):
 
-- **Two modes on the text document page.** `Same layout` is the default; `Flow text` is today's
-  behaviour. The mode is one persisted setting (goes in `core/data/preferences/PreferencesStore.kt`
-  next to the existing `DocumentStyle`), and switching modes never loses text or positions.
-- **Same layout** stores each recognised line with its normalised box from the scan and draws it at
-  that position on a clean page: font size derived from the box height, per-line direction (RTL/LTR
-  from the line's own script), lines with a vertical box drawn rotated.
-- **Both modes export to PDF** (`export/TextDocumentPdf.kt` already owns the A4 layout; same-layout
-  mode needs a second drawing path that maps the page's normalised boxes onto the A4 page).
-- **Editing in same-layout mode:** editing a line replaces that line's text in place; lines added by the
-  user are appended below in flow.
+- `ocr/OcrModels.kt` → `OcrLine(text, left, top, right, bottom, rotationDegrees)`, normalised 0..1
+  against the page image, plus `OcrLinesCodec` (tab-separated, escaped, unit-tested) and
+  `OcrResult.lines`.
+- `ocr/paddle/PaddleOcrEngine.kt` returns one `OcrLine` per kept line, with the rotation the recogniser
+  needed (0/90/180/270) and the line's union box.
+- `PageEntity.ocr_lines` (TEXT, nullable) with `MIGRATION_4_5` in `core/data/db/BscanDatabase.kt`;
+  schema `5.json`; existing projects keep everything and simply have no boxes.
+- `core/model/SameLayout.kt` places the lines: the scan's aspect is fitted inside the text area, each box
+  maps into that rectangle, font size comes from the box height (a sideways line from its width), capped.
+  One function for both renderers. Tested in `app/src/test/java/com/bscan/app/core/SameLayoutTest.kt`.
+- `core/model/DocumentStyle.kt` → `TextLayoutMode { SAME_LAYOUT, FLOW }`, default SAME_LAYOUT, persisted
+  in `PreferencesStore` (`doc_layout_mode`).
+- PDF: `export/TextDocumentPdf.kt` draws each line at its place, turned where it was turned; a line longer
+  than its box grows sideways rather than down onto the next line. Templates are off in same layout.
+- Screen: `SameLayoutPage` in `feature/ocr/OcrScreen.kt` draws the same placement, and the mode chips sit
+  at the top of the style controls.
 
-What exists today (checked, not assumed):
+What is still missing in it:
 
-- `ocr/OcrModels.kt` → `data class OcrResult(text, confidence, language)`. **The line boxes are
-  thrown away.** `PaddleOcrEngine.recognize()` builds boxes, sorts them into reading order, joins them
-  into one string and returns that string.
-- `core/data/db/BscanEntities.kt` → `PageEntity` stores `ocr_text`, `ocr_language`, `ocr_confidence`
-  and the user's corrected copy. No per-line data, no geometry.
-- Room is at `version = 4` (`core/data/db/BscanDatabase.kt`), migrations 1→2, 2→3, 3→4, schema JSONs in
-  `android/app/schemas/com.bscan.app.core.data.db.BscanDatabase/1..4.json`.
-
-So the work, in order:
-
-1. Add `OcrLine(text, left, top, right, bottom, rotationDegrees)` with the box normalised 0..1 against
-   the page image, plus `lines: List<OcrLine>` on `OcrResult` (default empty, so Tesseract, which does
-   not produce them, still works). `PaddleOcrEngine` already has the boxes and the chosen rotation in
-   hand where it joins the text; keep them there.
-2. New nullable column on `PageEntity` (`ocr_lines TEXT` holding JSON), migration 4→5 keeping existing
-   projects, and schema `5.json`. Existing projects get NULL = flow text only; that must render exactly
-   as today.
-3. `DocumentStyle` (or a sibling setting) gets `textMode: SAME_LAYOUT | FLOW`, default `SAME_LAYOUT`,
-   with a fallback to `FLOW` for any page whose `ocr_lines` is NULL so an old project never shows a
-   blank document.
-4. Screen: a same-layout renderer in `feature/ocr/OcrScreen.kt` (a Canvas or a Box with offset text per
-   line, scaled to the preview width). PDF: a same-layout drawing path in `export/TextDocumentPdf.kt`
-   using the same normalised boxes and the same font-size-from-box-height rule.
-5. Editing: in same-layout mode the text field edits the line list; a changed line keeps its box, an
-   added line is appended below the last box in flow. The engine text stays in `ocr_text` untouched
-   (see the durability rule below).
-6. Tests: line boxes survive the Room round trip; a page with no boxes falls back to flow; switching
-   modes twice returns the identical document; a PDF with same-layout content contains the expected
-   number of text runs.
-
-Not started. Nothing of the above is written yet.
+1. **Per-line editing in same layout.** Today the same-layout page is read-only and says so ("switch to
+   flow text to correct the words"). His rule was: editing a line replaces that line's text in place,
+   added lines append below in flow. Needs an `edited_lines` column (fold it into a v6 migration or reuse
+   the same codec), a tap-a-line editor, and `editedText` kept in step so flow mode shows the same words.
+2. **Fallback rule for pages edited in flow mode.** If `editedText` is set and no per-line edits exist,
+   same layout currently draws the engine lines, which are the pre-edit words. Either the renderer should
+   fall back to flow for that page or the edit should be applied per line. Not decided in code yet.
+3. **No corpus test.** Eight real pages from the owner (two chemistry covers/pages, five English question
+   pages with tables and graphs, two dense Arabic worksheets) exist as local fixtures only. Nothing has
+   been measured on them yet: no before/after text, no per-page timings. That is the next measurement job.
 
 ### Promised but not built
 
@@ -171,9 +155,10 @@ Not started. Nothing of the above is written yet.
 
 ## Ordered next steps
 
-1. Same-layout mode, steps 1-6 above (data model, migration, both renderers, editing, tests).
-2. Screenshots of both modes on the chemistry cover and on an ordinary printed page, with the limits
-   spelled out, before it is called done.
+1. Same layout: per-line editing and the flow-edit fallback (items 1 and 2 above).
+2. Run the eight real pages through the current engine, write down what it actually produced per page
+   (text, timings, failures) and fix what that shows: sideways pages, tables, dense Arabic, facing-page
+   bleed.
 3. The manual "cut into two pages" editor action.
 4. A device pass on the Realme: grid alignment on screen and in the PDF, rotated cover text, per-page
    OCR time, spread splitting on a real textbook photo.
