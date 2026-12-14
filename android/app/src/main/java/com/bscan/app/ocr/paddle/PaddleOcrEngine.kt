@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtSession
 import android.graphics.Bitmap
 import android.graphics.Rect
 import com.bscan.app.core.model.OcrSpeed
+import com.bscan.app.core.model.PageRotation
 import com.bscan.app.models.BundledModel
 import com.bscan.app.models.ModelIntegrityException
 import com.bscan.app.models.ModelStore
@@ -82,70 +83,31 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 rec = env.createSession(recFile.absolutePath, opts)
                 if (recFile2 != null) rec2 = env.createSession(recFile2.absolutePath, opts)
                 onProgress(5)
-                val boxes = detect(env, det, bitmap, speed.detLimit)
+                val first = detect(env, det, bitmap, speed.detLimit)
                 currentCoroutineContext().ensureActive()
-                // Text set sideways is not part of the page's line flow; it gets its own pass and its own block.
-                val (verticalBoxes, uprightBoxes) = boxes.partition { it.isVertical() }
-                val lines = LineGrouper.groupInColumns(uprightBoxes)
-                val breaks = LineGrouper.paragraphBreaks(lines)
-                val text = StringBuilder()
-                // Every kept line keeps its box, so the text document can put the words back where they were.
-                val placed = ArrayList<OcrLine>()
-                var confSum = 0f; var confN = 0
-
-                if (verticalBoxes.isNotEmpty()) {
-                    val sideText = StringBuilder()
-                    // A line of turned text is often several boxes: group them, then join their words.
-                    for (group in LineGrouper.groupVertical(verticalBoxes)) {
-                        currentCoroutineContext().ensureActive()
-                        var box: TextBox? = null
-                        var rotation = 90
-                        val parts = group.map { b ->
-                            val reading = readLine(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
-                            if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
-                                confSum += reading.confidence; confN++
-                                box = box?.union(b) ?: b
-                                rotation = reading.rotationDegrees
-                                reading.text
-                            } else ""
-                        }.filter { it.isNotBlank() }
-                        if (parts.isNotEmpty()) {
-                            val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
-                            if (sideText.isNotEmpty()) sideText.append('\n')
-                            sideText.append(logical)
-                            box?.let { placed += placedLine(logical, it, rotation, bitmap) }
+                // A page photographed sideways is a page of turned lines. Reading each box turned gave
+                // fragments; turning the whole page upright first gives ordinary lines (measured on his
+                // pages). The lines are mapped back onto the photo afterwards so same layout still works.
+                val turned = first.size >= 6 && first.count { it.isVertical() } > first.size * 0.55f
+                if (turned) {
+                    var best: OcrResult? = null
+                    var bestDegrees = 90
+                    for (degrees in intArrayOf(90, 270)) {
+                        val rotated = rotate(bitmap, degrees)
+                        val read = try {
+                            readPage(env, det, rec, rec2, rotated, dict, dict2, language, speed, onProgress)
+                        } finally {
+                            rotated.recycle()
+                        }
+                        if (best == null || read.text.length > best.text.length) {
+                            best = read
+                            bestDegrees = degrees
                         }
                     }
-                    if (sideText.isNotEmpty()) text.append(sideText).append("\n\n")
+                    val winner = best!!
+                    return@withContext winner.copy(lines = winner.lines.map { PageRotation.back(it, bestDegrees) })
                 }
-                lines.forEachIndexed { li, line ->
-                    currentCoroutineContext().ensureActive()
-                    var box: TextBox? = null
-                    var rotation = 0
-                    val parts = line.map { b ->
-                        val reading = readLine(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
-                        if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
-                            confSum += reading.confidence; confN++
-                            box = box?.union(b) ?: b
-                            if (reading.rotationDegrees != 0) rotation = reading.rotationDegrees
-                            reading.text
-                        } else ""
-                    }.filter { it.isNotBlank() }
-                    if (parts.isNotEmpty()) {
-                        val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
-                        if (text.isNotEmpty()) text.append(if (breaks[li]) "\n\n" else "\n")
-                        text.append(logical)
-                        box?.let { placed += placedLine(logical, it, rotation, bitmap) }
-                    }
-                    onProgress(5 + (90 * (li + 1)) / lines.size)
-                }
-                onProgress(100)
-                OcrResult(
-                    OcrTextCleaner.clean(text.toString()),
-                    if (confN == 0) 0 else (confSum / confN * 100).roundToInt(),
-                    language,
-                    placed,
-                )
+                return@withContext readPage(env, det, rec, rec2, bitmap, dict, dict2, language, speed, onProgress)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OcrException) {
@@ -159,6 +121,92 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 runCatching { opts.close() }
             }
         }
+
+
+    /** Detect and read one (already upright) image: the whole page, upright lines plus any turned block. */
+    private suspend fun readPage(
+        env: OrtEnvironment,
+        det: OrtSession,
+        rec: OrtSession,
+        rec2: OrtSession?,
+        bmp: Bitmap,
+        dict: List<String>,
+        dict2: List<String>?,
+        language: OcrLanguageChoice,
+        speed: OcrSpeed,
+        onProgress: (Int) -> Unit,
+    ): OcrResult {
+        val boxes = detect(env, det, bmp, speed.detLimit)
+        currentCoroutineContext().ensureActive()
+        // Text set sideways is not part of the page's line flow; it gets its own pass and its own block.
+        val (verticalBoxes, uprightBoxes) = boxes.partition { it.isVertical() }
+        val lines = LineGrouper.groupInColumns(uprightBoxes)
+        val breaks = LineGrouper.paragraphBreaks(lines)
+        val text = StringBuilder()
+        // Every kept line keeps its box, so the text document can put the words back where they were.
+        val placed = ArrayList<OcrLine>()
+        var confSum = 0f; var confN = 0
+
+        if (verticalBoxes.isNotEmpty()) {
+            val sideText = StringBuilder()
+            // A line of turned text is often several boxes: group them, then join their words.
+            for (group in LineGrouper.groupVertical(verticalBoxes)) {
+                currentCoroutineContext().ensureActive()
+                var box: TextBox? = null
+                var rotation = 90
+                val parts = group.map { b ->
+                    val reading = readLine(env, rec, rec2, bmp, b, dict, dict2, vertical = true)
+                    if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
+                confSum += reading.confidence; confN++
+                box = box?.union(b) ?: b
+                rotation = reading.rotationDegrees
+                reading.text
+                    } else ""
+                }.filter { it.isNotBlank() }
+                if (parts.isNotEmpty()) {
+                    val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
+                    if (sideText.isNotEmpty()) sideText.append('\n')
+                    sideText.append(logical)
+                    box?.let { placed += placedLine(logical, it, rotation, bmp) }
+                }
+            }
+            if (sideText.isNotEmpty()) text.append(sideText).append("\n\n")
+        }
+        lines.forEachIndexed { li, line ->
+            currentCoroutineContext().ensureActive()
+            var box: TextBox? = null
+            var rotation = 0
+            val parts = line.map { b ->
+                val reading = readLine(env, rec, rec2, bmp, b, dict, dict2, vertical = false)
+                if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
+                    confSum += reading.confidence; confN++
+                    box = box?.union(b) ?: b
+                    if (reading.rotationDegrees != 0) rotation = reading.rotationDegrees
+                    reading.text
+                } else ""
+            }.filter { it.isNotBlank() }
+            if (parts.isNotEmpty()) {
+                val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
+                if (text.isNotEmpty()) text.append(if (breaks[li]) "\n\n" else "\n")
+                text.append(logical)
+                box?.let { placed += placedLine(logical, it, rotation, bmp) }
+            }
+            onProgress(5 + (90 * (li + 1)) / lines.size)
+        }
+        onProgress(100)
+        return OcrResult(
+            OcrTextCleaner.clean(text.toString()),
+            if (confN == 0) 0 else (confSum / confN * 100).roundToInt(),
+            language,
+            placed,
+        )
+    }
+
+    /** The page turned by [degrees] clockwise, as a new bitmap the caller recycles. */
+    private fun rotate(src: Bitmap, degrees: Int): Bitmap {
+        val m = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true)
+    }
 
     private fun detect(env: OrtEnvironment, det: OrtSession, bmp: Bitmap, detLimit: Int): List<TextBox> {
         val long = max(bmp.width, bmp.height)
