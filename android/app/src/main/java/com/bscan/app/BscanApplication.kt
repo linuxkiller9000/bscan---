@@ -9,6 +9,8 @@ class BscanApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // If this run dies, the next one can say why.
+        com.bscan.app.core.data.storage.CrashLog.install(this)
     }
 
     override fun onTrimMemory(level: Int) {

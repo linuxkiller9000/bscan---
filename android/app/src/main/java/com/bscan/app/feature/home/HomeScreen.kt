@@ -15,6 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,6 +58,9 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // A crash from the last run, shown once and dismissable: he can copy the reason and report it.
+    var crash by remember { mutableStateOf(com.bscan.app.core.data.storage.CrashLog.read(context)) }
     val importFallbackError = stringResource(R.string.preview_import_error)
 
     val launchGalleryPicker = rememberGalleryImagePicker(
@@ -78,6 +85,18 @@ fun HomeScreen(
     ) {
         item(key = "header") {
             BscanWordmark()
+        }
+
+        if (crash != null) {
+            item(key = "crash") {
+                BscanErrorBanner(
+                    message = stringResource(R.string.crash_reason, crash!!.lineSequence().take(3).joinToString("\n")),
+                    onDismiss = {
+                        com.bscan.app.core.data.storage.CrashLog.clear(context)
+                        crash = null
+                    },
+                )
+            }
         }
 
         if (uiState.errorMessage != null) {

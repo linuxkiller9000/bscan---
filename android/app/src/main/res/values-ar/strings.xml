@@ -115,6 +115,8 @@
     <string name="edit_title">تعديل الصفحة</string>
     <string name="edit_split_two">اقطع إلى صفحتين</string>
     <string name="edit_undo">تراجع</string>
+    <string name="crash_reason">أُغلق التطبيق آخر مرة. وهذا السبب:
+%1$s</string>
     <string name="edit_split_confirm">هل تريد قطع هذه الصفحة إلى صفحتين من المنتصف؟ الكتاب المفتوح في صورة واحدة يصبح صفحتين، وكل نصف يحتفظ بالصورة الأصلية.</string>
     <string name="editor_split_done">تم القطع إلى صفحتين</string>
     <string name="editor_split_failed">تعذّر قطع الصفحة</string>

@@ -82,6 +82,17 @@ been looked at on a phone: the on-device behaviour of items 1 and 2 below is unv
    `app/src/test/java/com/bscan/app/ocr/OcrLineFilterTest.kt`. The thresholds are a judgement call from
    one photo and may drop a real short line on a very small page number.
 
+## Built and tested in v0.5.3
+
+- **Cut in two** (`EditorViewModel.splitInTwo`, `ProjectRepository.splitPageInTwo`,
+  `Quad.splitVertically`): an open book shot as one page becomes two pages, cut along the photo's own
+  edges, both halves keeping the original photo. Tests in `QuadSplitTest`. The confirm dialog and the
+  editor top bar were never rendered on screen (see the dialog caveat below).
+- **Undo in the editor**: eight steps of the edit recipe, restored with one button.
+- **A reason when the app dies**: `core/data/storage/CrashLog.kt` writes the exception and the top of the
+  stack to `files/diagnostics/last-crash.txt` from the uncaught handler, and the home screen shows it once
+  with a dismiss. Not tested by an actual crash; only compiled.
+
 ## Half done / not started
 
 ### The text document: "Same layout" is built, per-line editing is not
