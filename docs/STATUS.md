@@ -462,6 +462,22 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Improvement: the OCR models are loaded once, not once per page (14 Dec, night)
+
+The engine built a fresh ONNX session for the detector and for each recognition model inside every
+`recognize()` call, and closed them again afterwards, so every page paid to load 4.8 MB + 8 MB of weights
+from disk and initialise them. Measured on the harness box with the same runtime and the same three models:
+**building the three sessions takes 390 ms every time** (cold 394 ms, immediately repeated 390 ms), so a
+page was paying that on top of its inference, and two pages in flight kept two full copies of every model.
+
+`SessionCache` now keeps one session per model file for the life of the process, and the character lists are
+read once instead of per page. Three unit tests pin it: a model is built once and reused, different models
+stay apart, and eight pages starting at the same moment still cause exactly one load. The lock is held while
+a model is built on purpose - two pages starting together must not both load 13 MB.
+
+Not measured: the real saving on the phone, because ONNX Runtime's Android build cannot run in a JVM unit
+test. 390 ms per page on this box is the floor of what it removes.
+
 ## Deliberate breakage: what the app does when things go wrong (14 Dec, night)
 
 Every case below was walked on purpose. "Tested" means a unit test does it; "reviewed" means the code path

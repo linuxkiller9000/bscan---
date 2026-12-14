@@ -31,10 +31,29 @@ import kotlin.math.roundToInt
 
 /**
  * Offline PaddleOCR PP-OCRv5 (mobile): a text detector plus two recognition models, Arabic and Latin.
- * Runs on the ONNX Runtime already in the app. Sessions are created per call and closed again, so the
- * weights are not kept in memory between pages.
+ * Runs on the ONNX Runtime already in the app. One session per model is kept for the life of the process
+ * (see [SessionCache]): loading the weights again for every page cost time on every page and doubled the
+ * memory when two pages were in flight.
  */
 class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
+
+    /** One ONNX session per model file, kept for the life of the process. */
+    private val sessions = SessionCache<OrtSession> { path ->
+        val opts = OrtSession.SessionOptions().apply {
+            setIntraOpNumThreads(4)
+            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
+        }
+        try {
+            OrtEnvironment.getEnvironment().createSession(path, opts)
+        } finally {
+            opts.close()
+        }
+    }
+
+    /** The character lists, read once rather than per page. */
+    private val dictionaries = SessionCache<List<String>> { path ->
+        java.io.File(path).readText(Charsets.UTF_8).split('\n')
+    }
 
     override suspend fun recognize(
         bitmap: Bitmap,
@@ -69,20 +88,15 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             } catch (e: Exception) {
                 throw OcrException("Could not prepare OCR models: ${e.message}", e)
             }
-            val dict = dictFile.readText(Charsets.UTF_8).split('\n')
-            val dict2 = dictFile2?.readText(Charsets.UTF_8)?.split('\n')
+            val dict = dictionaries.get(dictFile.absolutePath)
+            val dict2 = dictFile2?.let { dictionaries.get(it.absolutePath) }
             val env = OrtEnvironment.getEnvironment()
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(4)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT)
-            }
-            var det: OrtSession? = null
-            var rec: OrtSession? = null
-            var rec2: OrtSession? = null
+            // One session per model for the life of the process: they used to be built and closed for every
+            // page, so every page paid to load a 4.8 MB detector and an 8 MB recogniser again.
+            val det = sessions.get(detFile.absolutePath)
+            val rec = sessions.get(recFile.absolutePath)
+            val rec2 = recFile2?.let { sessions.get(it.absolutePath) }
             try {
-                det = env.createSession(detFile.absolutePath, opts)
-                rec = env.createSession(recFile.absolutePath, opts)
-                if (recFile2 != null) rec2 = env.createSession(recFile2.absolutePath, opts)
                 onProgress(5)
                 val first = detect(env, det, bitmap, detectionLimit(speed, max(bitmap.width, bitmap.height)))
                 currentCoroutineContext().ensureActive()
@@ -118,10 +132,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             } catch (t: Throwable) {
                 throw OcrException("OCR failed: ${t.message}", t)
             } finally {
-                runCatching { det?.close() }
-                runCatching { rec?.close() }
-                runCatching { rec2?.close() }
-                runCatching { opts.close() }
+                // The sessions stay open: closing them here is what made every page reload the models.
             }
         }
 
