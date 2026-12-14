@@ -14,6 +14,13 @@ data class TextBox(val x0: Float, val y0: Float, val x1: Float, val y1: Float, v
      * expects a wide line cannot read these as they are, so they get their own rotated pass.
      */
     fun isVertical(): Boolean = height > 1.35f * width && height > 48f
+
+    /** The box that contains both: used to give a line of several words one box to be placed by. */
+    fun union(other: TextBox): TextBox = TextBox(
+        minOf(x0, other.x0), minOf(y0, other.y0),
+        maxOf(x1, other.x1), maxOf(y1, other.y1),
+        minOf(score, other.score),
+    )
 }
 
 /** Which recognised lines are worth keeping. */

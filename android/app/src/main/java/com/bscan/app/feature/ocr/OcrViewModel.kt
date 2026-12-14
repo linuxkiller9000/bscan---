@@ -177,7 +177,7 @@ class OcrViewModel(
                         run.value = run.value.copy(autoCrop = prepared.autoCropped)
                         try {
                             val result = container.ocrEngine(run.value.engine).recognize(bitmap, language, run.value.script, speed) { p -> run.value = run.value.copy(percent = p) }
-                            container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence)
+                            container.projectRepository.saveOcrResult(page.id, result.text, if (run.value.engine == OcrEngineChoice.PADDLE) OcrEngineChoice.PADDLE.tag else language.tessCode, result.confidence, result.lines)
                         } finally {
                             bitmap.recycle()
                         }

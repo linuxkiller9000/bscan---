@@ -84,6 +84,12 @@ data class PageEntity(
     /** The engine text this page had before the last run, kept so a re-run can always be undone. */
     @ColumnInfo(name = "ocr_previous_text")
     val ocrPreviousText: String? = null,
+    /**
+     * The line boxes of the last engine run (OcrLinesCodec), so the text document can place each line where
+     * it was on the scan. Null on pages read before v5, or when the engine reports no boxes.
+     */
+    @ColumnInfo(name = "ocr_lines")
+    val ocrLines: String? = null,
 )
 
 data class ProjectWithPages(

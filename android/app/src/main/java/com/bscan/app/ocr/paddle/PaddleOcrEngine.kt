@@ -12,6 +12,7 @@ import com.bscan.app.models.ModelStore
 import com.bscan.app.ocr.OcrEngine
 import com.bscan.app.ocr.OcrException
 import com.bscan.app.ocr.OcrLanguageChoice
+import com.bscan.app.ocr.OcrLine
 import com.bscan.app.ocr.OcrResult
 import com.bscan.app.ocr.OcrTextCleaner
 import com.bscan.app.ocr.PaddleScript
@@ -88,35 +89,53 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 val lines = LineGrouper.groupInColumns(uprightBoxes)
                 val breaks = LineGrouper.paragraphBreaks(lines)
                 val text = StringBuilder()
+                // Every kept line keeps its box, so the text document can put the words back where they were.
+                val placed = ArrayList<OcrLine>()
                 var confSum = 0f; var confN = 0
 
                 if (verticalBoxes.isNotEmpty()) {
                     val sideText = StringBuilder()
                     for (b in verticalBoxes.sortedWith(compareBy({ it.x0 }, { it.y0 }))) {
                         currentCoroutineContext().ensureActive()
-                        val (t, c) = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
-                        if (OcrLineFilter.keep(t, c)) {
+                        val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
+                        if (OcrLineFilter.keep(reading.text, reading.confidence)) {
+                            val logical = BidiOrder.visualToLogical(reading.text)
                             if (sideText.isNotEmpty()) sideText.append('\n')
-                            sideText.append(BidiOrder.visualToLogical(t))
-                            confSum += c; confN++
+                            sideText.append(logical)
+                            confSum += reading.confidence; confN++
+                            placed += placedLine(logical, b, reading.rotationDegrees, bitmap)
                         }
                     }
                     if (sideText.isNotEmpty()) text.append(sideText).append("\n\n")
                 }
                 lines.forEachIndexed { li, line ->
                     currentCoroutineContext().ensureActive()
+                    var box: TextBox? = null
+                    var rotation = 0
                     val parts = line.map { b ->
-                        val (best, conf) = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
-                        if (OcrLineFilter.keep(best, conf)) { confSum += conf; confN++; best } else ""
+                        val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
+                        if (OcrLineFilter.keep(reading.text, reading.confidence)) {
+                            confSum += reading.confidence; confN++
+                            box = box?.union(b) ?: b
+                            if (reading.rotationDegrees != 0) rotation = reading.rotationDegrees
+                            reading.text
+                        } else ""
                     }.filter { it.isNotBlank() }
                     if (parts.isNotEmpty()) {
+                        val logical = BidiOrder.visualToLogical(parts.joinToString(" "))
                         if (text.isNotEmpty()) text.append(if (breaks[li]) "\n\n" else "\n")
-                        text.append(BidiOrder.visualToLogical(parts.joinToString(" ")))
+                        text.append(logical)
+                        box?.let { placed += placedLine(logical, it, rotation, bitmap) }
                     }
                     onProgress(5 + (90 * (li + 1)) / lines.size)
                 }
                 onProgress(100)
-                OcrResult(OcrTextCleaner.clean(text.toString()), if (confN == 0) 0 else (confSum / confN * 100).roundToInt(), language)
+                OcrResult(
+                    OcrTextCleaner.clean(text.toString()),
+                    if (confN == 0) 0 else (confSum / confN * 100).roundToInt(),
+                    language,
+                    placed,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OcrException) {
@@ -178,33 +197,51 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         dict: List<String>,
         dict2: List<String>?,
         vertical: Boolean,
-    ): Pair<String, Float> {
-        fun read(session: OrtSession, chars: List<String>, rotation: Int): Pair<String, Float> =
-            recognizeBox(env, session, bmp, b, chars, rotation)
+    ): Reading {
+        fun read(session: OrtSession, chars: List<String>, rotation: Int): Reading {
+            val (t, c) = recognizeBox(env, session, bmp, b, chars, rotation)
+            return Reading(t, c, rotation)
+        }
 
-        fun bestFor(session: OrtSession, chars: List<String>): Pair<String, Float> {
+        fun bestFor(session: OrtSession, chars: List<String>): Reading {
             if (vertical) {
                 // Down the page or up it: the crop is square either way once turned, so try both.
                 val cw = read(session, chars, 90)
                 val ccw = read(session, chars, 270)
-                return if (ccw.second > cw.second) ccw else cw
+                return if (ccw.confidence > cw.confidence) ccw else cw
             }
             val upright = read(session, chars, 0)
-            if (upright.second >= 0.45f) return upright
+            if (upright.confidence >= 0.45f) return upright
             // Upside-down print costs one more pass, and only on a line that already read badly.
             val flipped = read(session, chars, 180)
-            return if (flipped.second > upright.second + 0.15f) flipped else upright
+            return if (flipped.confidence > upright.confidence + 0.15f) flipped else upright
         }
 
-        val (t, c) = bestFor(rec, dict)
-        if (rec2 == null || dict2 == null) return t to c
-        val (t2, c2) = bestFor(rec2, dict2)
+        val first = bestFor(rec, dict)
+        if (rec2 == null || dict2 == null) return first
+        val second = bestFor(rec2, dict2)
         // The Latin model has no Arabic letters, so on an Arabic line it can only produce noise. It wins
         // only when the Arabic reading has no Arabic letters at all (a German line inside an Arabic
         // document) or when it is far more confident.
-        val arabicReading = t.any { it.isArabicScript() }
-        val takeLatin = if (arabicReading) c2 > c + 0.15f else c2 > c
-        return if (takeLatin) t2 to c2 else t to c
+        val arabicReading = first.text.any { it.isArabicScript() }
+        val takeLatin = if (arabicReading) second.confidence > first.confidence + 0.15f else second.confidence > first.confidence
+        return if (takeLatin) second else first
+    }
+
+    /** One recogniser's answer, with the turn that produced it. */
+    private data class Reading(val text: String, val confidence: Float, val rotationDegrees: Int)
+
+    /** A kept line with its box normalised against the page it was read from. */
+    private fun placedLine(text: String, box: TextBox, rotation: Int, bmp: Bitmap): OcrLine {
+        val w = max(1, bmp.width).toFloat(); val h = max(1, bmp.height).toFloat()
+        return OcrLine(
+            text = text,
+            left = (box.x0 / w).coerceIn(0f, 1f),
+            top = (box.y0 / h).coerceIn(0f, 1f),
+            right = (box.x1 / w).coerceIn(0f, 1f),
+            bottom = (box.y1 / h).coerceIn(0f, 1f),
+            rotationDegrees = rotation,
+        )
     }
 
     private fun recognizeBox(

@@ -1,5 +1,7 @@
 package com.bscan.app.core.model
 
+import com.bscan.app.ocr.OcrLine
+
 data class ScanProject(
     val id: String,
     val name: String,
@@ -28,6 +30,8 @@ data class ScanPage(
     val editedText: String? = null,
     val ocrConfidence: Int? = null,
     val previousOcrText: String? = null,
+    /** Where each recognised line sat on the scan, normalised. Empty for pages read before v5. */
+    val ocrLines: List<OcrLine> = emptyList(),
 ) {
     /** What the user sees and exports: their corrected text if any, else the raw OCR result. */
     val displayText: String? get() = editedText ?: ocrText

@@ -9,6 +9,8 @@ import com.bscan.app.core.data.storage.AppFileManager
 import com.bscan.app.core.model.PageEdits
 import com.bscan.app.core.model.ScanFilter
 import com.bscan.app.core.model.ScanPage
+import com.bscan.app.ocr.OcrLine
+import com.bscan.app.ocr.OcrLinesCodec
 import com.bscan.app.processing.Quad
 import com.bscan.app.core.model.ScanProject
 import com.bscan.app.core.model.StorageUsageSummary
@@ -47,7 +49,7 @@ interface ProjectRepository {
     suspend fun retakePage(pageId: String, file: File): Result<Unit>
     suspend fun updateEdits(pageId: String, edits: PageEdits)
     suspend fun updatePageThumbnail(pageId: String, thumbnail: File)
-    suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int? = null)
+    suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int? = null, lines: List<OcrLine> = emptyList())
     /** Saves the corrected text. Null clears it and goes back to the raw OCR result. */
     suspend fun saveEditedText(pageId: String, text: String?)
     /** Swaps the engine text back to what it was before the last run. */
@@ -291,8 +293,8 @@ class LocalProjectRepository(
         projectDao.restorePreviousOcr(pageId)
     }
 
-    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?) {
-        projectDao.updateOcr(pageId, text, language, confidence)
+    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?, lines: List<OcrLine>) {
+        projectDao.updateOcr(pageId, text, language, confidence, OcrLinesCodec.encode(lines))
     }
 
     override suspend fun movePage(projectId: String, pageId: String, delta: Int) {
@@ -357,6 +359,7 @@ class LocalProjectRepository(
                 editedText = entity.editedText,
                 ocrConfidence = entity.ocrConfidence,
                 previousOcrText = entity.ocrPreviousText,
+                ocrLines = OcrLinesCodec.decode(entity.ocrLines),
             )
         }
         val coverPath = orderedPages.firstOrNull()?.thumbnailFilePath
