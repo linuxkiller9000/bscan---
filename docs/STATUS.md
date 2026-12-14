@@ -239,6 +239,62 @@ the boxes found are the same ones (39 boxes on page 5 at 960, 1280 and 1920). Pa
 is recognising small print, not finding it, so an automatic "dense page" bump was NOT added: it would cost
 time on his phone for a line or two. Revisit only if recognition of small crops improves.
 
+## Small print: why it failed, measured, and the fix
+
+The question was whether the detector loses the line, the crop loses part of it, or the model cannot read
+that size. Measured on 14 Dec, in that order:
+
+1. **The detector finds the lines.** Page 5 (tables) at the app's settings: 40 boxes, and the smallest
+   print inside the table comes back as boxes 24-31 px tall, which the recogniser then reads at
+   confidence 0.86-1.00 ("chemical formula.", "and water vapour only?", "Oxide (3)", "35 kJ/mol",
+   "CO"). Page 2's boxes are spread over the whole page (6/15/9/10/7 per vertical fifth), so the prose
+   further down is not being missed either.
+2. **The crop is not losing it.** Padding was already rejected (15 % pulled in neighbouring lines).
+3. **The model reads that size when the pixels exist.** A rendered table page with 25-43 px small print
+   reads perfectly at every resolution from 1800 px up: table rows, numbers and six small-print lines
+   all correct. So the recogniser is not the limit.
+
+What is the limit is the **photo itself, and the detector's downscale**:
+
+- The eight fixture photos are 960x1280 or 1280x960 (they came through a messaging app). On a 960 px wide
+  photo of a whole page, table print is 8-14 px tall. Nothing can read that; the failure on page 5 is the
+  fixture, not the pipeline. His phone captures 4:3 at full resolution, which is 3-4x these fixtures.
+- The detector shrinks the page to a fixed long edge before looking at it. On rendered pages at 2400,
+  3200 and 4000 px wide, the smallest print (18-30 px in the photo) is found and read at a detector limit
+  of 1280 and is **lost at 960**:
+
+| page width | small print | det 960 | det 1280 |
+| --- | --- | --- | --- |
+| 2400 | 25 px | 4/4 lines, captions 0/3 | 4/4, captions 3/3 |
+| 3200 | 34 px | 4/4, captions 1/3 | 4/4, captions 3/3 |
+| 4000 | 43 px | 4/4, captions 0/3 | 4/4, captions 3/3 |
+
+That is why raising the limit looked useless before: it was measured on 960-1280 px fixtures, where the
+source was already at or below the limit, so every setting produced the same boxes.
+
+**Change made:** `detectionLimit(setting, sourceLongEdge)` never lets a page be shrunk below 1280 on its
+long edge, while a page at or below 1280 keeps the old size. Small imports and gallery photos cost exactly
+what they did; full-resolution camera captures now detect at 1280 (detection 0.85 s -> 2.5 s per page on
+the harness box, roughly 3x, which is the price of reading small print). The setting can still raise the
+limit (SHARP = 1920) for dense pages. Four unit tests pin the rule.
+
+## Device test checklist (five minutes, his phone)
+
+Do these in order and note anything that differs; each line is one thing to look at.
+
+1. Install the APK. Open it. The home screen shows no crash notice; if one appears, tap it and copy the reason.
+2. Tap the camera, allow it, and hold the phone over one page of print. A green outline should follow the page,
+   and the photo should be taken on its own once the outline holds still. If not, tap the shutter.
+3. Open the captured page in the editor. Drag one corner: the crop follows. Switch Original / Gray / B&W and
+   back; the page must look the same as before when you return to Original.
+4. Import one Arabic page and one English page from the gallery, then run OCR on each. Note the seconds it
+   takes per page and whether the Arabic text comes out right-to-left and readable.
+5. Export a searchable PDF, open it in any reader, and search for a word you can see on the page. It should
+   find it. Repeat on the Arabic page with an Arabic word.
+6. On the home screen press Crash on purpose, reopen the app, and check the notice shows the reason.
+7. Tell me, per step, what happened. Nothing in this project has ever run on a phone; these seven lines are
+   the only device evidence that exists.
+
 ## Joining adjacent boxes into one line: measured, rejected
 
 Idea: the detector splits a line into words, so read the merged crop instead. Measured on pages 2, 3 and 5

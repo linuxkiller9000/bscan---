@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtSession
 import android.graphics.Bitmap
 import android.graphics.Rect
 import com.bscan.app.core.model.OcrSpeed
+import com.bscan.app.core.model.detectionLimit
 import com.bscan.app.core.model.PageRotation
 import com.bscan.app.models.BundledModel
 import com.bscan.app.models.ModelIntegrityException
@@ -83,7 +84,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 rec = env.createSession(recFile.absolutePath, opts)
                 if (recFile2 != null) rec2 = env.createSession(recFile2.absolutePath, opts)
                 onProgress(5)
-                val first = detect(env, det, bitmap, speed.detLimit)
+                val first = detect(env, det, bitmap, detectionLimit(speed, max(bitmap.width, bitmap.height)))
                 currentCoroutineContext().ensureActive()
                 // A page photographed sideways is a page of turned lines. Reading each box turned gave
                 // fragments; turning the whole page upright first gives ordinary lines (measured on his
@@ -138,7 +139,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         speed: OcrSpeed,
         onProgress: (Int) -> Unit,
     ): OcrResult {
-        val boxes = detect(env, det, bmp, speed.detLimit)
+        val boxes = detect(env, det, bmp, detectionLimit(speed, max(bmp.width, bmp.height)))
         currentCoroutineContext().ensureActive()
         // Text set sideways is not part of the page's line flow; it gets its own pass and its own block.
         val (verticalBoxes, uprightBoxes) = boxes.partition { it.isVertical() }
