@@ -123,6 +123,40 @@ What is still missing in it:
   `feature/editor/EditorScreen.kt` / `EditorViewModel.kt`: split the current page's quad down the middle
   into two pages, second one inserted after the first, originals kept.
 
+
+## Corpus run, first pass (desktop harness, 14 Dec)
+
+Eight real pages from the owner (kept as local fixtures, never in the repo) were run through a Python
+port of the app's pipeline: grayscale + illumination flatten + stretch, detection at 960 px (the app's
+Fast default), DB post-processing, column grouping, rotation retries, junk filter. **No crop and no
+UVDoc**, and Arabic is shown before the app's bidi conversion. Times are one x86 core, so they are a
+proxy, not phone numbers.
+
+| # | Page | Boxes | Sideways boxes | Det | Rec | What actually came out |
+|---|---|---|---|---|---|---|
+| 1 | chemistry cover, sideways, mixed AR/EN | 47 | 27 | 2.5 s | 3.5 s | Spine and cover English read at 90 deg: "Open BookQuestions"-ish, English, Biology, Physics, Statistics, Applied/Pure Mathematics, bookshop name, web and phone numbers, all 0.9-1.0. The big Arabic title and small Arabic type did not come out. |
+| 2 | English questions, quarter turn | 76 | 0 | 3.2 s | 4.6 s | 24 lines. Chemical formulas partly right, prose mostly mangled. |
+| 3 | English + data table + facing page | 64 | 4 | 2.4 s | 4.2 s | 29 lines. Numbers and table fragments right, sentences not. |
+| 4 | English + two graphs, sideways | 109 | 62 | 3.1 s | 27 s (both models) | Fragments only: reagent names, "(Z) ppt.", "Black (Y) Ppt." |
+| 5 | English tables/diagrams, sideways | 42 | 35 | 3.4 s | 20 s (both models) | Fragments only. |
+| 6 | dense Arabic, sideways | 42 | 36 | 4.4 s | 36 s (both models) | Words with lam-run noise; some words correct after bidi. |
+| 7 | Arabic worksheet, upright | 47 | 0 | 3.2 s | 20 s (both models) | 19 lines; short words right after bidi, longer lines noisy. |
+| 8 | Arabic grammar, upright | 50 | 0 | 3.5 s | 14 s (both models) | 14 lines; same pattern, a few lines taken over by the Latin model. |
+
+What the numbers say:
+
+1. **Sideways handling works on clean printed English** (the cover) and **does not work on a whole page
+   photographed sideways**: there every line becomes a vertical box, each box is read on its own, and a
+   line split into several boxes comes back as fragments. Vertical boxes need grouping into lines the
+   way upright boxes are grouped, and then joining.
+2. **Arabic recognition is the weak link**, not the bidi conversion: the conversion turns the raw visual
+   order into correct words (`ةرضاحملا` → `المحاضرة`), while the recogniser itself emits long repeated-letter
+   runs on dense or skewed lines.
+3. **AUTO (both models) is expensive**: recognition went from 3.5-5 s to 14-36 s per page on the same
+   hardware, and on Arabic pages the Latin model sometimes won a line it could not read.
+4. Nothing here is on the phone. This harness also skips the app's auto-crop, so the real app should do
+   better on the skewed English pages than these numbers show.
+
 ## Known imperfect, honestly
 
 - **Handwriting is not solved.** PaddleOCR reads part of English print-style handwriting; Arabic
