@@ -52,6 +52,9 @@ interface ProjectRepository {
     suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int? = null, lines: List<OcrLine> = emptyList())
     /** Saves the corrected text. Null clears it and goes back to the raw OCR result. */
     suspend fun saveEditedText(pageId: String, text: String?)
+
+    /** A same-layout correction: per-line text with its boxes, and the flow text kept in step. */
+    suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String)
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
@@ -289,6 +292,10 @@ class LocalProjectRepository(
         projectDao.updateEditedText(pageId, text)
     }
 
+    override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) {
+        projectDao.updateEditedLines(pageId, OcrLinesCodec.encode(lines), flowText)
+    }
+
     override suspend fun restorePreviousOcr(pageId: String) {
         projectDao.restorePreviousOcr(pageId)
     }
@@ -360,6 +367,7 @@ class LocalProjectRepository(
                 ocrConfidence = entity.ocrConfidence,
                 previousOcrText = entity.ocrPreviousText,
                 ocrLines = OcrLinesCodec.decode(entity.ocrLines),
+                editedLines = OcrLinesCodec.decode(entity.editedLines),
             )
         }
         val coverPath = orderedPages.firstOrNull()?.thumbnailFilePath

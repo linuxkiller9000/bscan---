@@ -103,6 +103,36 @@ class OcrViewModel(
 
     /** Throws the correction away and shows the original OCR result again. */
     /** Swaps the engine text back to the result the page had before the last run. */
+    /** The lines same layout is allowed to draw for a page, or null when it must show flow text. */
+    private fun sameLayoutLines(page: com.bscan.app.core.model.ScanPage): List<com.bscan.app.ocr.OcrLine>? =
+        com.bscan.app.core.model.SameLayoutSource.lines(page.ocrLines, page.editedLines, page.editedText, page.ocrText)
+
+    /** A correction made in same layout: the line keeps its place, only its words change. */
+    fun editLine(pageId: String, index: Int, text: String) {
+        val page = state.value.project?.pages?.firstOrNull { it.id == pageId } ?: return
+        val current = sameLayoutLines(page) ?: page.ocrLines
+        if (index !in current.indices) return
+        val updated = current.toMutableList()
+        updated[index] = updated[index].copy(text = text)
+        persistLines(pageId, updated)
+    }
+
+    /** A new line goes below the last one, in flow: same layout cannot invent a place on the scan. */
+    fun addLine(pageId: String, text: String) {
+        if (text.isBlank()) return
+        val page = state.value.project?.pages?.firstOrNull { it.id == pageId } ?: return
+        val current = sameLayoutLines(page) ?: page.ocrLines
+        persistLines(pageId, current + com.bscan.app.core.model.SameLayoutAppend.line(current, text))
+    }
+
+    private fun persistLines(pageId: String, lines: List<com.bscan.app.ocr.OcrLine>) {
+        viewModelScope.launch {
+            // The flow text follows the lines, so switching to Flow text shows the same words.
+            container.projectRepository.saveEditedLines(pageId, lines, lines.joinToString("\n") { it.text })
+            exportState.value = exportState.value.copy(file = null)
+        }
+    }
+
     fun restorePrevious(pageId: String) {
         viewModelScope.launch {
             container.projectRepository.restorePreviousOcr(pageId)

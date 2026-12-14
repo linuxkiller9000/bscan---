@@ -90,6 +90,13 @@ data class PageEntity(
      */
     @ColumnInfo(name = "ocr_lines")
     val ocrLines: String? = null,
+    /**
+     * The user's own per-line text for same-layout editing (OcrLinesCodec), each line keeping its box.
+     * Null until he edits a line in same layout; a flow-mode correction clears it, because the two would
+     * otherwise disagree about the same words.
+     */
+    @ColumnInfo(name = "edited_lines")
+    val editedLines: String? = null,
 )
 
 data class ProjectWithPages(

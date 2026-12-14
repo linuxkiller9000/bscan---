@@ -58,3 +58,39 @@ object SameLayout {
         }
     }
 }
+
+/**
+ * Decides which lines same layout may draw for a page, or null when it has to fall back to flow text.
+ *
+ * The rule that matters: a page he corrected in flow mode keeps its old boxes, and those boxes hold the
+ * words from before the correction. Drawing them would show him text he never typed, so that page is
+ * shown as flow text in both modes until it is read again.
+ */
+object SameLayoutSource {
+    fun lines(
+        ocrLines: List<OcrLine>,
+        editedLines: List<OcrLine>,
+        editedText: String?,
+        ocrText: String?,
+    ): List<OcrLine>? {
+        if (editedLines.isNotEmpty()) return editedLines
+        if (!editedText.isNullOrBlank() && editedText != ocrText) return null
+        return ocrLines.ifEmpty { null }
+    }
+
+    /** The flow text a page shows when same layout has nothing honest to draw. */
+    fun flowText(editedText: String?, ocrText: String?): String = editedText ?: ocrText.orEmpty()
+}
+
+/** A line he adds in same layout: it has no place on the scan, so it goes below the last one, in flow. */
+object SameLayoutAppend {
+    fun line(lines: List<OcrLine>, text: String): OcrLine {
+        val left = lines.minOfOrNull { it.left } ?: 0.08f
+        val right = lines.maxOfOrNull { it.right } ?: 0.92f
+        val height = if (lines.isEmpty()) 0.03f else lines.map { it.height }.sorted()[lines.size / 2]
+        val gap = height * 0.35f
+        val lastBottom = lines.maxOfOrNull { it.bottom } ?: 0.10f
+        val top = (lastBottom + gap).coerceAtMost(0.98f - height)
+        return OcrLine(text = text, left = left, top = top, right = right, bottom = top + height, rotationDegrees = 0)
+    }
+}

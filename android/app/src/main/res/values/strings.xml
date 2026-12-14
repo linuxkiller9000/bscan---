@@ -220,6 +220,9 @@
     <string name="ocr_layout_flow">Flow text</string>
     <string name="ocr_layout_same_note">Every line stays where it was on the scan, sized by how big it was there. Rules are off in this mode.</string>
     <string name="ocr_layout_same_readonly">Switch to Flow text to correct the words.</string>
+    <string name="ocr_layout_same_edit_hint">Tap a line to correct it. A line you add goes below the rest.</string>
+    <string name="ocr_edit_line_title">Correct this line</string>
+    <string name="ocr_add_line">Add line</string>
     <string name="ocr_layout_flow_note">The text reflows into one column. This is how the document worked before.</string>
     <string name="ocr_export_pdf">Export document as PDF</string>
     <string name="ocr_export_busy">Writing the document…</string>

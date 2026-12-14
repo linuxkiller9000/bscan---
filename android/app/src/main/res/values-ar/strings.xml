@@ -219,6 +219,9 @@
     <string name="ocr_layout_flow">نص متدفق</string>
     <string name="ocr_layout_same_note">كل سطر يبقى في مكانه على الصورة، وبحجمه الذي كان عليه. السطور والقالب متوقفان في هذا الوضع.</string>
     <string name="ocr_layout_same_readonly">بدّل إلى «نص متدفق» لتصحيح الكلمات.</string>
+    <string name="ocr_layout_same_edit_hint">اضغط على أي سطر لتصحيحه. السطر الذي تضيفه يظهر أسفل الباقي.</string>
+    <string name="ocr_edit_line_title">صحّح هذا السطر</string>
+    <string name="ocr_add_line">أضف سطرًا</string>
     <string name="ocr_layout_flow_note">النص يُعاد ترتيبه في عمود واحد. هكذا كان المستند يعمل قبل هذا الإصدار.</string>
     <string name="ocr_export_pdf">تصدير المستند PDF</string>
     <string name="ocr_export_busy">جارٍ كتابة المستند…</string>

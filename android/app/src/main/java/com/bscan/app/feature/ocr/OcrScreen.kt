@@ -62,6 +62,10 @@ import androidx.compose.ui.draw.rotate
 import com.bscan.app.core.model.SameLayout
 import com.bscan.app.core.model.TextLayoutMode
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import com.bscan.app.core.model.SameLayoutSource
 import com.bscan.app.R
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
@@ -206,10 +210,18 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                         }
                         if (text.isBlank() && page.ocrLines.isEmpty()) {
                             Text(stringResource(R.string.ocr_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else if (ui.style.layoutMode == TextLayoutMode.SAME_LAYOUT && page.ocrLines.isNotEmpty()) {
-                            SameLayoutPage(page = page, style = ui.style)
+                        } else if (
+                            ui.style.layoutMode == TextLayoutMode.SAME_LAYOUT &&
+                            SameLayoutSource.lines(page.ocrLines, page.editedLines, page.editedText, page.ocrText) != null
+                        ) {
+                            SameLayoutPage(
+                                page = page,
+                                style = ui.style,
+                                onEditLine = { index, value -> viewModel.editLine(page.id, index, value) },
+                                onAddLine = { value -> viewModel.addLine(page.id, value) },
+                            )
                             Text(
-                                stringResource(R.string.ocr_layout_same_readonly),
+                                stringResource(R.string.ocr_layout_same_edit_hint),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -440,9 +452,17 @@ private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Uni
  * comes from SameLayout, the same function the PDF uses, so what he sees is what he exports.
  */
 @Composable
-private fun SameLayoutPage(page: ScanPage, style: DocumentStyle) {
+private fun SameLayoutPage(
+    page: ScanPage,
+    style: DocumentStyle,
+    onEditLine: (Int, String) -> Unit,
+    onAddLine: (String) -> Unit,
+) {
     val density = LocalDensity.current
     val aspect = if (page.heightPx > 0) page.widthPx.toFloat() / page.heightPx else 1f / 1.414f
+    val lines = SameLayoutSource.lines(page.ocrLines, page.editedLines, page.editedText, page.ocrText).orEmpty()
+    var editing by remember(page.id) { mutableStateOf<Int?>(null) }
+    var adding by remember(page.id) { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxWidth()
@@ -453,15 +473,15 @@ private fun SameLayoutPage(page: ScanPage, style: DocumentStyle) {
             val inset = maxWidth * style.margin.fraction
             val areaW = with(density) { (maxWidth - inset * 2).toPx() }
             val areaH = areaW / aspect
-            val placed = remember(page.id, page.ocrLines, areaW, areaH, aspect) {
-                SameLayout.place(page.ocrLines, areaW, areaH, aspect, maxTextSize = areaH * 0.14f)
+            val placed = remember(page.id, lines, areaW, areaH, aspect) {
+                SameLayout.place(lines, areaW, areaH, aspect, maxTextSize = areaH * 0.14f)
             }
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(with(density) { areaH.toDp() }),
             ) {
-                placed.forEach { line ->
+                placed.forEachIndexed { index, line ->
                     Text(
                         text = line.line.text,
                         modifier = Modifier
@@ -469,7 +489,8 @@ private fun SameLayoutPage(page: ScanPage, style: DocumentStyle) {
                                 x = with(density) { (inset.toPx() + line.x).toDp() },
                                 y = with(density) { line.y.toDp() },
                             )
-                            .rotate(line.rotationDegrees.toFloat()),
+                            .rotate(line.rotationDegrees.toFloat())
+                            .clickable { editing = index },
                         fontSize = with(density) { line.textSize.toSp() },
                         lineHeight = with(density) { (line.textSize * 1.1f).toSp() },
                         color = PageInk,
@@ -483,6 +504,45 @@ private fun SameLayoutPage(page: ScanPage, style: DocumentStyle) {
                 }
             }
         }
+    }
+    // One line at a time: the words change, the place does not.
+    val editingIndex = editing
+    if (editingIndex != null && editingIndex in lines.indices) {
+        var draft by remember(editingIndex) { mutableStateOf(lines[editingIndex].text) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(stringResource(R.string.ocr_edit_line_title)) },
+            text = {
+                OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = false)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onEditLine(editingIndex, draft)
+                    editing = null
+                }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { editing = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    if (adding) {
+        var draft by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text(stringResource(R.string.ocr_add_line)) },
+            text = { OutlinedTextField(value = draft, onValueChange = { draft = it }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAddLine(draft)
+                    adding = false
+                }) { Text(stringResource(R.string.action_save)) }
+            },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+    TextButton(onClick = { adding = true }, modifier = Modifier.padding(top = 4.dp)) {
+        Text(stringResource(R.string.ocr_add_line))
     }
 }
 

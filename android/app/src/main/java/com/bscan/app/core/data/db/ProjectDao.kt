@@ -60,8 +60,15 @@ interface ProjectDao {
     @Query("UPDATE pages SET ocr_text = ocr_previous_text, ocr_previous_text = ocr_text WHERE id = :pageId AND ocr_previous_text IS NOT NULL")
     suspend fun restorePreviousOcr(pageId: String)
 
-    @Query("UPDATE pages SET edited_text = :text WHERE id = :pageId")
+    @Query("UPDATE pages SET edited_text = :text, edited_lines = NULL WHERE id = :pageId")
     suspend fun updateEditedText(pageId: String, text: String?)
+
+    /**
+     * A correction made in same layout: the lines keep their boxes, and the flow text follows them so both
+     * modes show the same words.
+     */
+    @Query("UPDATE pages SET edited_lines = :lines, edited_text = :text WHERE id = :pageId")
+    suspend fun updateEditedLines(pageId: String, lines: String?, text: String?)
 
     @Query("UPDATE pages SET thumbnail_file_path = :path WHERE id = :pageId")
     suspend fun updateThumbnail(pageId: String, path: String?)

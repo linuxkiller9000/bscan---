@@ -32,6 +32,8 @@ data class ScanPage(
     val previousOcrText: String? = null,
     /** Where each recognised line sat on the scan, normalised. Empty for pages read before v5. */
     val ocrLines: List<OcrLine> = emptyList(),
+    /** His own per-line text, when he corrected the page in same layout. Empty otherwise. */
+    val editedLines: List<OcrLine> = emptyList(),
 ) {
     /** What the user sees and exports: their corrected text if any, else the raw OCR result. */
     val displayText: String? get() = editedText ?: ocrText
