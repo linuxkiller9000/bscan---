@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +57,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.rotate
+import com.bscan.app.core.model.SameLayout
+import com.bscan.app.core.model.TextLayoutMode
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.bscan.app.R
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
@@ -198,8 +204,15 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (text.isBlank()) {
+                        if (text.isBlank() && page.ocrLines.isEmpty()) {
                             Text(stringResource(R.string.ocr_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (ui.style.layoutMode == TextLayoutMode.SAME_LAYOUT && page.ocrLines.isNotEmpty()) {
+                            SameLayoutPage(page = page, style = ui.style)
+                            Text(
+                                stringResource(R.string.ocr_layout_same_readonly),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         } else {
                             EditablePageText(
                                 pageId = page.id,
@@ -344,6 +357,30 @@ private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boole
 private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.doc_section), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.ocr_layout_mode), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextLayoutMode.entries.forEach { m ->
+                FilterChip(
+                    selected = style.layoutMode == m,
+                    onClick = { onChange(style.copy(layoutMode = m)) },
+                    label = {
+                        Text(
+                            when (m) {
+                                TextLayoutMode.SAME_LAYOUT -> stringResource(R.string.ocr_layout_same)
+                                TextLayoutMode.FLOW -> stringResource(R.string.ocr_layout_flow)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        Text(
+            stringResource(
+                if (style.layoutMode == TextLayoutMode.SAME_LAYOUT) R.string.ocr_layout_same_note else R.string.ocr_layout_flow_note,
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(stringResource(R.string.doc_template), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PageTemplate.entries.forEach { t ->
@@ -393,6 +430,57 @@ private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Uni
                         )
                     },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The scan's own lines, each one back where it was and at the size it was, on a clean page. The placement
+ * comes from SameLayout, the same function the PDF uses, so what he sees is what he exports.
+ */
+@Composable
+private fun SameLayoutPage(page: ScanPage, style: DocumentStyle) {
+    val density = LocalDensity.current
+    val aspect = if (page.heightPx > 0) page.widthPx.toFloat() / page.heightPx else 1f / 1.414f
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(PagePaper, RoundedCornerShape(6.dp))
+            .padding(12.dp),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val inset = maxWidth * style.margin.fraction
+            val areaW = with(density) { (maxWidth - inset * 2).toPx() }
+            val areaH = areaW / aspect
+            val placed = remember(page.id, page.ocrLines, areaW, areaH, aspect) {
+                SameLayout.place(page.ocrLines, areaW, areaH, aspect, maxTextSize = areaH * 0.14f)
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { areaH.toDp() }),
+            ) {
+                placed.forEach { line ->
+                    Text(
+                        text = line.line.text,
+                        modifier = Modifier
+                            .offset(
+                                x = with(density) { (inset.toPx() + line.x).toDp() },
+                                y = with(density) { line.y.toDp() },
+                            )
+                            .rotate(line.rotationDegrees.toFloat()),
+                        fontSize = with(density) { line.textSize.toSp() },
+                        lineHeight = with(density) { (line.textSize * 1.1f).toSp() },
+                        color = PageInk,
+                        softWrap = false,
+                        maxLines = 1,
+                        style = TextStyle(
+                            textDirection = TextDirection.Content,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
             }
         }
     }

@@ -117,14 +117,25 @@ class OcrViewModel(
     /** Writes the formatted document (current template) to a PDF in the app's exports folder. */
     fun exportPdf() {
         val ui = state.value
-        val texts = ui.project?.pages.orEmpty().filter { onlyPageId == null || it.id == onlyPageId }.map { it.displayText.orEmpty() }
+        val pages = ui.project?.pages.orEmpty().filter { onlyPageId == null || it.id == onlyPageId }
+        val texts = pages.map { it.displayText.orEmpty() }
         if (texts.all { it.isBlank() }) return
         exportState.value = ExportState(busy = true)
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val file = java.io.File(container.fileManager.exportsDir, "BScan-text-${System.currentTimeMillis()}.pdf")
-                    com.bscan.app.export.TextDocumentPdf.write(texts, container.preferencesStore.documentStyle.value, file)
+                    com.bscan.app.export.TextDocumentPdf.write(
+                        pages.map { page ->
+                            com.bscan.app.export.TextDocumentPdf.TextPage(
+                                text = page.displayText.orEmpty(),
+                                lines = page.ocrLines,
+                                aspect = if (page.heightPx > 0) page.widthPx.toFloat() / page.heightPx else 1f / 1.414f,
+                            )
+                        },
+                        container.preferencesStore.documentStyle.value,
+                        file,
+                    )
                     file
                 }
             }.fold(

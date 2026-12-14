@@ -12,8 +12,12 @@ import com.bscan.app.core.model.DocumentGrid
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
+import com.bscan.app.core.model.SameLayout
+import com.bscan.app.core.model.TextLayoutMode
+import com.bscan.app.ocr.OcrLine
 import com.bscan.app.core.model.Paginator
 import java.io.File
+import kotlin.math.ceil
 
 /**
  * Writes the extracted text onto A4 pages with the chosen template. Uses the platform text layout, so
@@ -24,7 +28,10 @@ object TextDocumentPdf {
     private const val PAGE_W = 595
     private const val PAGE_H = 842
 
-    fun write(texts: List<String>, style: DocumentStyle, out: File) {
+    /** One scanned page's text, its line boxes and the page's own aspect (width/height), for same layout. */
+    data class TextPage(val text: String, val lines: List<OcrLine> = emptyList(), val aspect: Float = 1f / 1.414f)
+
+    fun write(pages: List<TextPage>, style: DocumentStyle, out: File) {
         val doc = PdfDocument()
         try {
             val margin = (PAGE_W * style.margin.fraction).toInt()
@@ -33,8 +40,17 @@ object TextDocumentPdf {
             val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25, 25, 30); textSize = style.fontSize }
             val rule = Paint().apply { color = Color.rgb(184, 199, 224); strokeWidth = 0.7f }
             var pageNo = 0
-            val sources = texts.filter { it.isNotBlank() }.ifEmpty { listOf("") }
-            for (text in sources) {
+            val sources = pages.filter { it.text.isNotBlank() || it.lines.isNotEmpty() }.ifEmpty { listOf(TextPage("")) }
+            for (source in sources) {
+                val text = source.text
+                // Same layout: his words back where they were on the scan, on clean paper.
+                if (style.layoutMode == TextLayoutMode.SAME_LAYOUT && source.lines.isNotEmpty()) {
+                    pageNo++
+                    val page = doc.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
+                    drawSameLayout(page.canvas, source, margin, width, usable)
+                    doc.finishPage(page)
+                    continue
+                }
                 val layout = StaticLayout.Builder.obtain(text, 0, text.length, ink, width)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
@@ -67,6 +83,44 @@ object TextDocumentPdf {
             out.outputStream().use { doc.writeTo(it) }
         } finally {
             doc.close()
+        }
+    }
+
+    /**
+     * Every recognised line drawn at its own place, sized by its own box, on a blank page. No rules: the
+     * positions are the scan's, so a fixed rule pitch would cut through them.
+     */
+    private fun drawSameLayout(c: Canvas, page: TextPage, margin: Int, width: Int, usable: Int) {
+        c.drawColor(Color.rgb(255, 254, 249))
+        val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(25, 25, 30) }
+        val placed = SameLayout.place(page.lines, width.toFloat(), usable.toFloat(), page.aspect, maxTextSize = 48f)
+        for (p in placed) {
+            ink.textSize = p.textSize
+            val text = p.line.text
+            if (text.isBlank()) continue
+            // A line that is longer than its box (an edited line, a bad box) grows sideways instead of
+            // spilling onto the line below it.
+            val needed = ink.measureText(text)
+            val runLength = if (p.rotationDegrees == 90 || p.rotationDegrees == 270) p.height else p.width
+            val boxW = maxOf(runLength, needed + 2f)
+            val layout = StaticLayout.Builder.obtain(text, 0, text.length, ink, ceil(boxW).toInt().coerceAtLeast(4))
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                .setLineSpacing(0f, 1f)
+                .setIncludePad(false)
+                .setMaxLines(1)
+                .build()
+            val cx = margin + p.x + p.width / 2f
+            val cy = margin + p.y + p.height / 2f
+            c.save()
+            if (p.rotationDegrees == 90 || p.rotationDegrees == 270) {
+                c.rotate(p.rotationDegrees.toFloat(), cx, cy)
+                c.translate(cx - boxW / 2f, cy - layout.height / 2f)
+            } else {
+                c.translate(margin + p.x, cy - layout.height / 2f)
+            }
+            layout.draw(c)
+            c.restore()
         }
     }
 

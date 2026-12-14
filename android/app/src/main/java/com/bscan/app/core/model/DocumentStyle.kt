@@ -4,12 +4,20 @@ enum class PageTemplate { PLAIN, RULED, GRID }
 
 enum class PageMargin(val fraction: Float) { SMALL(0.05f), MEDIUM(0.08f), LARGE(0.12f) }
 
+/**
+ * How the recognised text is put on the page.
+ * [SAME_LAYOUT] keeps every line where it was on the scan, on clean paper: his ask, and the default.
+ * [FLOW] reflows the text as one paragraph block, which is what the document did before v0.5.
+ */
+enum class TextLayoutMode { SAME_LAYOUT, FLOW }
+
 /** How extracted text is laid out on its page, on screen and in the exported PDF. Persisted as a setting. */
 data class DocumentStyle(
     val template: PageTemplate = PageTemplate.RULED,
     val fontSize: Float = 18f,
     val lineSpacing: Float = 1.6f,
     val margin: PageMargin = PageMargin.MEDIUM,
+    val layoutMode: TextLayoutMode = TextLayoutMode.SAME_LAYOUT,
 ) {
     companion object {
         const val MIN_FONT = 12f

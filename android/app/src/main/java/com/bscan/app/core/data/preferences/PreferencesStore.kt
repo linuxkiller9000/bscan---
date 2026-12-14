@@ -2,6 +2,7 @@ package com.bscan.app.core.data.preferences
 
 import android.content.Context
 import com.bscan.app.core.model.DocumentStyle
+import com.bscan.app.core.model.TextLayoutMode
 import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
 import com.bscan.app.core.model.OcrSpeed
@@ -60,6 +61,7 @@ class PreferencesStore(context: Context) {
             .putFloat(KEY_DOC_FONT, style.fontSize.coerceIn(DocumentStyle.MIN_FONT, DocumentStyle.MAX_FONT))
             .putFloat(KEY_DOC_SPACING, style.lineSpacing.coerceIn(DocumentStyle.MIN_SPACING, DocumentStyle.MAX_SPACING))
             .putString(KEY_DOC_MARGIN, style.margin.name)
+            .putString(KEY_DOC_LAYOUT, style.layoutMode.name)
             .apply()
         _documentStyle.value = readStyle()
     }
@@ -71,6 +73,7 @@ class PreferencesStore(context: Context) {
             fontSize = prefs.getFloat(KEY_DOC_FONT, d.fontSize).coerceIn(DocumentStyle.MIN_FONT, DocumentStyle.MAX_FONT),
             lineSpacing = prefs.getFloat(KEY_DOC_SPACING, d.lineSpacing).coerceIn(DocumentStyle.MIN_SPACING, DocumentStyle.MAX_SPACING),
             margin = PageMargin.entries.firstOrNull { it.name == prefs.getString(KEY_DOC_MARGIN, null) } ?: d.margin,
+            layoutMode = TextLayoutMode.entries.firstOrNull { it.name == prefs.getString(KEY_DOC_LAYOUT, null) } ?: d.layoutMode,
         )
     }
 
@@ -107,6 +110,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_DOC_FONT = "doc_font_size"
         private const val KEY_DOC_SPACING = "doc_line_spacing"
         private const val KEY_DOC_MARGIN = "doc_margin"
+    private const val KEY_DOC_LAYOUT = "doc_layout_mode"
         private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
         private const val KEY_OCR_SPEED = "ocr_speed"

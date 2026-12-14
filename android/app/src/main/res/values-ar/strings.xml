@@ -214,6 +214,12 @@
     <string name="ocr_edited">معدّل</string>
     <string name="ocr_reset">إرجاع النص الأصلي</string>
     <string name="ocr_edit_hint">اضغط على النص لتصحيحه. النسخ والمشاركة يستخدمان ما تراه هنا.</string>
+    <string name="ocr_layout_mode">تخطيط النص</string>
+    <string name="ocr_layout_same">نفس التخطيط</string>
+    <string name="ocr_layout_flow">نص متدفق</string>
+    <string name="ocr_layout_same_note">كل سطر يبقى في مكانه على الصورة، وبحجمه الذي كان عليه. السطور والقالب متوقفان في هذا الوضع.</string>
+    <string name="ocr_layout_same_readonly">بدّل إلى «نص متدفق» لتصحيح الكلمات.</string>
+    <string name="ocr_layout_flow_note">النص يُعاد ترتيبه في عمود واحد. هكذا كان المستند يعمل قبل هذا الإصدار.</string>
     <string name="ocr_export_pdf">تصدير المستند PDF</string>
     <string name="ocr_export_busy">جارٍ كتابة المستند…</string>
     <string name="ocr_export_ready">المستند جاهز: %1$s</string>
