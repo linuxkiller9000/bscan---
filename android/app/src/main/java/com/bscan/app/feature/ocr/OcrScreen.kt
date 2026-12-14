@@ -333,6 +333,13 @@ private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boole
             Text(stringResource(R.string.ocr_running, ui.currentPageNumber, ui.totalPages, ui.percent), style = MaterialTheme.typography.bodyMedium)
             LinearProgressIndicator(progress = { ui.percent / 100f }, modifier = Modifier.fillMaxWidth())
             OutlinedButton(onClick = viewModel::cancel) { Text(stringResource(R.string.ocr_cancel)) }
+        } else if (ui.pagesInScope == 0) {
+            // Nothing to read in this mode: a start button that does nothing looks broken, so say why.
+            Text(
+                stringResource(if (ui.unreadOnly) R.string.ocr_nothing_unread else R.string.ocr_no_pages),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             Button(onClick = viewModel::start, enabled = hasPages, shape = MaterialTheme.shapes.small) {
                 Text(if (viewModel.onlyPage != null) stringResource(R.string.ocr_run_page) else stringResource(R.string.ocr_run_all))

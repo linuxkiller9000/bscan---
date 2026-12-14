@@ -93,6 +93,8 @@
     <string name="cam_capture">التقاط الصفحة</string>
     <string name="cam_done">تم</string>
     <string name="ocr_only_unread">اقرأ الصفحات غير المقروءة فقط</string>
+    <string name="ocr_nothing_unread">كل صفحة هنا تمت قراءتها بالفعل.</string>
+    <string name="ocr_no_pages">لا توجد صفحات لقراءتها في هذا المشروع بعد.</string>
     <string name="ocr_all_pages">اقرأ كل الصفحات</string>
     <plurals name="project_pages_not_read">
         <item quantity="one">صفحة واحدة لم تُقرأ بعد - اضغط لقراءتها</item>

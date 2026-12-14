@@ -899,3 +899,22 @@ screen shows which mode it is in and lets him switch to reading everything, and 
 button still reads the whole project. The selection rule lives in `pagesToRead` (no Android in it), so the test
 exercises the real function instead of a copy of it: unread picked, a full run reads everything, a single page
 in scope is respected in both modes.
+
+## Bug pass over the unread line and the unread mode (v0.5.29)
+
+Fixed:
+1. Unread mode with nothing to read offered a start button that did nothing. `start()` returned silently, so the
+   screen looked broken. The state now carries how many pages the run would actually read, and when that is
+   zero the screen says "Every page here has been read already." (or "nothing to read in this project yet" for a
+   full run) instead of showing the button.
+
+Checked, no change needed, with the reason:
+- The unread count on the card follows a reading run: the projects list observes both tables through a Room
+  flow, so every page write invalidates it and the card recomputes. Not covered by a test (it is Room's
+  invalidation, not our code).
+- The plurals under a locale that is neither Arabic nor English fall back to the default `values/` strings,
+  which is the English plural resource. No crash path and nothing to add.
+- Deep links made before this change (no `unread` query) still open the reading screen: the argument is
+  declared with `defaultValue = false`, so the query is optional.
+- The unread line is a click inside a clickable card. Verified with a UI test rather than by argument:
+  tapping the line fires only the reading action, tapping the project name fires only the card's own click.

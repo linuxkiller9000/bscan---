@@ -46,6 +46,8 @@ data class OcrUiState(
     val runTotalMs: Long = 0,
     /** Reading only the pages that have no text yet, which is what the card's line asks for. */
     val unreadOnly: Boolean = false,
+    /** How many pages this run would actually read, so the screen can say when there is nothing to do. */
+    val pagesInScope: Int = 0,
 )
 
 /** [onlyPageId] null means every page of the project. */
@@ -91,6 +93,7 @@ class OcrViewModel(
             project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total,
             r.percent, r.error, style, ex.file, ex.busy, ex.error, r.failedPages,
             r.lastPageMs, r.lastPageNumber, r.runTotalMs, unreadOnlyState.value,
+            project?.let { pagesToRead(it, unreadOnlyState.value, onlyPageId).size } ?: 0,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
