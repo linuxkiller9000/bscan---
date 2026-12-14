@@ -462,6 +462,36 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Deliberate breakage: what the app does when things go wrong (14 Dec, night)
+
+Every case below was walked on purpose. "Tested" means a unit test does it; "reviewed" means the code path
+was read and there is no headless way to run it.
+
+| Case | Verdict |
+| --- | --- |
+| Empty project exported | Tested: clear "This project has no pages to export", no file left behind |
+| Project with one page and no OCR | Tested: exports fine; the searchable layer is simply absent |
+| 50 MB image | Tested: decoding samples down (`calculateInSampleSize`), a 2400x3200 photo decodes within the 1600 cap instead of 30 MB of pixels |
+| Corrupt or truncated file | Tested: that page is skipped and counted, the other pages still export |
+| File that is not an image | Tested: skipped, counted, rest exports |
+| Every page unreadable | **Bug found and fixed**: the writer threw "A PDF needs at least one page" (a developer message) instead of a sentence about the pages; the check now runs before the writer finishes |
+| Cancel mid-OCR | Tested (PageRunTest): cancelling stops the queue instead of draining it |
+| Two exports at once | **Bug found and fixed**: both wrote the same `.name.tmp`, so a fast double tap could corrupt the PDF; temp names are unique now and a reported export is always a real PDF |
+| Storage full during export | Tested with a read-only directory: the IO failure surfaces as an error, and the target PDF is only renamed into place at the end, so a half-written export is never presented as complete |
+| Process killed mid-export | Reviewed: the target is never partially visible; the stray temp file is now swept after an hour |
+| Stray temp files | **Bug found and fixed**: unique temp names would pile up after a kill; files older than an hour are deleted at the start of an export |
+| Font cannot render a glyph | **Bug found and fixed**: one character Helvetica cannot encode (a euro sign, a CJK glyph) used to drop the whole line from the searchable layer; now only that character is dropped |
+| Arabic-only phone | Tested: every string in `values/strings.xml` has an entry in `values-ar/strings.xml` (and no orphans), and RTL is on |
+| Rotating during capture | **Bug found and fixed**: rotation recreated the activity, which cancelled the save coroutine with the screen, losing the page that had just been photographed. The activity now handles the configuration change itself and Compose reflows |
+| Backgrounding during OCR or export | Reviewed, limitation: the work runs in the view model, not tied to the screen, so it continues in the background, but there is no foreground service, so the system may kill it on a long run. A 200-page OCR would be the case to watch |
+| Camera permission denied | Reviewed: rationale, a permanent-denial message, and a gallery fallback |
+| Storage permission denied | Reviewed: nothing to deny - the gallery uses the system photo picker and export uses SAF, and the app's own files are private |
+| No camera hardware | Reviewed: `hasCameraHardware` false shows the unavailable state and offers gallery import |
+| 200 pages | Tested: 200-page export is 358,639 B in 644 ms, every page present in the file |
+
+Still honestly unfixed: exception text that reaches the screen from the exporter is English inside a
+localised "Export failed: %s" frame. The frame is Arabic; the detail is not.
+
 ## Signing and updates
 
 Every release up to and including v0.5.5 was an `assembleDebug` build on a fresh GitHub Actions

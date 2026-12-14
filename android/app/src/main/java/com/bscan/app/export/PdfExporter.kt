@@ -37,10 +37,17 @@ class PdfExporter(
         withContext(Dispatchers.IO) {
             if (project.pages.isEmpty()) throw IOException("This project has no pages to export")
             val dir = exportsDir().apply { mkdirs() }
+            // A process killed mid-export leaves its temp file behind; unique temp names mean they would
+            // otherwise pile up forever.
+            dir.listFiles { f -> f.isFile && f.name.startsWith(".") && f.name.endsWith(".tmp") }
+                ?.filter { System.currentTimeMillis() - it.lastModified() > 60 * 60 * 1000 }
+                ?.forEach { it.delete() }
             // Name collisions between two projects with the same name would silently overwrite one export.
             val target = File(dir, exportFileName(project.name, project.id))
             var skipped = 0
-            val temp = File(dir, ".${target.name}.tmp")
+            // A unique temp name: two exports of the same project at once (a fast double tap, two screens)
+            // would otherwise write into the same temp file and corrupt each other's PDF.
+            val temp = File(dir, ".${target.name}.${java.util.UUID.randomUUID()}.tmp")
             try {
                 PdfWriter(temp.outputStream().buffered()).use { pdf ->
                     project.pages.forEachIndexed { index, page ->
@@ -70,9 +77,11 @@ class PdfExporter(
                             bmp.recycle()
                         }
                     }
+                    // Checked before finish(): finishing with no page throws a developer-level error, and
+                    // the person needs a sentence they can act on.
+                    if (skipped == project.pages.size) throw IOException("None of the pages could be read")
                     pdf.finish()
                 }
-                if (skipped == project.pages.size) throw IOException("None of the pages could be read")
                 onProgress(project.pages.size, project.pages.size)
                 if (target.exists() && !target.delete()) throw IOException("Could not replace the previous PDF")
                 if (!temp.renameTo(target)) throw IOException("Could not save the PDF")

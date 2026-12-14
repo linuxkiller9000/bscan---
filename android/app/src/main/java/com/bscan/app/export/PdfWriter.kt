@@ -285,12 +285,16 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         return out
     }
 
-    /** PDF literal string for the text, or "" when it holds characters Helvetica cannot draw. */
+    /**
+     * PDF literal string for the text, or "" when nothing in it can be drawn. A character Helvetica cannot
+     * encode (a euro sign, a CJK glyph) is dropped on its own: dropping the whole line would make an
+     * otherwise ordinary English sentence unsearchable because of one symbol.
+     */
     private fun encodeWinAnsi(text: String): String {
         val sb = StringBuilder()
         for (c in text) {
             val code = c.code
-            if (code < 32 || code > 255) return ""
+            if (code < 32 || code > 255) continue
             when (c) {
                 '(' -> sb.append("\\(")
                 ')' -> sb.append("\\)")
@@ -298,7 +302,8 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
                 else -> sb.append(c)
             }
         }
-        return sb.toString().trim()
+        val out = sb.toString().trim()
+        return if (out.any { it.isLetterOrDigit() }) out else ""
     }
 
     fun finish() {

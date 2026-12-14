@@ -35,7 +35,11 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.Bscan">
+            android:theme="@style/Theme.Bscan"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
+            <!-- Handled here, not by recreating: turning the phone while a photo is being saved used to
+                 cancel the save coroutine with the screen and lose that page. Compose reflows on the new
+                 size by itself, and the camera's own orientation listener keeps captures upright. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
