@@ -990,3 +990,13 @@ Range bug pass, checked by reading the paths rather than by new tests:
   export runs, so the export can never be empty or out of bounds.
 - Changing the range while a run is in progress is refused, and a finished export's file is cleared when the
   range changes, so he cannot share a PDF that does not match the range on screen.
+
+## The page next to its text (v0.5.34)
+
+The reading screen shows each page's text so he can correct it, and showed nothing of the page itself. Correcting
+a reading without seeing the page means trusting memory of what it said. Each page now carries a small thumbnail
+(44x60 dp) next to its page number, using the stored thumbnail and falling back to the original photo, and
+tapping it opens that page at full size in the editor.
+
+Rendered and inspected (`shots/ocr-page-thumb.png`) with one of his own pages: the thumbnail is legible at that
+size and the row stays compact next to the page label.

@@ -90,7 +90,14 @@ private val PageRule = Color(0xFFB8C7E0)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun OcrScreen(
+    viewModel: OcrViewModel,
+    onBack: () -> Unit,
+    /** Opens one page at full size in the editor; null when the screen has nowhere to navigate to. */
+    onOpenPage: ((String) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    bitmapLoader: com.bscan.app.core.data.storage.SampledBitmapLoader = com.bscan.app.core.data.storage.SampledBitmapLoader(),
+) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val pages = ui.project?.pages.orEmpty().filter { viewModel.onlyPage == null || it.id == viewModel.onlyPage }
@@ -180,11 +187,18 @@ fun OcrScreen(viewModel: OcrViewModel, onBack: () -> Unit, modifier: Modifier = 
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                         ) {
-                            Text(
-                                if (pages.size > 1) stringResource(R.string.ocr_page_header, pages.indexOf(page) + 1) else "",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                PageThumb(
+                                    page = page,
+                                    bitmapLoader = bitmapLoader,
+                                    onClick = onOpenPage?.let { open -> { open(page.id) } },
+                                )
+                                Text(
+                                    if (pages.size > 1) stringResource(R.string.ocr_page_header, pages.indexOf(page) + 1) else "",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 if (page.editedText != null) {
                                     Text(stringResource(R.string.ocr_edited), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)

@@ -335,7 +335,12 @@ fun BscanRootApp(
                 val vm: OcrViewModel = viewModel(
                     factory = viewModelFactory { initializer { OcrViewModel(pr, pg, container, unreadOnly) } },
                 )
-                OcrScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                OcrScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onOpenPage = { pageId -> navController.navigate(BscanRoutes.edit(pr, pageId)) },
+                    bitmapLoader = container.bitmapLoader,
+                )
             }
 
             composable(
