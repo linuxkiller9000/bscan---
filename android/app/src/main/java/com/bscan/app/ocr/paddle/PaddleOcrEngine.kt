@@ -99,7 +99,9 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                         } finally {
                             rotated.recycle()
                         }
-                        if (best == null || read.text.length > best.text.length) {
+                        // Characters times confidence: length alone prefers a page of garbage, which is
+                        // exactly what a wrongly turned dense Arabic page produced.
+                        if (best == null || scoreOf(read) > scoreOf(best)) {
                             best = read
                             bestDegrees = degrees
                         }
@@ -201,6 +203,10 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             placed,
         )
     }
+
+    /** How much good text a reading produced: characters weighted by mean confidence. */
+    private fun scoreOf(result: OcrResult): Long =
+        result.text.length.toLong() * result.confidence.coerceAtLeast(0)
 
     /** The page turned by [degrees] clockwise, as a new bitmap the caller recycles. */
     private fun rotate(src: Bitmap, degrees: Int): Bitmap {
