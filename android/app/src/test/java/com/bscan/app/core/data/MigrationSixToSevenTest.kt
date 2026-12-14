@@ -23,13 +23,48 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class MigrationSixToSevenTest {
 
-    private fun schemaSix(): List<String> {
-        val json = File("schemas/com.bscan.app.core.data.db.BscanDatabase/6.json").readText()
+    private fun schemaSix(): List<String> = schema(6)
+
+    private fun schema(version: Int): List<String> {
+        val json = File("schemas/com.bscan.app.core.data.db.BscanDatabase/$version.json").readText()
         val entities = JSONObject(json).getJSONObject("database").getJSONArray("entities")
         return (0 until entities.length()).map { i ->
             val entity = entities.getJSONObject(i)
             entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName"))
         }
+    }
+
+    /** A phone still on schema 5 upgrades through 6 to 7 in one go; the chain has to hold, not just the last hop. */
+    @Test
+    fun aPhoneTwoVersionsBehindUpgradesThroughTheChain() {
+        val file = File.createTempFile("bscan-mig5", ".db").apply { delete() }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(RuntimeEnvironment.getApplication())
+            .name(file.absolutePath)
+            .callback(object : SupportSQLiteOpenHelper.Callback(5) {
+                override fun onCreate(db: SupportSQLiteDatabase) = schema(5).forEach { db.execSQL(it) }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+        val raw = helper.writableDatabase
+        raw.execSQL(
+            "INSERT INTO projects (id, name, created_at_epoch_ms, updated_at_epoch_ms) VALUES ('p1', 'Chemistry', 0, 0)",
+        )
+        raw.execSQL(
+            "INSERT INTO pages (id, project_id, page_order, display_name, original_file_path, thumbnail_file_path, " +
+                "width_px, height_px, file_size_bytes, mime_type, created_at_epoch_ms, ocr_text) VALUES " +
+                "('a', 'p1', 0, 'Page 1', '/tmp/a.jpg', NULL, 100, 140, 1, 'image/jpeg', 0, 'الدرس الأوّل')",
+        )
+
+        BscanDatabase.MIGRATION_5_6.migrate(raw)
+        BscanDatabase.MIGRATION_6_7.migrate(raw)
+
+        var found: String? = null
+        raw.query("SELECT search_text FROM pages WHERE id = 'a'").use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) found = c.getString(0)
+        }
+        assertEquals("الدرس الأول", found)
+        helper.close()
     }
 
     @Test

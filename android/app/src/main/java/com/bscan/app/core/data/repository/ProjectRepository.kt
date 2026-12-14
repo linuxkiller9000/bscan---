@@ -17,6 +17,7 @@ import com.bscan.app.core.model.StorageUsageSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -342,13 +343,17 @@ class LocalProjectRepository(
     }
 
     override suspend fun saveEditedText(pageId: String, text: String?) {
-        projectDao.updateEditedText(pageId, text)
-        refreshSearchText(pageId)
+        textWrites.withLock {
+            projectDao.updateEditedText(pageId, text)
+            refreshSearchText(pageId)
+        }
     }
 
     override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) {
-        projectDao.updateEditedLines(pageId, OcrLinesCodec.encode(lines), flowText)
-        refreshSearchText(pageId)
+        textWrites.withLock {
+            projectDao.updateEditedLines(pageId, OcrLinesCodec.encode(lines), flowText)
+            refreshSearchText(pageId)
+        }
     }
 
     override suspend fun splitPageInTwo(pageId: String): Result<Unit> = withContext(Dispatchers.IO) {
@@ -390,11 +395,20 @@ class LocalProjectRepository(
     }
 
     override suspend fun restorePreviousOcr(pageId: String) {
-        projectDao.restorePreviousOcr(pageId)
-        refreshSearchText(pageId)
+        textWrites.withLock {
+            projectDao.restorePreviousOcr(pageId)
+            refreshSearchText(pageId)
+        }
     }
 
     private val readGuard = OcrReadGuard()
+
+    /**
+     * Serialises the writes that change page text, so the search copy always ends up matching the text that
+     * was written last. Without it, a background reading finishing while he types could leave the copy made
+     * from the older text in place.
+     */
+    private val textWrites = kotlinx.coroutines.sync.Mutex()
 
     override fun beginOcrRead(pageId: String): Long = readGuard.begin(pageId)
 
@@ -407,8 +421,10 @@ class LocalProjectRepository(
         readToken: Long?,
     ): Boolean {
         if (!readGuard.accept(pageId, readToken)) return false
-        projectDao.updateOcr(pageId, text, language, confidence, OcrLinesCodec.encode(lines))
-        refreshSearchText(pageId)
+        textWrites.withLock {
+            projectDao.updateOcr(pageId, text, language, confidence, OcrLinesCodec.encode(lines))
+            refreshSearchText(pageId)
+        }
         return true
     }
 

@@ -115,6 +115,30 @@ class PageSearchTest {
     }
 
     @Test
+    fun goingBackToThePreviousReadingChangesWhatAFreshSearchFinds() = runBlocking {
+        db.projectDao().insertProject(
+            ProjectEntity(id = "p1", name = "Chemistry", createdAtEpochMs = 0, updatedAtEpochMs = 0),
+        )
+        db.projectDao().insertPages(listOf(page("r", 0, null)))
+        val repository = com.bscan.app.core.data.repository.LocalProjectRepository(
+            projectDao = db.projectDao(),
+            fileManager = com.bscan.app.core.data.storage.AppFileManager(RuntimeEnvironment.getApplication()),
+        )
+        repository.saveOcrResult("r", "المحاضرة الأولى", "paddle", 90, emptyList())
+        // A second, worse reading replaces it and keeps the first as the previous one.
+        repository.saveOcrResult("r", "تمارين على الذرات", "paddle", 90, emptyList())
+        assertTrue(db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("الذرات")).isNotEmpty())
+
+        repository.restorePreviousOcr("r")
+        val afterRestore = db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("المحاضرة"))
+        assertEquals("the restored text must be what a search reads now", listOf("r"), afterRestore.map { it.pageId })
+        assertTrue(
+            "and the reading it went back from must no longer be found",
+            db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("الذرات")).isEmpty(),
+        )
+    }
+
+    @Test
     fun aPageThatDoesNotContainItIsNotReturned() = runBlocking {
         seed()
         assertTrue(db.projectDao().searchPages("photosynthesis").isEmpty())

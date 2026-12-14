@@ -848,3 +848,25 @@ that his text wins, and that an empty page gets nothing.
 
 `PageSearchTest` gained the end-to-end case: a page whose engine text carries harakat is found by an unmarked
 query through the real write path (`LocalProjectRepository.saveOcrResult`), not by a hand-made row.
+
+## Bug pass on the schema change (v0.5.26)
+
+Checked every path that can change what a search reads:
+- A fresh reading (background, editor re-read, the OCR screen's own run) all go through
+  `saveOcrResult`, so they all refresh the search copy. No caller writes `ocr_text` through the DAO directly.
+- His text correction, his per-line correction and "go back to the previous reading" refresh it too.
+- The new half from splitting a page carries no text, so its search copy is cleared with it.
+- Deleting a page or a project needs no cleanup: search reads the pages table itself, there is no separate
+  index to leave behind.
+
+Two real holes, both fixed:
+1. The write and the refresh of the search copy could interleave with another text write. A background reading
+   finishing while he types in the editor could leave the copy made from the older text in place, so the page
+   would be found by the reading he had just replaced. The four text-writing paths are serialised now, so the
+   copy always matches the text written last.
+2. The migration chain had only been tested as 6 -> 7. A phone still on schema 5 upgrades through 6 to 7 in one
+   go, so the chain is tested too: v5 schema, real row with a marked word, both migrations run in order, and
+   the backfilled search copy is asserted.
+
+New tests: the chained upgrade, and "going back to the previous reading changes what a fresh search finds"
+(through the real repository, not hand-made rows).
