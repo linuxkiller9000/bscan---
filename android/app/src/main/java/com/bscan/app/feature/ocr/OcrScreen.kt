@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -491,10 +492,16 @@ internal fun SameLayoutPage(
     val lines = SameLayoutSource.lines(page.ocrLines, page.editedLines, page.editedText, page.ocrText).orEmpty()
     var editing by remember(page.id) { mutableStateOf<Int?>(null) }
     var adding by remember(page.id) { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
     Box(
         Modifier
             .fillMaxWidth()
             .background(PagePaper, RoundedCornerShape(6.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
             .padding(12.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -565,8 +572,9 @@ internal fun SameLayoutPage(
             dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
-    TextButton(onClick = { adding = true }, modifier = Modifier.padding(top = 4.dp)) {
+    TextButton(onClick = { adding = true }) {
         Text(stringResource(R.string.ocr_add_line))
+    }
     }
 }
 
