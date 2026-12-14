@@ -14,8 +14,8 @@ android {
         applicationId = "com.bscan.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "0.5.5"
+        versionCode = 19
+        versionName = "0.5.6"
 
         // Realme 5 Pro is arm64. Dropping 32-bit and x86 keeps the APK about 3x smaller.
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -26,6 +26,22 @@ android {
         }
     }
 
+    signingConfigs {
+        // The release key lives in GitHub Actions secrets and is decoded to a temp file at build
+        // time. Nothing about it is in the repo. Without those variables the release build stays
+        // unsigned, so a build can never quietly fall back to a throwaway debug key: that is what
+        // made every APK before v0.5.6 impossible to install over the previous one.
+        create("release") {
+            val keyStorePath = System.getenv("BSCAN_KEYSTORE_PATH")
+            if (keyStorePath != null && File(keyStorePath).exists()) {
+                storeFile = File(keyStorePath)
+                storePassword = System.getenv("BSCAN_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BSCAN_KEY_ALIAS")
+                keyPassword = System.getenv("BSCAN_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -33,6 +49,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release").takeIf {
+                System.getenv("BSCAN_KEYSTORE_PATH") != null
+            }
         }
     }
 

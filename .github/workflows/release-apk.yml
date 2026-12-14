@@ -1,14 +1,15 @@
-name: Build debug APK and publish release
+name: Tests
 
 on:
   push:
-    tags: ['v*']
+    branches: ['main', 'work']
+  pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,30 +17,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Unit tests and debug build
+      - name: Unit tests
         working-directory: android
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee /tmp/build.log
-      - name: Show build log tail when the build fails
+          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee /tmp/test.log
+      - name: Show the log tail when the tests fail
         if: failure()
         run: |
           {
-            echo 'Build failed. Last lines of the log:'
+            echo 'Tests failed. Last lines of the log:'
             echo '```'
-            tail -c 4000 /tmp/build.log 2>/dev/null || echo 'no log captured'
+            tail -c 4000 /tmp/test.log 2>/dev/null || echo 'no log captured'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk BScan-${GITHUB_REF_NAME}-debug.apk
-          cat > notes.md <<'NOTES'
-          Debug-signed APK (arm64-v8a), fully offline, no INTERNET permission.
-          Built by GitHub Actions after the JVM unit tests passed (the build fails if any test fails).
-          Device behaviour (camera, OCR speed, UVDoc) is only what the user reports; nothing here was run on a physical phone by the build. See the README.
-          Bundled models: PaddleOCR PP-OCRv5 mobile detector and Arabic recogniser, Tesseract eng and ara (tessdata_fast), UVDoc grid model. All Apache-2.0.
-          NOTES
-          gh release create "$GITHUB_REF_NAME" "BScan-${GITHUB_REF_NAME}-debug.apk" --title "BScan $GITHUB_REF_NAME (debug APK)" --notes-file notes.md

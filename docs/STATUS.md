@@ -341,3 +341,45 @@ dialog itself renders correctly.
 4. A device pass on the Realme: grid alignment on screen and in the PDF, rotated cover text, per-page
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
+
+## Signing and updates
+
+Every release up to and including v0.5.5 was an `assembleDebug` build on a fresh GitHub Actions
+runner, so each one was signed with a debug key generated on that run: seven releases, seven
+different certificates. Measured with `apksigner verify --print-certs` on the published assets:
+
+| release | certificate SHA-256 |
+| --- | --- |
+| v0.4.6 | f1a7a9a9969e9bfb5108fd3a44fa70c9c19282419fbcada477a55d38514476c0 |
+| v0.4.7 | f9d6a5814e58b1cf02fe1afb707da3cb27befced754f06e12ba8355145bbaf0e |
+| v0.5.0 | 98b78dfdf34159236ec1d2b747bf939b9976fc3bfd8617332d982a7546a70782 |
+| v0.5.1 | 3d0c82be3f99b929224eee2e5a3d1a1dac2c65043ecd0081b8fc122d78bde91f |
+| v0.5.3 | 38d73e66551e33451afe569c12ac0e879886b398ec657e7b0eb81f3624faf653 |
+| v0.5.4 | c3cc70a98a1ce283b76d1e742ab7ff40560282767efd958f1a279d6c93dd889c |
+| v0.5.5 | 92b6c73865831f5999a08caee1d77193f1d3fd9c145d7232d2ef1ca70eb37a65 |
+
+From v0.5.6 on there is one release key:
+
+- Certificate SHA-256 `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`,
+  RSA 2048, `CN=BScan, O=BScan, C=EG`, alias `bscan`, PKCS12, 10 000 days from 2026-12-14.
+- Two consecutive `assembleRelease` builds produced byte-identical APKs carrying that certificate.
+- The keystore and its password exist only in the vault, stored as base64 in the password field of two
+  login entries ("bscan release keystore (base64, PKCS12, alias bscan)" and "bscan release key
+  password (store and key password)"). They are write-only: nothing can print them back, including
+  the owner in the vault UI. The copy links shown when they were created are the only route to the
+  value for a human, and they expire after seven days.
+- Recovery on a fresh machine: `tools vault write-file --name "<keystore entry>" --key password`
+  writes the base64 to a private file, which needs the owner to allow sandbox use for that item once
+  (the command returns an approval link until he does). Then `base64 -d` the file to `release.jks`
+  and export `BSCAN_KEYSTORE_PATH`, `BSCAN_KEYSTORE_PASSWORD`, `BSCAN_KEY_ALIAS`,
+  `BSCAN_KEY_PASSWORD` before `./gradlew assembleRelease`.
+- Releases are built, signed and uploaded from the working machine with the repo token. GitHub
+  Actions no longer publishes APKs; a push runs the unit tests only. The signing config reads those
+  four environment variables and leaves a release build unsigned when they are absent, so a build
+  can never quietly fall back to a throwaway debug key.
+- If the vault entries are lost, the next release cannot install over v0.5.6 and the owner has to
+  uninstall once more, losing whatever is in app storage. Only he can decide whether to keep a
+  personal backup of the key somewhere he controls.
+- The owner's phone had v0.4.7 installed, whose key cannot be reproduced, so v0.5.6 is a one-time
+  uninstall: project data in app storage goes with it, so export PDFs from v0.4.7 first. Every
+  release from v0.5.6 on installs over the previous one and keeps his projects.
