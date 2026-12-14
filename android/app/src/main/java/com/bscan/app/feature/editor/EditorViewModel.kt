@@ -215,7 +215,19 @@ class EditorViewModel(
                         page.id, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag,
                         result.confidence, result.lines,
                     )
-                    _state.update { it.copy(busy = false, messageRes = com.bscan.app.R.string.editor_read_done) }
+                    // His corrections are never overwritten by a fresh reading, so say that plainly: the
+                    // screen will still show his text, and the new reading sits underneath it.
+                    val keptCorrections = page.editedText != null
+                    _state.update {
+                        it.copy(
+                            busy = false,
+                            messageRes = if (keptCorrections) {
+                                com.bscan.app.R.string.editor_read_kept_corrections
+                            } else {
+                                com.bscan.app.R.string.editor_read_done
+                            },
+                        )
+                    }
                 } finally {
                     bitmap.recycle()
                 }

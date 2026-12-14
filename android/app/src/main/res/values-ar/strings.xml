@@ -256,4 +256,5 @@
     <string name="search_hint">ابحث في كل الصفحات</string>
     <string name="search_clear">مسح البحث</string>
     <string name="search_no_hits">لا توجد صفحة تحتوي على ذلك.</string>
+    <string name="editor_read_kept_corrections">تمت القراءة من جديد. تصحيحاتك ما زالت معروضة، والقراءة الجديدة محفوظة تحتها.</string>
 </resources>
