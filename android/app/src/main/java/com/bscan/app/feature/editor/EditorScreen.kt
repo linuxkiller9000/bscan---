@@ -86,18 +86,13 @@ fun EditorScreen(
                     }
                 },
                 actions = {
-                    TextButton(enabled = ui.canUndo && !ui.busy, onClick = { viewModel.undo() }) {
-                        Text(stringResource(R.string.edit_undo))
-                    }
-                    TextButton(
-                        enabled = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
-                        onClick = { confirmSplit = true },
-                    ) {
-                        Text(stringResource(R.string.edit_split_two))
-                    }
-                    TextButton(enabled = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW, onClick = { viewModel.save(onBack) }) {
-                        Text(stringResource(R.string.edit_apply))
-                    }
+                    EditorTopBarActions(
+                        canUndo = ui.canUndo && !ui.busy,
+                        canAct = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
+                        onUndo = { viewModel.undo() },
+                        onSplit = { confirmSplit = true },
+                        onApply = { viewModel.save(onBack) },
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
@@ -114,7 +109,7 @@ fun EditorScreen(
             AlertDialog(
                 onDismissRequest = { confirmSplit = false },
                 title = { Text(stringResource(R.string.edit_split_two)) },
-                text = { Text(stringResource(R.string.edit_split_confirm)) },
+                text = { SplitConfirmText() },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmSplit = false
@@ -280,4 +275,31 @@ private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float): FitRect {
     val scale = minOf(bw / iw, bh / ih)
     val w = iw * scale; val h = ih * scale
     return FitRect((bw - w) / 2f, (bh - h) / 2f, w, h)
+}
+
+/**
+ * The editor's three actions, kept separate so a screenshot test can render them without a ViewModel.
+ * Undo appears only when there is something to undo.
+ */
+@Composable
+internal fun EditorTopBarActions(
+    canUndo: Boolean,
+    canAct: Boolean,
+    onUndo: () -> Unit,
+    onSplit: () -> Unit,
+    onApply: () -> Unit,
+) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        if (canUndo) {
+            TextButton(onClick = onUndo) { Text(stringResource(R.string.edit_undo)) }
+        }
+        TextButton(enabled = canAct, onClick = onSplit) { Text(stringResource(R.string.edit_split_two)) }
+        TextButton(enabled = canAct, onClick = onApply) { Text(stringResource(R.string.edit_apply)) }
+    }
+}
+
+/** What the cut dialog says. Rendered on its own in a screenshot test (the real dialog cannot be captured). */
+@Composable
+internal fun SplitConfirmText() {
+    Text(stringResource(R.string.edit_split_confirm))
 }

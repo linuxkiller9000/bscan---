@@ -1,6 +1,8 @@
 package com.bscan.app.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +13,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.ScanPage
+import com.bscan.app.feature.editor.EditorTopBarActions
+import com.bscan.app.feature.editor.SplitConfirmText
 import com.bscan.app.feature.ocr.EditLineDialog
 import com.bscan.app.feature.ocr.EditablePageText
 import com.bscan.app.feature.ocr.SameLayoutPage
@@ -112,6 +116,25 @@ class ScreenRenderTest {
         }
         rule.waitForIdle()
         shot("flow-text")
+    }
+
+    @Test
+    fun editorActionsRender() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column {
+                        EditorTopBarActions(canUndo = true, canAct = true, onUndo = {}, onSplit = {}, onApply = {})
+                        HorizontalDivider()
+                        // The dialog body, drawn outside a Dialog window: the documented workaround, because
+                        // the real AlertDialog never reports idle under Robolectric.
+                        SplitConfirmText()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("editor-actions")
     }
 
     @Test
