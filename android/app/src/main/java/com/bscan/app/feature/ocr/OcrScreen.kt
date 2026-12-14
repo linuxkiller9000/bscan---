@@ -452,7 +452,7 @@ private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Uni
  * comes from SameLayout, the same function the PDF uses, so what he sees is what he exports.
  */
 @Composable
-private fun SameLayoutPage(
+internal fun SameLayoutPage(
     page: ScanPage,
     style: DocumentStyle,
     onEditLine: (Int, String) -> Unit,
@@ -551,7 +551,7 @@ private fun SameLayoutPage(
  * text come from the real text layout, so they sit exactly on the baseline of each line.
  */
 @Composable
-private fun EditablePageText(
+internal fun EditablePageText(
     pageId: String,
     text: String,
     resetTick: Int,

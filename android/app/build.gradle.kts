@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -60,6 +61,17 @@ android {
         ignoreAssetsPattern = "!.svn:!.git:.*:!CVS:!thumbs.db:!picasa.ini:uvdoc.onnx"
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric needs the app's resources to render a real screen on the JVM.
+            isIncludeAndroidResources = true
+            all { test ->
+                // Screenshot tests write PNGs to look at; without this Roborazzi only compares.
+                test.systemProperty("roborazzi.test.record", "true")
+            }
+        }
+    }
+
     packaging {
         jniLibs { useLegacyPackaging = false }
         resources {
@@ -103,6 +115,11 @@ dependencies {
     implementation(libs.tesseract4android)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.ui.tooling)

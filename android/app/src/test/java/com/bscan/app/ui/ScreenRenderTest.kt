@@ -1,0 +1,113 @@
+package com.bscan.app.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bscan.app.core.model.DocumentStyle
+import com.bscan.app.core.model.ScanPage
+import com.bscan.app.feature.ocr.EditablePageText
+import com.bscan.app.feature.ocr.SameLayoutPage
+import com.bscan.app.ocr.OcrLine
+import com.bscan.app.core.ui.theme.BscanTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Renders real screens on the JVM so the layout can be looked at without a phone. Not a golden-image test:
+ * it writes PNGs for a human to inspect.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ScreenRenderTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val page = ScanPage(
+        id = "p1",
+        projectId = "proj",
+        pageOrder = 0,
+        displayName = "Page 1",
+        originalFilePath = "/nonexistent.jpg",
+        thumbnailFilePath = null,
+        widthPx = 960,
+        heightPx = 1280,
+        fileSizeBytes = 0,
+        mimeType = "image/jpeg",
+        createdAtEpochMs = 0,
+        ocrText = "Chapter 5\nOrganic Chemistry\nBy Saber Hakeem\nPART 2",
+        ocrLines = listOf(
+            OcrLine("Chapter 5", 0.12f, 0.10f, 0.45f, 0.135f, 0),
+            OcrLine("Organic Chemistry", 0.12f, 0.16f, 0.80f, 0.20f, 0),
+            OcrLine("By Saber Hakeem", 0.12f, 0.24f, 0.55f, 0.275f, 0),
+            OcrLine("PART 2", 0.12f, 0.33f, 0.30f, 0.36f, 0),
+            OcrLine("CHEMISTRY", 0.86f, 0.08f, 0.93f, 0.42f, 90),
+            OcrLine("المحاضرة الأولى", 0.12f, 0.45f, 0.75f, 0.49f, 0),
+            OcrLine("٣ - عدد النواتج", 0.12f, 0.55f, 0.60f, 0.59f, 0),
+            OcrLine("this line is deliberately far too long for its box to see what happens", 0.12f, 0.70f, 0.35f, 0.73f, 0),
+        ),
+    )
+
+    private fun shot(name: String) {
+        val dir = File("/downloads/shots").apply { mkdirs() }
+        rule.onRoot().captureRoboImage(dir.resolve("$name.png").absolutePath)
+        println("wrote " + dir.resolve("$name.png").absolutePath)
+    }
+
+    @Test
+    fun sameLayoutEditorDialogRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    SameLayoutPage(page = page, style = DocumentStyle(), onEditLine = { _, _ -> }, onAddLine = {})
+                }
+            }
+        }
+        rule.onNodeWithText("Chapter 5").performClick()
+        rule.waitForIdle()
+        shot("same-layout-edit")
+    }
+
+    @Test
+    fun flowTextPageRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    EditablePageText(
+                        pageId = page.id,
+                        text = page.ocrText.orEmpty(),
+                        resetTick = 0,
+                        style = DocumentStyle(layoutMode = com.bscan.app.core.model.TextLayoutMode.FLOW),
+                        onEdit = {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("flow-text")
+    }
+
+    @Test
+    fun sameLayoutPageRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    SameLayoutPage(page = page, style = DocumentStyle(), onEditLine = { _, _ -> }, onAddLine = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("same-layout")
+    }
+}
