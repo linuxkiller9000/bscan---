@@ -77,6 +77,14 @@ class PreferencesStore(context: Context) {
         )
     }
 
+    private val _searchablePdf = MutableStateFlow(prefs.getBoolean(KEY_PDF_SEARCHABLE, true))
+    val searchablePdf: StateFlow<Boolean> = _searchablePdf.asStateFlow()
+
+    fun setSearchablePdf(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PDF_SEARCHABLE, enabled).apply()
+        _searchablePdf.value = enabled
+    }
+
     fun setOcrSpeed(speed: OcrSpeed) {
         prefs.edit().putString(KEY_OCR_SPEED, speed.name).apply()
         _preferences.value = readPreferences()
@@ -111,6 +119,7 @@ class PreferencesStore(context: Context) {
         private const val KEY_DOC_SPACING = "doc_line_spacing"
         private const val KEY_DOC_MARGIN = "doc_margin"
     private const val KEY_DOC_LAYOUT = "doc_layout_mode"
+    private const val KEY_PDF_SEARCHABLE = "pdf_searchable"
         private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
         private const val KEY_OCR_SPEED = "ocr_speed"

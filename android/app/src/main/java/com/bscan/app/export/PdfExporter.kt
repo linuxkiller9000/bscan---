@@ -23,7 +23,12 @@ class PdfExporter(private val renderer: PageRenderer, private val exportsDir: ()
     data class Result(val file: File, val pages: Int, val skipped: Int)
 
     /** Renders and writes one page at a time, so at most one full bitmap is in memory. */
-    suspend fun export(project: ScanProject, quality: PdfQuality, onProgress: (done: Int, total: Int) -> Unit): Result =
+    suspend fun export(
+        project: ScanProject,
+        quality: PdfQuality,
+        searchable: Boolean = true,
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): Result =
         withContext(Dispatchers.IO) {
             if (project.pages.isEmpty()) throw IOException("This project has no pages to export")
             val dir = exportsDir().apply { mkdirs() }
@@ -51,7 +56,10 @@ class PdfExporter(private val renderer: PageRenderer, private val exportsDir: ()
                                 throw IOException("Could not compress page ${index + 1}")
                             }
                             val (pw, ph) = PdfWriter.pageSizeFor(bmp.width, bmp.height)
-                            pdf.addJpegPage(bos.toByteArray(), bmp.width, bmp.height, pw, ph)
+                            pdf.addJpegPage(
+                                bos.toByteArray(), bmp.width, bmp.height, pw, ph,
+                                textLines = if (searchable) searchableLines(page) else emptyList(),
+                            )
                         } finally {
                             bmp.recycle()
                         }
@@ -68,6 +76,17 @@ class PdfExporter(private val renderer: PageRenderer, private val exportsDir: ()
                 if (temp.exists()) temp.delete()
             }
         }
+
+    /**
+     * The words of a page as an invisible layer. Uses the same rule as the text document: a page he corrected
+     * in flow mode has stale boxes, so its flow text is not used here either (that page gets no layer).
+     */
+    private fun searchableLines(page: com.bscan.app.core.model.ScanPage): List<PdfWriter.TextLine> {
+        val lines = com.bscan.app.core.model.SameLayoutSource.lines(
+            page.ocrLines, page.editedLines, page.editedText, page.ocrText,
+        ) ?: return emptyList()
+        return lines.map { PdfWriter.TextLine(it.text, it.left, it.top, it.right, it.bottom, it.rotationDegrees) }
+    }
 
     /** Exports are copies; keeping every one of them would fill the phone. Keep the newest few. */
     private fun pruneOldExports(dir: File, keep: File) {

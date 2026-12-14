@@ -40,6 +40,10 @@ class ExportViewModel(private val projectId: String, private val container: AppC
         ExportUiState(p, x.quality, x.working, x.done, x.total, x.file, x.error, x.exported, x.skipped)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportUiState())
 
+    val searchable: StateFlow<Boolean> = container.preferencesStore.searchablePdf
+
+    fun setSearchable(enabled: Boolean) = container.preferencesStore.setSearchablePdf(enabled)
+
     fun setQuality(q: PdfQuality) { if (!s.value.working) s.value = s.value.copy(quality = q, file = null, error = null, exported = 0, skipped = 0) }
 
     fun createPdf() {
@@ -48,7 +52,7 @@ class ExportViewModel(private val projectId: String, private val container: AppC
         job = viewModelScope.launch {
             s.value = s.value.copy(working = true, error = null, file = null, done = 0, total = project.pages.size, exported = 0, skipped = 0)
             try {
-                val result = container.pdfExporter.export(project, s.value.quality) { d, t -> s.value = s.value.copy(done = d, total = t) }
+                val result = container.pdfExporter.export(project, s.value.quality, container.preferencesStore.searchablePdf.value) { d, t -> s.value = s.value.copy(done = d, total = t) }
                 s.value = s.value.copy(working = false, file = result.file, exported = result.pages, skipped = result.skipped)
             } catch (e: CancellationException) {
                 s.value = s.value.copy(working = false); throw e

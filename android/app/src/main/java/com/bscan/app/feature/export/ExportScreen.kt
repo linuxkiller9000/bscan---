@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.Switch
 import com.bscan.app.R
 import com.bscan.app.export.PdfQuality
 
@@ -90,6 +91,18 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                         },
                     )
                 }
+            }
+            val searchable by viewModel.searchable.collectAsStateWithLifecycle()
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.export_searchable), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(R.string.export_searchable_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = searchable, enabled = !ui.working, onCheckedChange = viewModel::setSearchable)
             }
             if (ui.working) {
                 Text(stringResource(R.string.export_progress, (ui.done + 1).coerceAtMost(ui.total), ui.total))

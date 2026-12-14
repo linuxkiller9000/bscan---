@@ -171,6 +171,8 @@
     <string name="export_q_balanced">Balanced</string>
     <string name="export_q_high">High quality</string>
     <string name="export_create">Create PDF</string>
+    <string name="export_searchable">Searchable PDF</string>
+    <string name="export_searchable_note">The words are stored invisibly under the scan, so the text can be selected, searched and copied. Arabic lines are not included yet.</string>
     <string name="export_progress">Writing page %1$d of %2$d…</string>
     <string name="export_ready">PDF ready: %1$s</string>
     <string name="export_pages_size">%1$d pages, %2$s</string>

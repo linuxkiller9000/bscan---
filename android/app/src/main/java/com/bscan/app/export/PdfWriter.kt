@@ -24,7 +24,20 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
     val pageCount: Int get() = pageObjectIds.size
 
     /** Page box in PDF points (1/72 inch). The image is scaled to fit, centred, aspect preserved. */
-    fun addJpegPage(jpeg: ByteArray, imageWidthPx: Int, imageHeightPx: Int, pageWidthPt: Float, pageHeightPt: Float) {
+    /**
+     * One line of text for the invisible layer: its words in the image's own normalised coordinates, so the
+     * text sits exactly on the words in the scan and a reader can select or search it.
+     */
+    data class TextLine(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float, val rotationDegrees: Int = 0)
+
+    fun addJpegPage(
+        jpeg: ByteArray,
+        imageWidthPx: Int,
+        imageHeightPx: Int,
+        pageWidthPt: Float,
+        pageHeightPt: Float,
+        textLines: List<TextLine> = emptyList(),
+    ) {
         check(!finished) { "PDF already finished" }
         require(imageWidthPx > 0 && imageHeightPx > 0) { "bad image size" }
         val imageId = newObject()
@@ -42,7 +55,9 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         val dh = imageHeightPx * scale
         val dx = (pageWidthPt - dw) / 2f
         val dy = (pageHeightPt - dh) / 2f
-        val content = "q ${f(dw)} 0 0 ${f(dh)} ${f(dx)} ${f(dy)} cm /Im0 Do Q".toByteArray(Charsets.ISO_8859_1)
+        val text = textStream(textLines, imageWidthPx, imageHeightPx, dw, dh, dx, dy)
+        val content = ("q ${f(dw)} 0 0 ${f(dh)} ${f(dx)} ${f(dy)} cm /Im0 Do Q\n" + text)
+            .toByteArray(Charsets.ISO_8859_1)
 
         val contentId = newObject()
         writeObjectHeader(contentId)
@@ -54,15 +69,100 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         writeObjectHeader(pageId)
         out.write(
             ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pageWidthPt)} ${f(pageHeightPt)}] " +
-                "/Resources << /XObject << /Im0 $imageId 0 R >> /ProcSet [/PDF /ImageC] >> " +
+                "/Resources << /XObject << /Im0 $imageId 0 R >> " +
+                (if (text.isEmpty()) "" else "/Font << /F1 ${fontObjectId()} 0 R >> ") +
+                "/ProcSet [/PDF /ImageC /Text] >> " +
                 "/Contents $contentId 0 R >>\nendobj\n").toByteArray(Charsets.ISO_8859_1),
         )
         pageObjectIds.add(pageId)
     }
 
+    private var fontId = 0
+
+    /**
+     * Helvetica, one of the base 14 fonts: no embedding, and enough for Latin text. The object number is
+     * reserved when a page first needs it and the object itself is written in finish(), because writing it
+     * mid-page would put one object inside another.
+     */
+    private fun fontObjectId(): Int {
+        if (fontId == 0) fontId = newObject()
+        return fontId
+    }
+
+    /**
+     * The invisible text layer: rendering mode 3 means "do not paint", so the scan looks untouched while the
+     * words are really there. Each line is placed where its box sits on the image, turned if it was turned.
+     * Characters the base font cannot encode (Arabic, for one) are left out rather than written as noise.
+     */
+    private fun textStream(
+        lines: List<TextLine>,
+        imageWidthPx: Int,
+        imageHeightPx: Int,
+        dw: Float,
+        dh: Float,
+        dx: Float,
+        dy: Float,
+    ): String {
+        if (lines.isEmpty()) return ""
+        val sx = dw / imageWidthPx
+        val sy = dh / imageHeightPx
+        val sb = StringBuilder()
+        for (line in lines) {
+            val encodable = encodeWinAnsi(line.text)
+            if (encodable.isEmpty()) continue
+            // A turned line's font comes from the box width: its height runs along the words.
+            val turned = line.rotationDegrees.mod(360) == 90 || line.rotationDegrees.mod(360) == 270
+            val hPts = if (turned) (line.right - line.left) * imageWidthPx * sx
+            else (line.bottom - line.top) * imageHeightPx * sy
+            // Fit the words inside their own box: a long line at box height would run off the page, and
+            // selection only works on text that is actually on the page.
+            val runPts = if (turned) (line.bottom - line.top) * imageHeightPx * sy
+            else (line.right - line.left) * imageWidthPx * sx
+            val byWidth = runPts / (0.5f * encodable.length.coerceAtLeast(1))
+            val size = minOf(hPts * 0.8f, byWidth).coerceIn(1f, 200f)
+            val x = dx + line.left * imageWidthPx * sx
+            val yTop = dy + dh - line.top * imageHeightPx * sy
+            val y = yTop - hPts * 0.78f
+            val rotation = line.rotationDegrees.mod(360)
+            // The text matrix carries position and turn only; the font size comes from Tf, so a unit
+            // matrix here is what stops the glyphs being scaled twice.
+            val matrix = when (rotation) {
+                90 -> "0 1 -1 0 ${f(x)} ${f(yTop - runPts)}"
+                270 -> "0 -1 1 0 ${f(x + hPts)} ${f(y)}"
+                180 -> "-1 0 0 -1 ${f(x + hPts)} ${f(yTop)}"
+                else -> "1 0 0 1 ${f(x)} ${f(y)}"
+            }
+            sb.append("BT 3 Tr /F1 ${f(size)} Tf ").append(matrix).append(" Tm (").append(encodable).append(") Tj ET\n")
+        }
+        return sb.toString()
+    }
+
+    /** PDF literal string for the text, or "" when it holds characters Helvetica cannot draw. */
+    private fun encodeWinAnsi(text: String): String {
+        val sb = StringBuilder()
+        for (c in text) {
+            val code = c.code
+            if (code < 32 || code > 255) return ""
+            when (c) {
+                '(' -> sb.append("\\(")
+                ')' -> sb.append("\\)")
+                '\\' -> sb.append("\\\\")
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString().trim()
+    }
+
     fun finish() {
         if (finished) return
         check(pageObjectIds.isNotEmpty()) { "A PDF needs at least one page" }
+        if (fontId != 0) {
+            writeObjectHeader(fontId)
+            out.write(
+                ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n")
+                    .toByteArray(Charsets.ISO_8859_1),
+            )
+        }
         offsets[0] = out.count
         out.write("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n".toByteArray(Charsets.ISO_8859_1))
         offsets[1] = out.count

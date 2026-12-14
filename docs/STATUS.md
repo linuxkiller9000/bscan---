@@ -91,6 +91,29 @@ been looked at on a phone: the on-device behaviour of items 1 and 2 below is unv
   stack to `files/diagnostics/last-crash.txt` from the uncaught handler, and the home screen shows it once
   with a dismiss. Not tested by an actual crash; only compiled.
 
+## Searchable PDF (v0.5.4)
+
+The image PDF now carries an invisible text layer: `PdfWriter.TextLine` per recognised line, written into the
+page content stream in rendering mode 3 (`3 Tr`, "do not paint") at the line's own box, so the scan looks
+untouched while the words can be selected, searched and copied. A switch on the export screen ("Searchable
+PDF"), default on, persisted as `pdf_searchable`.
+
+Verified here, not on a phone: `PdfWriterTextLayerTest` writes a real PDF and checks the words and the
+invisible mode are in the file, that a turned line is written turned, that brackets are escaped, and that a
+line the base font cannot encode is skipped rather than written as noise. `pdftotext` on the generated file
+extracts "Methane reacts with chlorine through a series of substitution reactions.", "Boiling point of
+methane" and the turned "CHEMISTRY".
+
+Limits, honestly:
+- **Arabic is not in the layer.** The layer uses Helvetica (a base-14 font, no embedding), which cannot
+  encode Arabic, so Arabic lines are skipped: an Arabic page exports with no searchable text rather than
+  with wrong text. A real fix needs an embedded CID font with the Arabic glyphs and shaping in the layer.
+- Only pages with stored line boxes get a layer; a page read before v0.5 has none.
+- A page corrected in flow mode has stale boxes, so it is skipped for the same reason the text document
+  falls back to flow text.
+- **Unverified in a PDF viewer**: nobody has opened one of these on a phone and searched it. pdftotext is
+  not a phone reader.
+
 ## Half done / not started
 
 ### The text document: "Same layout" is built, per-line editing is not
