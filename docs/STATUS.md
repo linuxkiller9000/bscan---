@@ -1000,3 +1000,18 @@ tapping it opens that page at full size in the editor.
 
 Rendered and inspected (`shots/ocr-page-thumb.png`) with one of his own pages: the thumbnail is legible at that
 size and the row stays compact next to the page label.
+
+## The thumbnail evidence was wrong, not the thumbnail (no release)
+
+The shot I sent of the page thumbnail showed an empty box with a dot in the middle, and I described it as a page.
+What it actually was: the loading spinner, captured before the bitmap arrived. `SampledLocalImage` loads off the
+main thread, and the render test captured once after `waitForIdle()`, which does not wait for that load. The
+first time I ran the test it happened to have loaded and the shot was a real page; when the same test ran again
+inside the full suite under load it had not, and that second, worse shot is the one I sent.
+
+So the app is fine and the harness was racy, and the claim was unsupported either way. `OcrPageHeaderTest` now
+captures until the thumbnail box actually contains an image (measuring how much of the box varies from its first
+pixel) and fails if it never does, so an empty box cannot be reported as evidence again. Measured on the current
+shot: ink fraction 0.991, and the cropped thumbnail shows his own worksheet page.
+
+No APK for this: the app did not change, only the test that watches it.
