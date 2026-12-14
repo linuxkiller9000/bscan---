@@ -92,6 +92,7 @@
     <string name="cam_flash_auto">فلاش تلقائي</string>
     <string name="cam_capture">التقاط الصفحة</string>
     <string name="cam_done">تم</string>
+    <string name="cam_saving_pages">جارٍ حفظ %1$d</string>
     <string name="cam_pages_captured">تم التقاط %1$d</string>
     <string name="cam_saving">جارٍ حفظ الصفحة…</string>
     <string name="cam_tap_focus">المس المعاينة للتركيز</string>

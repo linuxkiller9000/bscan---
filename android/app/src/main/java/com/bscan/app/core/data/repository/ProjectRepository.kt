@@ -49,6 +49,14 @@ interface ProjectRepository {
 
     /** Adds one camera capture. Creates a new project when [projectId] is null. Returns the project id. */
     suspend fun addCapturedPage(projectId: String?, file: File): Result<String>
+
+    /**
+     * The same capture, returning the page id too. The camera needs it at once: it attaches the outline it
+     * showed to that exact page, and a capture that is still queued must never be handed the page id of the
+     * shot taken after it.
+     */
+    suspend fun addCapturedPageWithId(projectId: String?, file: File): Result<AddedPage> =
+        addCapturedPage(projectId, file).map { AddedPage(it, "") }
     suspend fun retakePage(pageId: String, file: File): Result<Unit>
     suspend fun updateEdits(pageId: String, edits: PageEdits)
     suspend fun updatePageThumbnail(pageId: String, thumbnail: File)
@@ -75,6 +83,9 @@ interface ProjectRepository {
  * (unreadable or cloud-only files, revoked permissions); those must not cost the whole import.
  */
 data class ImportSummary(val imported: Int, val skipped: Int = 0, val projectId: String? = null)
+
+/** Where a finished capture landed: the project it belongs to and the page itself. */
+data class AddedPage(val projectId: String, val pageId: String)
 
 class LocalProjectRepository(
     private val projectDao: ProjectDao,
@@ -244,6 +255,9 @@ class LocalProjectRepository(
     }
 
     override suspend fun addCapturedPage(projectId: String?, file: File): Result<String> =
+        addCapturedPageWithId(projectId, file).map { it.projectId }
+
+    override suspend fun addCapturedPageWithId(projectId: String?, file: File): Result<AddedPage> =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val id = projectId ?: UUID.randomUUID().toString()
@@ -263,7 +277,7 @@ class LocalProjectRepository(
                     projectDao.insertPages(listOf(page))
                     projectDao.touchProject(id, now)
                 }
-                Result.success(id)
+                Result.success(AddedPage(id, page.id))
             } catch (t: Throwable) {
                 if (projectId == null) fileManager.deleteProjectFiles(id)
                 Result.failure(t)

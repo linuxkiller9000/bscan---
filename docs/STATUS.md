@@ -710,3 +710,26 @@ Poppler reordered the Arabic words). Still not right: Poppler puts the two Arabi
 and the Latin run is copied before the Arabic because that is where it sits on the page (the Arabic starts
 at the right edge); a reader that sorts by position cannot be told otherwise from inside the PDF. The order
 of the Arabic words is correct in two of the three readers. Not tried in a phone PDF viewer yet.
+
+## Scan loop: what the shutter waits for (v0.5.20)
+
+Before: the shutter stayed disabled until the whole save had finished. The camera wrote the photo, then on
+the main thread the app copied it into the project folder and fsynced it, inspected it, decoded and wrote a
+thumbnail, inserted the page, re-read the project through a Flow just to learn the new page id, wrote the
+crop outline as a second database write, and only then re-armed the shutter and queued the OCR. With auto
+capture on, the next shot waited for all of that too (`LaunchedEffect(live.isStable, autoCapture, isSaving)`).
+
+Now: the shutter is held only while CameraX writes the photo to the cache file. On `onImageSaved` the button
+is live again and the rest goes onto a single save queue that runs the jobs in the order the photos were
+taken, one at a time, so page order matches the shots and only one full-size bitmap is in memory. Auto
+capture fires again as soon as the camera is free, capped at two queued saves. For a two-page spread the
+whole decode + two perspective crops + two quality-95 encodes, previously inside the shutter's path, now run
+on the queue.
+
+The page id now comes back from the insert (`addCapturedPageWithId`), which removes the Flow re-read from the
+path and fixes a real race: with saves queued, "the last page of the project" could have been the shot after
+this one, so the crop outline could attach to the wrong page.
+
+Stage timings are logged on the device under tag `BScanCapture` (`camera <ms>`, `store <ms>`). They are not
+measured here: this machine has no phone and no emulator (no KVM), so the milliseconds per stage have to come
+from his phone.

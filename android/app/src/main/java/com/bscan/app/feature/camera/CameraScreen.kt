@@ -92,7 +92,10 @@ import com.bscan.app.core.data.repository.ProjectRepository
 import com.bscan.app.core.ui.components.BscanCard
 import com.bscan.app.core.ui.icons.BscanIcons
 import com.bscan.app.core.ui.theme.BscanThemeTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -139,7 +142,11 @@ fun CameraScreen(
 
     var currentProjectId by remember { mutableStateOf(projectId) }
     var capturedCount by remember { mutableIntStateOf(0) }
-    var isSaving by remember { mutableStateOf(false) }
+    // Two different waits, kept apart: the camera writing the photo to disk, and the work that follows it.
+    // Only the first one is allowed to hold the shutter; the rest runs on a queue so the next page can be
+    // shot while the last one is still being saved.
+    var isCapturing by remember { mutableStateOf(false) }
+    var pendingSaves by remember { mutableIntStateOf(0) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var hintText by remember { mutableStateOf<String?>(null) }
     // What the last analysed frame found: two pages for an open book, one for a page, a guess when unsure.
@@ -238,8 +245,12 @@ fun CameraScreen(
             }
             bmp.recycle()
             crops.forEach { f ->
-                repository.addCapturedPage(currentProjectId, f).fold(
-                    onSuccess = { id -> currentProjectId = id; capturedCount++ },
+                repository.addCapturedPageWithId(currentProjectId, f).fold(
+                    onSuccess = { added ->
+                        currentProjectId = added.projectId
+                        capturedCount++
+                        onPageReady(added.projectId, added.pageId)
+                    },
                     onFailure = { errorText = it.localizedMessage ?: it.toString() },
                 )
             }
@@ -247,17 +258,85 @@ fun CameraScreen(
             errorText = t.localizedMessage ?: t.toString()
         } finally {
             file.delete()
-            isSaving = false
+        }
+    }
+
+    /** One photo waiting to be stored: the file the camera wrote, and what was on screen when it was shot. */
+    data class CaptureJob(
+        val file: File,
+        val pages: List<Quad>,
+        val guess: Quad?,
+        val retakePageId: String?,
+        val shotAt: Long,
+    )
+
+    /**
+     * Stage timings of the scan loop under one tag: what the camera took to write the photo, what storing
+     * the page cost, and how long the shutter was held. Read them off the phone instead of guessing.
+     */
+    fun logTiming(stage: String, ms: Long) {
+        android.util.Log.i("BScanCapture", "$stage ${ms}ms")
+    }
+
+    /**
+     * Stores one capture. Runs on the save queue, one at a time and in the order the photos were taken, so
+     * page order matches the order he shot them and only one full-size bitmap is ever in memory.
+     */
+    suspend fun saveCapture(job: CaptureJob) {
+        val startedAt = android.os.SystemClock.elapsedRealtime()
+        val pageQuad = job.pages.firstOrNull()?.takeIf { it.isValid() } ?: job.guess
+        val retake = job.retakePageId
+        if (retake != null) {
+            repository.retakePage(retake, job.file).fold(
+                onSuccess = {
+                    if (pageQuad != null) repository.updateEdits(retake, PageEdits(crop = pageQuad))
+                    onFinished(projectId.orEmpty())
+                    onPageReady(projectId.orEmpty(), retake)
+                },
+                onFailure = { errorText = it.localizedMessage ?: it.toString() },
+            )
+            return
+        }
+        if (job.pages.size == 2) {
+            addSpreadPages(job.file, job.pages)
+            return
+        }
+        repository.addCapturedPageWithId(currentProjectId, job.file).fold(
+            onSuccess = { added ->
+                currentProjectId = added.projectId
+                capturedCount++
+                if (pageQuad != null) {
+                    // Save the outline the user saw as this page's crop; the editor can still adjust it.
+                    runCatching { repository.updateEdits(added.pageId, PageEdits(crop = pageQuad)) }
+                }
+                onPageReady(added.projectId, added.pageId)
+                if (job.guess != null) hintText = context.getString(R.string.cam_crop_guess)
+            },
+            onFailure = { errorText = it.localizedMessage ?: it.toString() },
+        )
+        logTiming("store", android.os.SystemClock.elapsedRealtime() - startedAt)
+    }
+
+    val saveQueue = remember { Channel<CaptureJob>(Channel.UNLIMITED) }
+    LaunchedEffect(Unit) {
+        for (job in saveQueue) {
+            try {
+                withContext(Dispatchers.Default) { saveCapture(job) }
+            } catch (t: Throwable) {
+                errorText = t.localizedMessage ?: t.toString()
+            } finally {
+                pendingSaves = (pendingSaves - 1).coerceAtLeast(0)
+            }
         }
     }
 
     fun capture() {
-        if (isSaving) return
+        if (isCapturing) return
         val pages = livePages.take(2)
         val guess = liveProposal?.takeIf { it.isValid() }
-        val pageQuad = pages.firstOrNull()?.takeIf { it.isValid() } ?: guess
         tracker.markCaptured()
-        isSaving = true
+        isCapturing = true
+        val shotAt = android.os.SystemClock.elapsedRealtime()
         errorText = null
         hintText = null
         val temp = File(context.cacheDir, "capture-${UUID.randomUUID()}.jpg")
@@ -266,49 +345,21 @@ fun CameraScreen(
             ContextCompat.getMainExecutor(context),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    scope.launch {
-                        if (retakePageId != null) {
-                            repository.retakePage(retakePageId, temp).fold(
-                                onSuccess = {
-                                    if (pageQuad != null) repository.updateEdits(retakePageId, PageEdits(crop = pageQuad))
-                                    isSaving = false; onFinished(projectId.orEmpty())
-                                    onPageReady(projectId.orEmpty(), retakePageId)
-                                },
-                                onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
-                            )
-                        } else if (pages.size == 2) {
-                            addSpreadPages(temp, pages)
-                            val project = currentProjectId
-                            if (project != null) runCatching {
-                                val last = repository.observeProject(project).first()?.pages?.takeLast(2).orEmpty()
-                                last.forEach { onPageReady(project, it.id) }
-                            }
-                        } else {
-                            repository.addCapturedPage(currentProjectId, temp).fold(
-                                onSuccess = { id ->
-                                    currentProjectId = id; capturedCount++
-                                    if (pageQuad != null) {
-                                        // Save the outline the user saw as this page's crop; the editor can still adjust it.
-                                        runCatching {
-                                            val last = repository.observeProject(id).first()?.pages?.lastOrNull()
-                                            if (last != null) {
-                                                repository.updateEdits(last.id, PageEdits(crop = pageQuad))
-                                                onPageReady(id, last.id)
-                                            }
-                                        }
-                                        if (guess != null) hintText = context.getString(R.string.cam_crop_guess)
-                                    }
-                                    isSaving = false
-                                },
-                                onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
-                            )
-                        }
+                    // The photo is on disk, so the next page can be shot now. Everything after this point
+                    // (copy, thumbnail, database, OCR handoff) happens on the queue, behind the viewfinder.
+                    isCapturing = false
+                    logTiming("camera", android.os.SystemClock.elapsedRealtime() - shotAt)
+                    pendingSaves++
+                    if (saveQueue.trySend(CaptureJob(temp, pages, guess, retakePageId, shotAt)).isFailure) {
+                        temp.delete()
+                        pendingSaves = (pendingSaves - 1).coerceAtLeast(0)
+                        errorText = context.getString(R.string.cam_error_generic, "save queue closed")
                     }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
                     temp.delete()
-                    isSaving = false
+                    isCapturing = false
                     errorText = exception.localizedMessage ?: exception.toString()
                 }
             },
@@ -397,8 +448,8 @@ fun CameraScreen(
                 )
                 DocumentOutline(live, frameAspect, autoCapture)
                 // Auto capture: page held still long enough, setting on, nothing saving, not a gallery/permission state.
-                LaunchedEffect(live.isStable, autoCapture, isSaving) {
-                    if (autoCapture && live.isStable && !isSaving && camera != null) capture()
+                LaunchedEffect(live.isStable, autoCapture, isCapturing, pendingSaves) {
+                    if (autoCapture && live.isStable && !isCapturing && pendingSaves < 2 && camera != null) capture()
                 }
                 // Tap to focus, handled on the view so coordinates are in preview space.
                 DisposableEffect(previewView, camera) {
@@ -430,24 +481,31 @@ fun CameraScreen(
                     hintText?.let {
                         Text(it, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
+                    if (pendingSaves > 0) {
+                        Text(
+                            stringResource(R.string.cam_saving_pages, pendingSaves),
+                            color = Color(0xFFCBD5E1),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Box(Modifier.width(96.dp)) {
-                            OutlinedButton(onClick = onImportFromGallery, enabled = !isSaving, shape = MaterialTheme.shapes.small) {
+                            OutlinedButton(onClick = onImportFromGallery, enabled = !isCapturing && pendingSaves == 0, shape = MaterialTheme.shapes.small) {
                                 Icon(BscanIcons.PhotoLibrary, contentDescription = stringResource(R.string.action_import_photos), modifier = Modifier.size(20.dp))
                             }
                         }
                         Box(
                             Modifier.size(72.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(6.dp)
-                                .clip(CircleShape).background(if (isSaving) Color.Gray else Color.White)
-                                .clickable(enabled = !isSaving, onClickLabel = stringResource(R.string.cam_capture)) { capture() },
+                                .clip(CircleShape).background(if (isCapturing) Color.Gray else Color.White)
+                                .clickable(enabled = !isCapturing, onClickLabel = stringResource(R.string.cam_capture)) { capture() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (isSaving) CircularProgressIndicator(Modifier.size(28.dp), color = Color.Black, strokeWidth = 3.dp)
+                            if (isCapturing) CircularProgressIndicator(Modifier.size(28.dp), color = Color.Black, strokeWidth = 3.dp)
                         }
                         Box(Modifier.width(96.dp), contentAlignment = Alignment.CenterEnd) {
                             if (retakePageId == null && capturedCount > 0) {
-                                Button(onClick = { currentProjectId?.let(onFinished) }, enabled = !isSaving, shape = MaterialTheme.shapes.small) {
+                                Button(onClick = { currentProjectId?.let(onFinished) }, enabled = !isCapturing && pendingSaves == 0, shape = MaterialTheme.shapes.small) {
                                     Text("${stringResource(R.string.cam_done)} ($capturedCount)")
                                 }
                             }
