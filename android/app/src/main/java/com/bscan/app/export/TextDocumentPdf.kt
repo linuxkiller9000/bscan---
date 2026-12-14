@@ -6,9 +6,11 @@ import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristic
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import com.bscan.app.core.model.DocumentGrid
+import com.bscan.app.core.model.LineDirection
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
 import com.bscan.app.core.model.PageTemplate
@@ -53,7 +55,7 @@ object TextDocumentPdf {
                 }
                 val layout = StaticLayout.Builder.obtain(text, 0, text.length, ink, width)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                    .setTextDirection(DominantScriptDirection)
                     .setLineSpacing(0f, style.lineSpacing)
                     .setIncludePad(false)
                     .build()
@@ -83,6 +85,22 @@ object TextDocumentPdf {
             out.outputStream().use { doc.writeTo(it) }
         } finally {
             doc.close()
+        }
+    }
+
+    /**
+     * Direction by dominant script, not by first character: a numbered Arabic question begins with a digit
+     * and would otherwise be laid out left to right with its Arabic run in the wrong place.
+     */
+    private object DominantScriptDirection : TextDirectionHeuristic {
+        override fun isRtl(chars: CharArray?, start: Int, count: Int): Boolean {
+            if (chars == null) return false
+            return LineDirection.of(String(chars, start, count)) == LineDirection.Direction.RTL
+        }
+
+        override fun isRtl(chars: CharSequence?, start: Int, count: Int): Boolean {
+            if (chars == null) return false
+            return LineDirection.of(chars.subSequence(start, start + count).toString()) == LineDirection.Direction.RTL
         }
     }
 

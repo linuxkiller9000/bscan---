@@ -66,6 +66,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import com.bscan.app.core.model.SameLayoutSource
+import com.bscan.app.core.model.LineDirection
 import com.bscan.app.R
 import com.bscan.app.core.model.DocumentStyle
 import com.bscan.app.core.model.PageMargin
@@ -448,6 +449,33 @@ private fun StyleControls(style: DocumentStyle, onChange: (DocumentStyle) -> Uni
 }
 
 /**
+ * Editing one line in same layout: its words change, its place does not. Kept separate so it can be
+ * rendered on its own in a screenshot test.
+ */
+@Composable
+internal fun EditLineDialog(text: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var draft by remember(text) { mutableStateOf(text) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ocr_edit_line_title)) },
+        text = {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                singleLine = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(draft) }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/**
  * The scan's own lines, each one back where it was and at the size it was, on a clean page. The placement
  * comes from SameLayout, the same function the PDF uses, so what he sees is what he exports.
  */
@@ -497,7 +525,12 @@ internal fun SameLayoutPage(
                         softWrap = false,
                         maxLines = 1,
                         style = TextStyle(
-                            textDirection = TextDirection.Content,
+                            // A numbered Arabic line starts with a digit; the script that dominates decides.
+                            textDirection = when (LineDirection.of(line.line.text)) {
+                                LineDirection.Direction.RTL -> TextDirection.Rtl
+                                LineDirection.Direction.LTR -> TextDirection.Ltr
+                                LineDirection.Direction.NEUTRAL -> TextDirection.Content
+                            },
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
@@ -508,22 +541,13 @@ internal fun SameLayoutPage(
     // One line at a time: the words change, the place does not.
     val editingIndex = editing
     if (editingIndex != null && editingIndex in lines.indices) {
-        var draft by remember(editingIndex) { mutableStateOf(lines[editingIndex].text) }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(stringResource(R.string.ocr_edit_line_title)) },
-            text = {
-                OutlinedTextField(value = draft, onValueChange = { draft = it }, singleLine = false)
+        EditLineDialog(
+            text = lines[editingIndex].text,
+            onSave = { value ->
+                onEditLine(editingIndex, value)
+                editing = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    onEditLine(editingIndex, draft)
-                    editing = null
-                }) { Text(stringResource(R.string.action_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = null }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { editing = null },
         )
     }
     if (adding) {
