@@ -80,6 +80,21 @@ class PageSearchTest {
     }
 
     @Test
+    fun aPercentSignInTheQueryIsNotAWildcard() = runBlocking {
+        db.projectDao().insertProject(
+            ProjectEntity(id = "p1", name = "Chemistry", createdAtEpochMs = 0, updatedAtEpochMs = 0),
+        )
+        db.projectDao().insertPages(
+            listOf(
+                page("x", 0, "scored 100% on the quiz"),
+                page("y", 1, "scored 1000 on the quiz"),
+            ),
+        )
+        val hits = db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("100%"))
+        assertEquals("only the page that actually has a percent sign", listOf("x"), hits.map { it.pageId })
+    }
+
+    @Test
     fun aPageThatDoesNotContainItIsNotReturned() = runBlocking {
         seed()
         assertTrue(db.projectDao().searchPages("photosynthesis").isEmpty())

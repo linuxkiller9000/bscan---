@@ -293,8 +293,16 @@ internal fun SearchHitRow(hit: com.bscan.app.core.data.db.PageSearchRow, onClick
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text(hit.projectName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text(hit.pageName, style = MaterialTheme.typography.titleSmall)
+            // Arabic and English must read as the same heading. The system Arabic face often ships only a
+            // regular weight, so a weight alone makes the Arabic row look like body text next to a bold
+            // English one; synthesis is asked for explicitly and the size is raised a little to match.
+            val heading = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = MaterialTheme.typography.titleSmall.fontSize * 1.05f,
+                fontSynthesis = androidx.compose.ui.text.font.FontSynthesis.All,
+            )
+            Text(hit.projectName, style = heading.copy(fontSize = heading.fontSize * 0.85f), color = MaterialTheme.colorScheme.primary)
+            Text(hit.pageName, style = heading)
             if (snippet.isNotEmpty()) {
                 Text(
                     snippet,

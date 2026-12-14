@@ -231,7 +231,7 @@ class LocalProjectRepository(
 
     override suspend fun searchPages(query: String, limit: Int): List<com.bscan.app.core.data.db.PageSearchRow> =
         withContext(Dispatchers.IO) {
-            val q = query.trim()
+            val q = com.bscan.app.core.data.search.SearchText.normalize(query)
             if (q.length < 2) emptyList() else projectDao.searchPages(q, limit)
         }
 

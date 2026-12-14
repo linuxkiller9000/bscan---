@@ -481,6 +481,21 @@ not even inside one project.
   field searches as he types (180 ms debounce, the previous search cancelled), and fewer than two characters
   clears the results instead of searching everything.
 
+### Bug pass over search (14 Dec, late)
+
+- **A `%` or `_` in what he types was a SQL wildcard.** Searching "100%" would have matched every page in
+  the library. The query is escaped now (`ESCAPE '\'`) and `SearchText` escapes the three characters that
+  matter; a test proves "100%" matches only the page that contains a percent sign.
+- **Arabic diacritics broke the match.** "مُحَاضَرَة" did not find "محاضرة". The query drops the harakat, the
+  superscript alef and the tatweel, and collapses runs of spaces; four tests.
+- **Arabic and English headings looked different in the results list.** The system Arabic face often ships
+  only a regular weight, so an Arabic project name read as body text next to a bold English one. The headings
+  now ask for synthesis explicitly and run a little larger, and the rendered screenshot shows both scripts at
+  the same weight.
+- A search that runs while a background read is saving that page reads either the old text or the new one,
+  never a half-written row: the save is one `UPDATE` statement, which SQLite applies atomically. No change was
+  needed; the results list may simply be a moment behind, which the next keystroke fixes.
+
 ## Read one page again from the editor (14 Dec, night)
 
 A wrong crop is the biggest cause of wrong text, so the editor now has "Read this page": it saves the crop he
