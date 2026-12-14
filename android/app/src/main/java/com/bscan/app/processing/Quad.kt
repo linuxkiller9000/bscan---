@@ -44,6 +44,19 @@ data class Quad(val pts: FloatArray) {
 
     fun serialize(): String = pts.joinToString(",") { "%.5f".format(java.util.Locale.US, it) }
 
+    /**
+     * The two pages of an open book: a cut straight down the middle of this quad, top edge midpoint to
+     * bottom edge midpoint. Left half first. Corners are TL, TR, BR, BL, so the cut keeps both halves
+     * ordered the same way.
+     */
+    fun splitVertically(): Pair<Quad, Quad> {
+        val midTopX = (x(0) + x(1)) / 2f; val midTopY = (y(0) + y(1)) / 2f
+        val midBottomX = (x(3) + x(2)) / 2f; val midBottomY = (y(3) + y(2)) / 2f
+        val left = Quad(floatArrayOf(x(0), y(0), midTopX, midTopY, midBottomX, midBottomY, x(3), y(3)))
+        val right = Quad(floatArrayOf(midTopX, midTopY, x(1), y(1), x(2), y(2), midBottomX, midBottomY))
+        return left to right
+    }
+
     override fun equals(other: Any?) = other is Quad && pts.contentEquals(other.pts)
     override fun hashCode() = pts.contentHashCode()
 

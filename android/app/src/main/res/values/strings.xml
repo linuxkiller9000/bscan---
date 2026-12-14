@@ -113,6 +113,11 @@
     <string name="page_edited_badge">Edited</string>
     <string name="page_has_text_badge">Text extracted</string>
     <string name="edit_title">Edit page</string>
+    <string name="edit_split_two">Cut in two</string>
+    <string name="edit_undo">Undo</string>
+    <string name="edit_split_confirm">Cut this page into two pages down the middle? An open book shot as one photo becomes two pages. Both halves keep the original photo.</string>
+    <string name="editor_split_done">Cut into two pages</string>
+    <string name="editor_split_failed">Could not cut the page</string>
     <string name="edit_auto_detect">Detect edges</string>
     <string name="edit_crop_guess">No clear page edge here, so these corners are a guess. Drag them to fit.</string>
     <string name="edit_detect_none">No document edges found. Drag the corners by hand.</string>

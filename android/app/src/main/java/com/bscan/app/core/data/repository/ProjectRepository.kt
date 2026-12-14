@@ -55,6 +55,12 @@ interface ProjectRepository {
 
     /** A same-layout correction: per-line text with its boxes, and the flow text kept in step. */
     suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String)
+    /**
+     * Cuts one page into two down the middle (an open book photographed as one page). The original photo is
+     * kept and used by both halves; the right half becomes a new page straight after this one.
+     */
+    suspend fun splitPageInTwo(pageId: String): Result<Unit>
+
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
@@ -294,6 +300,43 @@ class LocalProjectRepository(
 
     override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) {
         projectDao.updateEditedLines(pageId, OcrLinesCodec.encode(lines), flowText)
+    }
+
+    override suspend fun splitPageInTwo(pageId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val page = projectDao.getPage(pageId) ?: error("page not found")
+            val crop = Quad.parse(page.cropQuad) ?: Quad.FULL
+            val (left, right) = crop.splitVertically()
+            val pages = projectDao.getPages(page.projectId).sortedBy { it.pageOrder }
+            // Make room: everything after this page moves down one.
+            pages.filter { it.pageOrder > page.pageOrder }.forEach { later ->
+                projectDao.setPageOrder(later.id, later.pageOrder + 1)
+            }
+            projectDao.updateEdits(
+                pageId, page.rotationDegrees, page.filter, page.brightness, page.contrast, left.serialize(), page.aiDewarp,
+            )
+            val now = System.currentTimeMillis()
+            projectDao.insertPages(
+                listOf(
+                    page.copy(
+                        id = java.util.UUID.randomUUID().toString(),
+                        pageOrder = page.pageOrder + 1,
+                        displayName = page.displayName,
+                        cropQuad = right.serialize(),
+                        createdAtEpochMs = now,
+                        // A new page has not been read yet: its text belongs to the whole photo, not to half of it.
+                        ocrText = null,
+                        ocrLanguage = null,
+                        ocrConfidence = null,
+                        ocrPreviousText = null,
+                        ocrLines = null,
+                        editedText = null,
+                        editedLines = null,
+                    ),
+                ),
+            )
+            projectDao.touchProject(page.projectId, now)
+        }
     }
 
     override suspend fun restorePreviousOcr(pageId: String) {

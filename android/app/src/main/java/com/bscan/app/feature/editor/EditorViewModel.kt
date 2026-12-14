@@ -31,7 +31,10 @@ data class EditorUiState(
     val message: String? = null,          // raw detail (an exception), shown as-is
     val messageRes: Int? = null,          // app-authored message, resolved from string resources
     val saved: Boolean = false,
+    val canUndo: Boolean = false,
 )
+
+private const val UNDO_DEPTH = 8
 
 class EditorViewModel(
     private val projectId: String,
@@ -42,6 +45,8 @@ class EditorViewModel(
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
+    /** One step back is enough to rescue a wrong drag; deeper history would need storage for little gain. */
+    private val undoStack = ArrayDeque<PageEdits>()
     private var renderJob: Job? = null
     private var geometryKey: Triple<Quad?, Boolean, Int>? = null
     private var geometryBitmap: Bitmap? = null
@@ -71,7 +76,28 @@ class EditorViewModel(
     fun clearMessage() = _state.update { it.copy(message = null) }
 
     fun edit(transform: (PageEdits) -> PageEdits) {
+        rememberForUndo()
         _state.update { it.copy(edits = transform(it.edits)) }
+        rerender()
+    }
+
+    private fun rememberForUndo() {
+        undoStack.addLast(_state.value.edits)
+        while (undoStack.size > UNDO_DEPTH) undoStack.removeFirst()
+        _state.update { it.copy(canUndo = true) }
+    }
+
+    /** Put the edits back the way they were before the last change he made in this screen. */
+    fun undo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        _state.update {
+            it.copy(
+                edits = previous,
+                cropDraft = previous.crop ?: Quad.FULL,
+                canUndo = undoStack.isNotEmpty(),
+                mode = EditorMode.PREVIEW,
+            )
+        }
         rerender()
     }
 
@@ -90,6 +116,7 @@ class EditorViewModel(
     }
 
     fun resetAll() {
+        rememberForUndo()
         _state.update { it.copy(edits = PageEdits.NONE, cropDraft = Quad.FULL) }
         rerender()
     }
@@ -141,6 +168,22 @@ class EditorViewModel(
                 }
                 geometryKey = null
             }
+        }
+    }
+
+    /** Cut this page into two: an open book shot as one page becomes two pages. */
+    fun splitInTwo(onDone: () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, message = null, messageRes = null) }
+        viewModelScope.launch {
+            val result = container.projectRepository.splitPageInTwo(pageId)
+            _state.update {
+                it.copy(
+                    busy = false,
+                    messageRes = if (result.isSuccess) com.bscan.app.R.string.editor_split_done else com.bscan.app.R.string.editor_split_failed,
+                )
+            }
+            if (result.isSuccess) onDone()
         }
     }
 

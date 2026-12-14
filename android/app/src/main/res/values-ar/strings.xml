@@ -113,6 +113,11 @@
     <string name="page_edited_badge">معدّلة</string>
     <string name="page_has_text_badge">تم استخراج النص</string>
     <string name="edit_title">تعديل الصفحة</string>
+    <string name="edit_split_two">اقطع إلى صفحتين</string>
+    <string name="edit_undo">تراجع</string>
+    <string name="edit_split_confirm">هل تريد قطع هذه الصفحة إلى صفحتين من المنتصف؟ الكتاب المفتوح في صورة واحدة يصبح صفحتين، وكل نصف يحتفظ بالصورة الأصلية.</string>
+    <string name="editor_split_done">تم القطع إلى صفحتين</string>
+    <string name="editor_split_failed">تعذّر قطع الصفحة</string>
     <string name="edit_auto_detect">اكتشاف الحواف</string>
     <string name="edit_crop_guess">لا توجد حدود واضحة للصفحة، لذا هذه الزوايا تخمين. اسحبها لتناسب الصفحة.</string>
     <string name="edit_detect_none">لم يتم العثور على حواف المستند. اسحب الزوايا يدويًا.</string>

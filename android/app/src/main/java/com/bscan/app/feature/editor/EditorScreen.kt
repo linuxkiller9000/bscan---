@@ -25,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -71,6 +72,7 @@ fun EditorScreen(
     val noEdges = stringResource(R.string.edit_detect_none)
     val cropGuess = stringResource(R.string.edit_crop_guess)
     var showOriginal by remember { mutableStateOf(false) }
+    var confirmSplit by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -84,6 +86,15 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    TextButton(enabled = ui.canUndo && !ui.busy, onClick = { viewModel.undo() }) {
+                        Text(stringResource(R.string.edit_undo))
+                    }
+                    TextButton(
+                        enabled = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
+                        onClick = { confirmSplit = true },
+                    ) {
+                        Text(stringResource(R.string.edit_split_two))
+                    }
                     TextButton(enabled = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW, onClick = { viewModel.save(onBack) }) {
                         Text(stringResource(R.string.edit_apply))
                     }
@@ -98,6 +109,22 @@ fun EditorScreen(
         if (ui.loading) {
             Box(Modifier.fillMaxSize().padding(inner), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Scaffold
+        }
+        if (confirmSplit) {
+            AlertDialog(
+                onDismissRequest = { confirmSplit = false },
+                title = { Text(stringResource(R.string.edit_split_two)) },
+                text = { Text(stringResource(R.string.edit_split_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmSplit = false
+                        viewModel.splitInTwo(onBack)
+                    }) { Text(stringResource(R.string.edit_split_two)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmSplit = false }) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
         }
         val base = ui.base
         if (base == null) {
