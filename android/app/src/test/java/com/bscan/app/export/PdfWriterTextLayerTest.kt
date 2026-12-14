@@ -80,7 +80,7 @@ class PdfWriterTextLayerTest {
         assertTrue("the Arabic face is still used for the Arabic run", text.contains("/FontFile2"))
         assertTrue(
             "the Latin words of a mixed line must be written with the base font, not swallowed by the Arabic face",
-            text.contains("Lecture 1") && text.contains("/BaseFont /Helvetica"),
+            text.contains("(Lecture 1) Tj") && text.contains("/BaseFont /Helvetica"),
         )
         File("build/test-pdfs/mixed.pdf").apply { parentFile.mkdirs() }.writeBytes(bytes)
     }

@@ -210,36 +210,67 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
                     // share of the line box, so an Arabic line with English words in it is searchable in
                     // both instead of losing its Latin words to the Arabic face. The layer is invisible, so
                     // proportional positions are enough and readers sort the runs by position.
+                    // One text block for the whole line, with the font switched per run and each run placed
+                    // by its own matrix. Separate blocks per run made a reader sort the runs by position,
+                    // which put the Arabic words back in the wrong order when the text was copied; one block
+                    // keeps the order the line was written in and still lets each script use its own font.
+                    sb.append("BT 3 Tr\n")
+                    // A Latin run stays one string so its own spaces survive; an Arabic run is written
+                    // word by word with a real space between words, because the Arabic face has no space
+                    // glyph and a dropped space glues "Lecture 1" to the word after it when it is copied.
                     val total = runs.sumOf { it.second.length }.coerceAtLeast(1)
                     var before = 0
                     for ((runArabic, runText) in runs) {
-                        val runW = runPts * runText.length / total
-                        val runX = x + runPts * before / total
+                        val offset = before
                         before += runText.length
-                        if (runW < 0.5f || runText.isBlank()) continue
+                        val trimmed = runText.trim()
+                        if (trimmed.isEmpty()) continue
+                        val lead = runText.indexOf(trimmed.first())
+                        val baseX = x + runPts * (offset + lead) / total
+                        // A space glyph for the gap after this run: trimming took the space with it, and
+                        // without one a reader glues "Lecture 1" straight onto the Arabic word.
+                        val gapAfter = runText.lastOrNull()?.isWhitespace() == true
                         val runSize = minOf(
                             hPts * 0.8f,
-                            runW / (0.5f * runText.length.coerceAtLeast(1)),
+                            runPts * trimmed.length / total / (0.5f * trimmed.length.coerceAtLeast(1)),
                         ).coerceIn(1f, 200f)
-                        val runMatrix = "1 0 0 1 ${f(runX)} ${f(y)}"
-                        if (runArabic) {
-                            val hex = StringBuilder()
-                            for (c in runText) {
-                                val gid = gids[c.code] ?: continue
-                                arabicGlyphs[gid] = c.code
-                                hex.append("%04X".format(gid))
+                        if (!runArabic) {
+                            val enc = encodeWinAnsi(trimmed)
+                            if (enc.isNotEmpty()) {
+                                sb.append("/F1 ${f(runSize)} Tf 1 0 0 1 ${f(baseX)} ${f(y)} Tm (")
+                                    .append(enc).append(") Tj\n")
                             }
-                            if (hex.isEmpty()) continue
-                            arabicUsed = true
-                            sb.append("BT 3 Tr /F2 ${f(runSize)} Tf ").append(runMatrix)
-                                .append(" Tm <").append(hex).append("> Tj ET\n")
-                        } else {
-                            val enc = encodeWinAnsi(runText)
-                            if (enc.isEmpty()) continue
-                            sb.append("BT 3 Tr /F1 ${f(runSize)} Tf ").append(runMatrix)
-                                .append(" Tm (").append(enc).append(") Tj ET\n")
+                            if (gapAfter) emitGap(sb, x + runPts * (offset + runText.trimEnd().length) / total, hPts, y)
+                            continue
                         }
+                        var at = 0
+                        val words = trimmed.split(' ')
+                        for ((wi, word) in words.withIndex()) {
+                            if (word.isNotEmpty()) {
+                                val wordX = x + runPts * (offset + lead + at) / total
+                                val hex = StringBuilder()
+                                for (c in word) {
+                                    val gid = gids[c.code] ?: continue
+                                    arabicGlyphs[gid] = c.code
+                                    hex.append("%04X".format(gid))
+                                }
+                                if (hex.isNotEmpty()) {
+                                    arabicUsed = true
+                                    sb.append("/F2 ${f(runSize)} Tf 1 0 0 1 ${f(wordX)} ${f(y)} Tm <")
+                                        .append(hex).append("> Tj\n")
+                                }
+                            }
+                            at += word.length
+                            if (wi < words.size - 1) {
+                                // The gap between Arabic words: one Helvetica space at its own place.
+                                val spX = x + runPts * (offset + lead + at) / total
+                                sb.append("/F1 ${f(runSize)} Tf 1 0 0 1 ${f(spX)} ${f(y)} Tm ( ) Tj\n")
+                                at++
+                            }
+                        }
+                        if (gapAfter) emitGap(sb, x + runPts * (offset + runText.trimEnd().length) / total, hPts, y)
                     }
+                    sb.append("ET\n")
                     continue
                 }
                 // Glyph ids in logical order, and every glyph registered for the ToUnicode map, so the text
@@ -262,6 +293,11 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         return sb.toString()
     }
 
+    /** One Helvetica space at [atX]: the only way a space survives between two runs of a mixed line. */
+    private fun emitGap(sb: StringBuilder, atX: Float, hPts: Float, y: Float) {
+        sb.append("/F1 ${f(hPts * 0.8f)} Tf 1 0 0 1 ${f(atX)} ${f(y)} Tm ( ) Tj\n")
+    }
+
     /** Runs of Arabic and non-Arabic characters in a visual-order line, so each can use its own font. */
     private fun scriptRuns(text: String): List<Pair<Boolean, String>> {
         val out = ArrayList<Pair<Boolean, String>>()
@@ -269,6 +305,9 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         var current = false
         var started = false
         for (c in text) {
+            // A space belongs to the run it follows: splitting on spaces turned a plain Arabic line into
+            // three runs and sent it down the mixed-script path for no reason.
+            if (c.isWhitespace()) { sb.append(c); continue }
             val block = Character.UnicodeBlock.of(c)
             val isArabic = block == Character.UnicodeBlock.ARABIC ||
                 block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A ||

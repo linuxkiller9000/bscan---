@@ -24,7 +24,7 @@ class MissingGlyphTest {
         val bytes = pdf("الدرس الأول 📚 اليوم", withFont = true)
         assertTrue("still a PDF", String(bytes.copyOfRange(0, 5), Charsets.ISO_8859_1) == "%PDF-")
         val text = String(bytes, Charsets.ISO_8859_1)
-        assertTrue("the Arabic is still written", text.contains(" Tj ET"))
+        assertTrue("the Arabic is still written", text.contains("/F2 ") && text.contains("beginbfchar"))
     }
 
     @Test

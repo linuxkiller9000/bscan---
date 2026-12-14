@@ -688,3 +688,25 @@ From v0.5.6 on there is one release key:
 - The owner's phone had v0.4.7 installed, whose key cannot be reproduced, so v0.5.6 is a one-time
   uninstall: project data in app storage goes with it, so export PDFs from v0.4.7 first. Every
   release from v0.5.6 on installs over the previous one and keeps his projects.
+
+## Copy-paste order of a mixed Arabic/English line (v0.5.19)
+
+The text layer of a line that mixes scripts used to be written as one text block per script run, so a
+reader had to sort the runs by position and the copied text came back with the Arabic words out of order.
+It is now one text block for the whole line with the font switched per run and each run placed by its own
+matrix. Arabic runs are written word by word with a real space glyph between words and between the scripts.
+
+Measured on the PDF the test writes (`app/build/test-pdfs/mixed.pdf`, line "المحاضرة الأولى Lecture 1"),
+copied with three readers:
+
+| reader | copied text |
+| --- | --- |
+| PyMuPDF `get_text()` | `Lecture 1` then ` المحاضرة الأولى` on the next line |
+| MuPDF `mutool draw -F txt` | same |
+| Poppler `pdftotext -raw` | `Lecture 1 ‫الأولى‬` then `‫المحاضرة‬` |
+
+Before the change the same readers gave `Lecture 1لمحاضرة الأولى` (no space between the scripts, and
+Poppler reordered the Arabic words). Still not right: Poppler puts the two Arabic words on separate lines,
+and the Latin run is copied before the Arabic because that is where it sits on the page (the Arabic starts
+at the right edge); a reader that sorts by position cannot be told otherwise from inside the PDF. The order
+of the Arabic words is correct in two of the three readers. Not tried in a phone PDF viewer yet.
