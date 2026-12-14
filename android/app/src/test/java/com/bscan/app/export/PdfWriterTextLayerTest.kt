@@ -65,6 +65,26 @@ class PdfWriterTextLayerTest {
         out.writeBytes(bytes)
     }
 
+
+    @Test
+    fun aLineThatMixesArabicAndEnglishIsSearchableInBoth() {
+        val font = File("src/main/assets/fonts/NotoNaskhArabic-Regular.ttf").readBytes()
+        val bytes = PdfWriter.toBytes { w ->
+            w.addJpegPage(
+                jpeg(), 240, 340, PdfWriter.A4_WIDTH_PT, PdfWriter.A4_HEIGHT_PT,
+                listOf(PdfWriter.TextLine("المحاضرة الأولى Lecture 1", 0.06f, 0.20f, 0.90f, 0.24f)),
+                arabicFont = font,
+            )
+        }
+        val text = String(bytes, Charsets.ISO_8859_1)
+        assertTrue("the Arabic face is still used for the Arabic run", text.contains("/FontFile2"))
+        assertTrue(
+            "the Latin words of a mixed line must be written with the base font, not swallowed by the Arabic face",
+            text.contains("Lecture 1") && text.contains("/BaseFont /Helvetica"),
+        )
+        File("build/test-pdfs/mixed.pdf").apply { parentFile.mkdirs() }.writeBytes(bytes)
+    }
+
     @Test
     fun bracketsInTheTextDoNotBreakThePdf() {
         val text = String(pdf(listOf(PdfWriter.TextLine("Question (2) \\ answer", 0.1f, 0.2f, 0.8f, 0.24f))), Charsets.ISO_8859_1)

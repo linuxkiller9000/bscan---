@@ -203,6 +203,45 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
                 else -> "1 0 0 1 ${f(x)} ${f(y)}"
             }
             if (arabic) {
+                val visual = com.bscan.app.ocr.paddle.BidiOrder.logicalToVisual(line.text)
+                val runs = scriptRuns(visual)
+                if (rotation == 0 && runs.size > 1) {
+                    // A line that mixes scripts: each run is written with the font that can draw it, at its
+                    // share of the line box, so an Arabic line with English words in it is searchable in
+                    // both instead of losing its Latin words to the Arabic face. The layer is invisible, so
+                    // proportional positions are enough and readers sort the runs by position.
+                    val total = runs.sumOf { it.second.length }.coerceAtLeast(1)
+                    var before = 0
+                    for ((runArabic, runText) in runs) {
+                        val runW = runPts * runText.length / total
+                        val runX = x + runPts * before / total
+                        before += runText.length
+                        if (runW < 0.5f || runText.isBlank()) continue
+                        val runSize = minOf(
+                            hPts * 0.8f,
+                            runW / (0.5f * runText.length.coerceAtLeast(1)),
+                        ).coerceIn(1f, 200f)
+                        val runMatrix = "1 0 0 1 ${f(runX)} ${f(y)}"
+                        if (runArabic) {
+                            val hex = StringBuilder()
+                            for (c in runText) {
+                                val gid = gids[c.code] ?: continue
+                                arabicGlyphs[gid] = c.code
+                                hex.append("%04X".format(gid))
+                            }
+                            if (hex.isEmpty()) continue
+                            arabicUsed = true
+                            sb.append("BT 3 Tr /F2 ${f(runSize)} Tf ").append(runMatrix)
+                                .append(" Tm <").append(hex).append("> Tj ET\n")
+                        } else {
+                            val enc = encodeWinAnsi(runText)
+                            if (enc.isEmpty()) continue
+                            sb.append("BT 3 Tr /F1 ${f(runSize)} Tf ").append(runMatrix)
+                                .append(" Tm (").append(enc).append(") Tj ET\n")
+                        }
+                    }
+                    continue
+                }
                 // Glyph ids in logical order, and every glyph registered for the ToUnicode map, so the text
                 // comes back as readable Arabic when it is copied or searched.
                 val hex = StringBuilder()
@@ -221,6 +260,29 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
             }
         }
         return sb.toString()
+    }
+
+    /** Runs of Arabic and non-Arabic characters in a visual-order line, so each can use its own font. */
+    private fun scriptRuns(text: String): List<Pair<Boolean, String>> {
+        val out = ArrayList<Pair<Boolean, String>>()
+        val sb = StringBuilder()
+        var current = false
+        var started = false
+        for (c in text) {
+            val block = Character.UnicodeBlock.of(c)
+            val isArabic = block == Character.UnicodeBlock.ARABIC ||
+                block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A ||
+                block == Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_B
+            if (!started) { current = isArabic; started = true }
+            if (isArabic != current) {
+                out += current to sb.toString()
+                sb.clear()
+                current = isArabic
+            }
+            sb.append(c)
+        }
+        if (sb.isNotEmpty()) out += current to sb.toString()
+        return out
     }
 
     /** PDF literal string for the text, or "" when it holds characters Helvetica cannot draw. */
