@@ -19,14 +19,14 @@ enum class OcrSpeed(val detLimit: Int) {
 /**
  * The detector's input size for one page, given the speed setting and the page's long edge.
  *
- * A large photo must not be shrunk below 1280 on its long edge. Measured on rendered table pages: the
- * smallest print (18-30 px tall in a 2400-4000 px photo) is found and read with the detector at 1280 and
- * is lost at 960, because the detector needs roughly 9-10 px per text line in its own input. On a page
- * that is already 1280 px or smaller nothing changes, so small imports and gallery photos cost the same
- * as before. The setting still raises the limit above this floor (SHARP) for dense pages.
+ * A page that is already at or near the detector's size is read exactly as before: raising the limit on a
+ * 1280 px photo was measured to make it worse (page 2's first line went from a correct sentence to
+ * "26 Mthanr wctn."), because the boxes come out tighter and the recogniser loses the tops of letters.
+ * Only a genuinely large photo - the camera's own output, several times the detector's size - is allowed a
+ * bigger input, and then at most 1280, which is where the small print of a 2400-4000 px page is found.
  */
 fun detectionLimit(setting: OcrSpeed, sourceLongEdge: Int): Int =
-    maxOf(setting.detLimit, minOf(1280, sourceLongEdge))
+    maxOf(setting.detLimit, minOf(1280, sourceLongEdge / 2))
 
 data class ProcessingPreferences(
     val sequentialSinglePageProcessing: Boolean = true,

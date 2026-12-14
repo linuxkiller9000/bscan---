@@ -462,6 +462,37 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## One model per line, chosen by the page's script (14 Dec, night)
+
+The script setting used to be one model for the whole page, chosen by the phone's language, with a third
+"Both" option that ran both models on every line (4 to 7 times the time). Neither is right for his
+worksheets, which mix Arabic questions with English words on the same page.
+
+Measured on his pages (harness, one core, detector at 960; characters, Arabic characters, recognition time):
+
+| page | Latin only | Arabic only | routing |
+| --- | --- | --- | --- |
+| 2, English questions | 17 lines, 342 ch, 4.7 s | 17 lines, 471 ch, 7.4 s | 16 lines, 330 ch, 4.3 s, 0 re-reads |
+| 3, English + table | 16 lines, 231 ch, 4.5 s | 16 lines, 284 ch, 6.9 s | 16 lines, 242 ch, 3.7 s, 0 re-reads |
+| 7, Arabic worksheet | 4 lines, 28 ch of garbage, 6.5 s | 19 lines, 643 ch, 10.9 s | 19 lines, 643 ch, 10.7 s, 7 of 44 re-reads |
+
+How it works: a probe of up to four lines with the Arabic model (which carries Latin characters too) decides
+the page's script; every line is then read with that one model, and a line is re-read with the other model
+only when its text holds letters but none of the page's script. The first version used a confidence
+threshold instead and re-read 14 of 47 lines on an English page for no gain; the script test is what makes it
+cheap.
+
+`PaddleScript.AUTO` now means this routing, and it is the default on every phone regardless of the phone's
+language. The setting is still there for anyone who wants to force one model; its label changed from
+"Both (slower)" to "Automatic (Arabic and English)".
+
+Also fixed in the same pass: the detector floor from earlier was hurting his 1280 px pages (raising detection
+from 960 to 1280 turned page 2's first line into "26 Mthanr wctn."). The floor now applies only to a photo at
+least twice the detector's size: `max(setting, min(1280, longEdge/2))`, so his pages stay at 960.
+
+Not measured: page 6 (dense Arabic, sideways). The harness path used for this comparison does not apply the
+app's page-rotation step, so its numbers are not comparable; the routing runs after rotation in the app.
+
 ## Improvement: a page is read while you keep scanning (14 Dec, night)
 
 A student scanning a chapter had to wait for the whole chapter to be read after the last photo. Now each

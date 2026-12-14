@@ -198,7 +198,7 @@
     <string name="ocr_script">Text language</string>
     <string name="ocr_script_arabic">Arabic</string>
     <string name="ocr_script_latin">Latin / European</string>
-    <string name="ocr_script_auto">Both (slower)</string>
+    <string name="ocr_script_auto">Automatic (Arabic and English)</string>
     <string name="ocr_prep">Preparation</string>
     <string name="ocr_prep_auto">Auto: crop + clean grayscale</string>
     <string name="ocr_prep_bw">Auto: black &amp; white, denoised</string>

@@ -17,8 +17,15 @@ class DetectionLimitTest {
     }
 
     @Test
-    fun aLargePhotoIsNeverShrunkBelow1280() {
-        assertEquals(1280, detectionLimit(OcrSpeed.FAST, 2400))
+    fun aPhotoAtOrNearTheDetectorSizeIsNotTouched() {
+        // Measured: raising the limit on his 1280 px pages made page 2's first line worse, so it stays at 960.
+        assertEquals(960, detectionLimit(OcrSpeed.FAST, 1280))
+        assertEquals(960, detectionLimit(OcrSpeed.FAST, 1600))
+    }
+
+    @Test
+    fun aLargePhotoGetsABiggerInputButNotUnlimited() {
+        assertEquals(1200, detectionLimit(OcrSpeed.FAST, 2400))
         assertEquals(1280, detectionLimit(OcrSpeed.FAST, 3200))
         assertEquals(1280, detectionLimit(OcrSpeed.FAST, 4000))
     }
@@ -30,8 +37,8 @@ class DetectionLimitTest {
     }
 
     @Test
-    fun aSourceBetween960And1280IsUsedAtItsOwnSize() {
-        assertEquals(1000, detectionLimit(OcrSpeed.FAST, 1000))
-        assertEquals(1200, detectionLimit(OcrSpeed.FAST, 1200))
+    fun aSourceBelowTheSettingKeepsTheSetting() {
+        assertEquals(960, detectionLimit(OcrSpeed.FAST, 1000))
+        assertEquals(960, detectionLimit(OcrSpeed.FAST, 800))
     }
 }

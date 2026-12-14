@@ -48,8 +48,11 @@ class PreferencesStore(context: Context) {
         val name = prefs.getString(KEY_PADDLE_SCRIPT, null)
         val stored = PaddleScript.entries.firstOrNull { it.name == name }
         if (stored != null) return stored
-        val arabicPhone = appContext.resources.configuration.locales[0].language == "ar"
-        return if (arabicPhone) PaddleScript.ARABIC else PaddleScript.LATIN
+        // AUTO used to mean "run both models on every line", which cost 4 to 7 times the time. It now means
+        // one model per line, chosen by the page's script (measured: an English page re-reads 0 of 47 lines,
+        // an Arabic worksheet 7 of 44, matching the best single model at that model's cost), so it is the
+        // right default on every phone regardless of the phone's language.
+        return PaddleScript.AUTO
     }
 
     private val _documentStyle = MutableStateFlow(readStyle())
