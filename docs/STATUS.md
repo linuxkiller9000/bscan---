@@ -733,3 +733,30 @@ this one, so the crop outline could attach to the wrong page.
 Stage timings are logged on the device under tag `BScanCapture` (`camera <ms>`, `store <ms>`). They are not
 measured here: this machine has no phone and no emulator (no KVM), so the milliseconds per stage have to come
 from his phone.
+
+## The capture queue belongs to the application (v0.5.21)
+
+v0.5.20 moved the save off the shutter but left the queue inside the camera screen, so leaving the screen
+while shots were still queued dropped them. That is the worst kind of bug here: he would find out later, when
+a chapter is missing a page and there is no way to tell which.
+
+Now `CaptureSaver` lives in the app container with the app's own coroutine scope, and every shot is written as
+a small text record next to its photo in `files/pending-captures/` before it is queued. The record holds the
+photo path, the project (or the scan session), the outline he saw, whether it was an open-book spread, and
+when it was shot. The record is deleted only once the page is stored. On the next launch the application
+picks up everything still in that folder and stores it, oldest shot first, in the same order, so page order
+survives a kill. The first shot of a session creates the project and writes its id into the records still
+waiting for that session, so a kill between two shots does not split one session into two projects.
+
+What is not silent: a shot whose record could not be written, or which fails to store three times, keeps its
+photo and its record and is counted, and the camera screen shows "%d page(s) could not be saved". Photos with
+no record at all (the process died between the camera writing the file and the record being written) are
+removed after an hour and the count is logged. Nothing is deleted while it might still be a page he shot.
+
+OCR handoff moved with the queue, so a page stored after he has left the camera is still read in the
+background. A retake now also goes through the queue and the screen goes back as soon as the photo is written;
+if the retake fails the old photo stays, so nothing is lost, and the failure is counted and shown.
+
+Tested: 7 new unit tests on the record format, ordering, unreadable records, the session-to-project rewrite,
+record deletion, the orphan sweep, and where the camera writes its shots. Full suite green. Not verified on a
+phone: no phone or emulator here (no KVM).

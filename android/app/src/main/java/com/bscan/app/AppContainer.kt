@@ -2,6 +2,7 @@ package com.bscan.app
 
 import android.content.Context
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import com.bscan.app.core.data.db.BscanDatabase
 import com.bscan.app.core.data.preferences.PreferencesStore
 import com.bscan.app.core.data.repository.LocalProjectRepository
@@ -69,6 +70,26 @@ class AppContainer(context: Context) {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /**
+     * Camera shots are stored by the application, not by the camera screen: leaving the screen, or the process
+     * being killed, must not cost him a page he already shot. See [com.bscan.app.core.data.capture.CaptureSaver].
+     */
+    val captureSaver: com.bscan.app.core.data.capture.CaptureSaver by lazy {
+        com.bscan.app.core.data.capture.CaptureSaver(
+            repository = projectRepository,
+            pageRenderer = pageRenderer,
+            backgroundOcr = backgroundOcr,
+            store = com.bscan.app.core.data.capture.CaptureStore(java.io.File(appContext.filesDir, "pending-captures")),
+            scope = appScope,
+            log = { android.util.Log.i("BScanCapture", it) },
+        )
+    }
+
+    /** Finishes whatever the last run left half-stored. Called once, from the application. */
+    fun startCaptureRecovery() {
+        appScope.launch { captureSaver.start() }
     }
 
     val projectRepository: ProjectRepository by lazy {

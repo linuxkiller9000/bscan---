@@ -254,9 +254,7 @@ fun BscanRootApp(
                     },
                 )
                 CameraScreen(
-                    repository = container.projectRepository,
-                    onPageReady = { project, page -> container.backgroundOcr.enqueue(project, page) },
-                    pageRenderer = container.pageRenderer,
+                    captureSaver = container.captureSaver,
                     preferencesStore = container.preferencesStore,
                     projectId = targetProjectId,
                     retakePageId = retakePageId,

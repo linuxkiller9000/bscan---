@@ -93,6 +93,7 @@
     <string name="cam_capture">Capture page</string>
     <string name="cam_done">Done</string>
     <string name="cam_saving_pages">Saving %1$d</string>
+    <string name="cam_save_failed">%1$d page(s) could not be saved. They are still on the phone and will be tried again.</string>
     <string name="cam_pages_captured">%1$d captured</string>
     <string name="cam_saving">Saving page…</string>
     <string name="cam_tap_focus">Tap the preview to focus</string>
