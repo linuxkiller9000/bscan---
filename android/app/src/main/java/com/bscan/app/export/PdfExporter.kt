@@ -32,10 +32,13 @@ class PdfExporter(
         project: ScanProject,
         quality: PdfQuality,
         searchable: Boolean = true,
+        range: PageRange = PageRange.all(project.pages.size),
         onProgress: (done: Int, total: Int) -> Unit,
     ): Result =
         withContext(Dispatchers.IO) {
             if (project.pages.isEmpty()) throw ExportException(ExportException.Reason.NO_PAGES)
+            // Only the pages he picked, in project order; a range that no longer fits the project is clamped.
+            val selected = range.slice(project.pages.size).map { project.pages[it] }
             val dir = exportsDir().apply { mkdirs() }
             // A process killed mid-export leaves its temp file behind; unique temp names mean they would
             // otherwise pile up forever.
@@ -50,9 +53,9 @@ class PdfExporter(
             val temp = File(dir, ".${target.name}.${java.util.UUID.randomUUID()}.tmp")
             try {
                 PdfWriter(temp.outputStream().buffered()).use { pdf ->
-                    project.pages.forEachIndexed { index, page ->
+                    selected.forEachIndexed { index, page ->
                         coroutineContext.ensureActive()
-                        onProgress(index, project.pages.size)
+                        onProgress(index, selected.size)
                         // One unreadable page (file deleted, corrupt image) must not lose the whole PDF.
                         val bmp = try {
                             renderer.render(page.originalFilePath, page.edits, quality.maxLongEdgePx)
@@ -79,10 +82,10 @@ class PdfExporter(
                     }
                     // Checked before finish(): finishing with no page throws a developer-level error, and
                     // the person needs a sentence they can act on.
-                    if (skipped == project.pages.size) throw ExportException(ExportException.Reason.NONE_READABLE)
+                    if (skipped == selected.size) throw ExportException(ExportException.Reason.NONE_READABLE)
                     pdf.finish()
                 }
-                onProgress(project.pages.size, project.pages.size)
+                onProgress(selected.size, selected.size)
                 if (target.exists() && !target.delete()) {
                     throw ExportException(ExportException.Reason.WRITE_FAILED, "could not replace the previous PDF")
                 }
@@ -90,7 +93,7 @@ class PdfExporter(
                     throw ExportException(ExportException.Reason.WRITE_FAILED, "could not save the PDF")
                 }
                 pruneOldExports(dir, target)
-                Result(target, project.pages.size - skipped, skipped)
+                Result(target, selected.size - skipped, skipped)
             } catch (e: ExportException) {
                 throw e
             } catch (e: java.io.IOException) {

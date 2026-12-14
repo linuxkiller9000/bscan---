@@ -918,3 +918,20 @@ Checked, no change needed, with the reason:
   declared with `defaultValue = false`, so the query is optional.
 - The unread line is a click inside a clickable card. Verified with a UI test rather than by argument:
   tapping the line fires only the reading action, tapping the project name fires only the card's own click.
+
+## Export a page range, not the whole chapter (v0.5.30)
+
+He scans a sixty-page chapter and wants to send pages twelve to twenty to someone. The export screen wrote the
+whole project, every time, and there was no way to ask for a slice.
+
+Now the screen has a range: two ends moved a page at a time (a slider cannot land on page twelve), the count it
+will write ("9 of 60"), and "All pages" to go back. The button says how many pages it will write when the range
+is not the whole project. The exporter takes the range and writes only those pages, in project order.
+
+Both ends stay inside the project and the right way round, and the range is clamped again when the export runs,
+so a project that shrank while the screen was open cannot produce an empty or out-of-bounds export. A range on a
+project with no pages yields nothing to export, which is the existing "no pages" reason.
+
+Checked: the row rendered and inspected (`shots/export-range.png`), seven unit tests on the range arithmetic
+(whole project, a slice, one page, ends swapped, past the end, project shrank, empty project), full suite green.
+Not verified on a phone.

@@ -27,6 +27,8 @@ data class ExportUiState(
     val errorReason: com.bscan.app.export.ExportException.Reason? = null,
     val exportedPages: Int = 0,
     val skippedPages: Int = 0,
+    /** Which pages this export covers, 1-based, in project order. */
+    val range: com.bscan.app.export.PageRange = com.bscan.app.export.PageRange(1, 1),
 )
 
 class ExportViewModel(private val projectId: String, private val container: AppContainer) : ViewModel() {
@@ -34,13 +36,20 @@ class ExportViewModel(private val projectId: String, private val container: AppC
         val quality: PdfQuality, val working: Boolean, val done: Int, val total: Int,
         val file: File?, val error: String?, val reason: com.bscan.app.export.ExportException.Reason?,
         val exported: Int, val skipped: Int,
+        val range: com.bscan.app.export.PageRange,
     )
 
-    private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0))
+    private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0, com.bscan.app.export.PageRange(1, 1)))
     private var job: Job? = null
 
     val state: StateFlow<ExportUiState> = combine(container.projectRepository.observeProject(projectId), s) { p, x ->
-        ExportUiState(p, x.quality, x.working, x.done, x.total, x.file, x.error, x.reason, x.exported, x.skipped)
+        // A range set before the project was loaded (or after pages were removed) is kept inside the project.
+        val count = p?.pages?.size ?: 0
+        val range = if (count > 0) com.bscan.app.export.PageRange.clamp(x.range.from, x.range.to, count)
+        else com.bscan.app.export.PageRange(1, 1)
+        ExportUiState(
+            p, x.quality, x.working, x.done, x.total, x.file, x.error, x.reason, x.exported, x.skipped, range,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportUiState())
 
     val searchable: StateFlow<Boolean> = container.preferencesStore.searchablePdf
@@ -49,13 +58,24 @@ class ExportViewModel(private val projectId: String, private val container: AppC
 
     fun setQuality(q: PdfQuality) { if (!s.value.working) s.value = s.value.copy(quality = q, file = null, error = null, reason = null, exported = 0, skipped = 0) }
 
+    /** Moves one end of the range. Both ends are kept inside the project and the right way round. */
+    fun setRange(from: Int, to: Int) {
+        if (s.value.working) return
+        val count = state.value.project?.pages?.size ?: 0
+        if (count <= 0) return
+        s.value = s.value.copy(
+            range = com.bscan.app.export.PageRange.clamp(from, to, count), file = null, error = null, reason = null,
+        )
+    }
+
     fun createPdf() {
         val project = state.value.project ?: return
         if (s.value.working) return
+        val range = state.value.range
         job = viewModelScope.launch {
-            s.value = s.value.copy(working = true, error = null, reason = null, file = null, done = 0, total = project.pages.size, exported = 0, skipped = 0)
+            s.value = s.value.copy(working = true, error = null, reason = null, file = null, done = 0, total = range.count(project.pages.size), exported = 0, skipped = 0)
             try {
-                val result = container.pdfExporter.export(project, s.value.quality, container.preferencesStore.searchablePdf.value) { d, t -> s.value = s.value.copy(done = d, total = t) }
+                val result = container.pdfExporter.export(project, s.value.quality, container.preferencesStore.searchablePdf.value, range) { d, t -> s.value = s.value.copy(done = d, total = t) }
                 s.value = s.value.copy(working = false, file = result.file, exported = result.pages, skipped = result.skipped)
             } catch (e: CancellationException) {
                 s.value = s.value.copy(working = false); throw e

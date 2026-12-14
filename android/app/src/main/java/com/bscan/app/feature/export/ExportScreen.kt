@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -92,6 +93,14 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                     )
                 }
             }
+            if (pageCount > 1) {
+                PageRangeRow(
+                    range = ui.range,
+                    pageCount = pageCount,
+                    enabled = !ui.working,
+                    onChange = viewModel::setRange,
+                )
+            }
             val searchable by viewModel.searchable.collectAsStateWithLifecycle()
             SearchablePdfRow(checked = searchable, enabled = !ui.working, onChange = viewModel::setSearchable)
             if (ui.working) {
@@ -99,7 +108,14 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                 LinearProgressIndicator(progress = { if (ui.total == 0) 0f else ui.done / ui.total.toFloat() }, modifier = Modifier.fillMaxWidth())
             } else {
                 Button(onClick = viewModel::createPdf, enabled = pageCount > 0, shape = MaterialTheme.shapes.small) {
-                    Text(stringResource(R.string.export_create))
+                    val picked = ui.range.count(pageCount)
+                    Text(
+                        if (picked in 1 until pageCount) {
+                            stringResource(R.string.export_create_range, picked)
+                        } else {
+                            stringResource(R.string.export_create)
+                        },
+                    )
                 }
             }
             // A failure with a known reason is said in the person's own language; anything else keeps the
@@ -142,6 +158,51 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                 }
             }
         }
+    }
+}
+
+/**
+ * Which pages to write. Two ends, each moved a page at a time, because a chapter is sixty pages and a slider
+ * cannot land on page twelve. Both ends stay inside the project and the right way round.
+ */
+@Composable
+internal fun PageRangeRow(
+    range: com.bscan.app.export.PageRange,
+    pageCount: Int,
+    enabled: Boolean,
+    onChange: (Int, Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.export_range), style = MaterialTheme.typography.labelMedium)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StepControl(
+                label = stringResource(R.string.export_range_from, range.from),
+                enabled = enabled && range.from > 1,
+                onStep = { onChange(range.from - 1, range.to) },
+            )
+            StepControl(
+                label = stringResource(R.string.export_range_to, range.to),
+                enabled = enabled && range.to < pageCount,
+                onStep = { onChange(range.from, range.to + 1) },
+            )
+            Text(
+                stringResource(R.string.export_range_count, range.count(pageCount), pageCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (range.from != 1 || range.to != pageCount) {
+                TextButton(onClick = { onChange(1, pageCount) }, enabled = enabled) {
+                    Text(stringResource(R.string.export_range_all))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepControl(label: String, enabled: Boolean, onStep: () -> Unit) {
+    OutlinedButton(onClick = onStep, enabled = enabled, shape = MaterialTheme.shapes.small) {
+        Text(label)
     }
 }
 
