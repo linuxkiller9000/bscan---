@@ -26,6 +26,20 @@ data class TextBox(val x0: Float, val y0: Float, val x1: Float, val y1: Float, v
 /** Which recognised lines are worth keeping. */
 object OcrLineFilter {
     /**
+     * A reading that is mostly one letter repeated is the recogniser losing the line, not words. Showing it
+     * would put garbage into his document, so such a line is re-read once and then left out entirely.
+     */
+    fun looksLikeGarbage(text: String): Boolean {
+        val letters = text.filter { it.isLetter() }
+        if (letters.length < 6) return false
+        val counts = HashMap<Char, Int>()
+        for (c in letters) counts[c] = (counts[c] ?: 0) + 1
+        val top = counts.values.max()
+        if (top.toFloat() / letters.length >= 0.5f) return true
+        return counts.size <= 2 && letters.length >= 8
+    }
+
+    /**
      * A one or two character reading off a graphic (a logo mark, a flask outline) is noise, not text.
      * Real short text - a page number, a chapter digit - is read confidently and stays.
      */

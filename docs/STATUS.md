@@ -154,8 +154,18 @@ What the numbers say:
    runs on dense or skewed lines.
 3. **AUTO (both models) is expensive**: recognition went from 3.5-5 s to 14-36 s per page on the same
    hardware, and on Arabic pages the Latin model sometimes won a line it could not read.
-4. Nothing here is on the phone. This harness also skips the app's auto-crop, so the real app should do
-   better on the skewed English pages than these numbers show.
+4. Nothing here is on the phone. This harness also skips the app's auto-crop and UVDoc, so the real app
+   should do better on the skewed English pages than these numbers show. Adding those two steps to the
+   harness is open work: the numbers above are a stress row, not what he will see.
+
+### Fixes that came out of the corpus (commit db246fd and later)
+
+- `LineGrouper.groupVertical` groups turned boxes into lines (a sideways line is several boxes stacked
+  down the page), reads the groups left to right and the words top to bottom, and the engine emits one
+  line per group with its union box. Before this, a sideways page came back as fragments.
+- `OcrLineFilter.looksLikeGarbage` catches a reading that is mostly one letter repeated (the recogniser
+  losing the line). The engine re-reads such a line once on a 15 percent wider crop and, if it is still
+  noise, drops it instead of printing it into the document. Tests in `GarbageLineTest`.
 
 ## Known imperfect, honestly
 

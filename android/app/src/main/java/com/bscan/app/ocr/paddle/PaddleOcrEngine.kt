@@ -101,8 +101,8 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                         var box: TextBox? = null
                         var rotation = 90
                         val parts = group.map { b ->
-                            val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
-                            if (OcrLineFilter.keep(reading.text, reading.confidence)) {
+                            val reading = readLine(env, rec, rec2, bitmap, b, dict, dict2, vertical = true)
+                            if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
                                 confSum += reading.confidence; confN++
                                 box = box?.union(b) ?: b
                                 rotation = reading.rotationDegrees
@@ -123,8 +123,8 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                     var box: TextBox? = null
                     var rotation = 0
                     val parts = line.map { b ->
-                        val reading = bestReading(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
-                        if (OcrLineFilter.keep(reading.text, reading.confidence)) {
+                        val reading = readLine(env, rec, rec2, bitmap, b, dict, dict2, vertical = false)
+                        if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
                             confSum += reading.confidence; confN++
                             box = box?.union(b) ?: b
                             if (reading.rotationDegrees != 0) rotation = reading.rotationDegrees
@@ -207,9 +207,10 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         dict: List<String>,
         dict2: List<String>?,
         vertical: Boolean,
+        pad: Float = 0f,
     ): Reading {
         fun read(session: OrtSession, chars: List<String>, rotation: Int): Reading {
-            val (t, c) = recognizeBox(env, session, bmp, b, chars, rotation)
+            val (t, c) = recognizeBox(env, session, bmp, b, chars, rotation, pad)
             return Reading(t, c, rotation)
         }
 
@@ -238,6 +239,27 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         return if (takeLatin) second else first
     }
 
+    /**
+     * Reads one line and refuses to pass garbage on. A reading that is mostly one repeated letter is retried
+     * once on a wider crop; if it still looks like noise the line is dropped rather than shown as text.
+     */
+    private fun readLine(
+        env: OrtEnvironment,
+        rec: OrtSession,
+        rec2: OrtSession?,
+        bmp: Bitmap,
+        b: TextBox,
+        dict: List<String>,
+        dict2: List<String>?,
+        vertical: Boolean,
+    ): Reading? {
+        val first = bestReading(env, rec, rec2, bmp, b, dict, dict2, vertical)
+        if (!OcrLineFilter.looksLikeGarbage(first.text)) return first
+        val wider = bestReading(env, rec, rec2, bmp, b, dict, dict2, vertical, pad = 0.15f)
+        if (!OcrLineFilter.looksLikeGarbage(wider.text) && wider.confidence > first.confidence) return wider
+        return null
+    }
+
     /** One recogniser's answer, with the turn that produced it. */
     private data class Reading(val text: String, val confidence: Float, val rotationDegrees: Int)
 
@@ -261,9 +283,13 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         b: TextBox,
         dict: List<String>,
         rotationDegrees: Int = 0,
+        pad: Float = 0f,
     ): Pair<String, Float> {
-        val x0 = max(0, b.x0.toInt()); val y0 = max(0, b.y0.toInt())
-        val x1 = min(bmp.width, ceil(b.x1).toInt()); val y1 = min(bmp.height, ceil(b.y1).toInt())
+        // [pad] widens the crop for a second attempt: a tight box can cut the ascenders off a line the
+        // detector under-shot, and the recogniser then repeats one letter.
+        val padX = b.width * pad; val padY = b.height * pad
+        val x0 = max(0, (b.x0 - padX).toInt()); val y0 = max(0, (b.y0 - padY).toInt())
+        val x1 = min(bmp.width, ceil(b.x1 + padX).toInt()); val y1 = min(bmp.height, ceil(b.y1 + padY).toInt())
         if (x1 - x0 < 4 || y1 - y0 < 4) return "" to 0f
         val raw = Bitmap.createBitmap(bmp, x0, y0, x1 - x0, y1 - y0)
         // Sideways text is turned upright before it reaches a recogniser that expects a wide line.
