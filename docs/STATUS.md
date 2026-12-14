@@ -974,3 +974,19 @@ muted one, and it is not invisible (at least 3:1).
 
 Rendered and inspected the project card with the raised muted colour: the date line is legible without competing
 with the project name or the unread line.
+
+## Open the PDF he just made (v0.5.33)
+
+After an export the screen offered Share and Save to device. There was no way to look at the result before
+sending it to anyone, which is the first thing you want after a chapter export: is it the right pages, is the
+crop right, did the searchable layer land.
+
+An Open button now hands the file to whatever PDF viewer the phone has, with a read grant on the file, and if
+there is no viewer at all the screen says so in his language instead of doing nothing.
+
+Range bug pass, checked by reading the paths rather than by new tests:
+- A one-page project hides the range row and exports that page.
+- Pages deleted while the screen is open: the range is clamped when the project flow re-emits and again when the
+  export runs, so the export can never be empty or out of bounds.
+- Changing the range while a run is in progress is refused, and a finished export's file is cleared when the
+  range changes, so he cannot share a PDF that does not match the range on screen.

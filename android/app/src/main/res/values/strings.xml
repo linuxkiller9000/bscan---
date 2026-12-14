@@ -211,6 +211,8 @@
     <string name="ocr_time_total">Whole run: %1$.1f s for %2$d pages</string>
     <string name="export_share">Share</string>
     <string name="export_save">Save to device</string>
+    <string name="export_open">Open</string>
+    <string name="export_no_viewer">No app on this phone can open a PDF.</string>
     <string name="export_saved">Saved</string>
     <string name="export_error">Export failed: %1$s</string>
     <string name="export_empty">Add at least one page first.</string>

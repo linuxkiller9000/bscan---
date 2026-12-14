@@ -155,6 +155,19 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                     OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { saveLauncher.launch(file.name) }) {
                         Text(stringResource(R.string.export_save))
                     }
+                    // He should be able to check the result before sending it to anyone.
+                    OutlinedButton(
+                        shape = MaterialTheme.shapes.small,
+                        onClick = {
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            val view = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/pdf")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            runCatching { context.startActivity(view) }
+                                .onFailure { viewModel.reportError(context.getString(R.string.export_no_viewer)) }
+                        },
+                    ) { Text(stringResource(R.string.export_open)) }
                 }
             }
         }

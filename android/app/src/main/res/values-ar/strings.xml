@@ -210,6 +210,8 @@
     <string name="ocr_time_total">الرحلة كاملة: %1$.1f ث لـ %2$d صفحة</string>
     <string name="export_share">مشاركة</string>
     <string name="export_save">حفظ على الجهاز</string>
+    <string name="export_open">فتح</string>
+    <string name="export_no_viewer">لا يوجد تطبيق على هذا الهاتف يمكنه فتح ملف PDF.</string>
     <string name="export_saved">تم الحفظ</string>
     <string name="export_error">فشل التصدير: %1$s</string>
     <string name="export_empty">أضف صفحة واحدة على الأقل أولًا.</string>
