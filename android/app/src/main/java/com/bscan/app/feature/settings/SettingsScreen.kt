@@ -38,6 +38,7 @@ import com.bscan.app.BuildConfig
 import com.bscan.app.R
 import com.bscan.app.core.model.OcrSpeed
 import com.bscan.app.core.model.PreviewResolutionCap
+import androidx.compose.material3.TextButton
 import com.bscan.app.core.ui.components.BscanCard
 import com.bscan.app.core.ui.components.BscanFormatters
 import com.bscan.app.core.ui.components.StatusTag
@@ -97,6 +98,25 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                }
+            }
+        }
+
+        // Debug builds only: proves the crash handler works instead of hoping it does. Pressing this
+        // throws on the main thread exactly like a real crash, so the next launch must show the reason.
+        if (com.bscan.app.BuildConfig.DEBUG) {
+            item(key = "crash_test") {
+                BscanCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_crash_test_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = { throw RuntimeException("BScan crash test: this is a deliberate failure") }) {
+                            Text(stringResource(R.string.settings_crash_test_action))
+                        }
                     }
                 }
             }

@@ -29,10 +29,10 @@ object CrashLog {
         }
     }
 
-    private fun write(context: Context, thread: Thread, error: Throwable) {
-        val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val body = buildString {
-            append(stamp).append("  ").append(thread.name).append('\n')
+    /** What the file will say for this throwable. Separated so it can be tested without a real crash. */
+    fun describe(threadName: String, error: Throwable): String =
+        buildString {
+            append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())).append("  ").append(threadName).append('\n')
             append(error.toString()).append('\n')
             error.stackTrace.take(20).forEach { append("    at ").append(it).append('\n') }
             error.cause?.let { cause ->
@@ -40,9 +40,16 @@ object CrashLog {
                 cause.stackTrace.take(10).forEach { append("    at ").append(it).append('\n') }
             }
         }.take(MAX_CHARS)
+
+    /** Writes [error] as if it had killed the app. Used by the handler and by the debug trigger. */
+    fun record(context: Context, threadName: String, error: Throwable) {
         val f = file(context)
         f.parentFile?.mkdirs()
-        f.writeText(body)
+        f.writeText(describe(threadName, error))
+    }
+
+    private fun write(context: Context, thread: Thread, error: Throwable) {
+        runCatching { record(context, thread.name, error) }
     }
 
     fun read(context: Context): String? {
