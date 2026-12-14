@@ -204,6 +204,7 @@ class EditorViewModel(
                     page.originalFilePath, s.edits, com.bscan.app.processing.OcrPrepMode.AUTO_GRAY,
                 )
                 val bitmap = prepared.bitmap
+                val readToken = container.projectRepository.beginOcrRead(page.id)
                 try {
                     val result = container.ocrEngine(com.bscan.app.ocr.OcrEngineChoice.PADDLE).recognize(
                         bitmap,
@@ -211,9 +212,9 @@ class EditorViewModel(
                         com.bscan.app.ocr.PaddleScript.AUTO,
                         container.preferencesStore.preferences.value.ocrSpeed,
                     ) {}
-                    container.projectRepository.saveOcrResult(
+                    val saved = container.projectRepository.saveOcrResult(
                         page.id, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag,
-                        result.confidence, result.lines,
+                        result.confidence, result.lines, readToken,
                     )
                     // His corrections are never overwritten by a fresh reading, so say that plainly: the
                     // screen will still show his text, and the new reading sits underneath it.
@@ -221,10 +222,10 @@ class EditorViewModel(
                     _state.update {
                         it.copy(
                             busy = false,
-                            messageRes = if (keptCorrections) {
-                                com.bscan.app.R.string.editor_read_kept_corrections
-                            } else {
-                                com.bscan.app.R.string.editor_read_done
+                            messageRes = when {
+                                !saved -> com.bscan.app.R.string.editor_read_superseded
+                                keptCorrections -> com.bscan.app.R.string.editor_read_kept_corrections
+                                else -> com.bscan.app.R.string.editor_read_done
                             },
                         )
                     }

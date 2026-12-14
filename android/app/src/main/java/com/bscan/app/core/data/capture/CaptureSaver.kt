@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -63,7 +64,7 @@ class CaptureSaver(
             log("capture: ${recovered.size} shot(s) left from the last run, storing them now")
             recovered.forEach { record ->
                 record.projectId?.let { sessionProjects[record.sessionKey] = it }
-                _pending.value += 1
+                _pending.update { it + 1 }
                 channel.trySend(record)
             }
         }
@@ -74,7 +75,7 @@ class CaptureSaver(
                 } catch (t: Throwable) {
                     log("capture: ${record.id} failed: ${t.message}")
                 } finally {
-                    _pending.value = (_pending.value - 1).coerceAtLeast(0)
+                    _pending.update { (it - 1).coerceAtLeast(0) }
                 }
             }
         }
@@ -88,15 +89,16 @@ class CaptureSaver(
         start()
         if (!store.save(record)) {
             // No record, so no promise to the user that this page will be stored: keep the photo, count it.
-            _failures.value += 1
+            _failures.update { it + 1 }
             log("capture: could not write the record for ${record.id}; photo kept at ${record.photoPath}")
-            return
         }
-        _pending.value += 1
+        // Queued either way: without a record the shot is stored only if this run survives, which is still
+        // better than dropping a page he took.
+        _pending.update { it + 1 }
         if (channel.trySend(record).isFailure) {
-            _pending.value = (_pending.value - 1).coerceAtLeast(0)
+            _pending.update { (it - 1).coerceAtLeast(0) }
             store.delete(record.id)
-            _failures.value += 1
+            _failures.update { it + 1 }
             log("capture: queue refused ${record.id}")
         }
     }
@@ -126,7 +128,7 @@ class CaptureSaver(
             if (attempt < 3) delay(250L * attempt)
         }
         // Nothing is lost: the photo and its record stay put and the next launch tries again.
-        _failures.value += 1
+        _failures.update { it + 1 }
         log("capture: ${record.id} could not be stored: ${last?.message}")
     }
 
@@ -139,14 +141,18 @@ class CaptureSaver(
         }
         if (record.spread.size == 2) {
             // One open book becomes two pages: cut both halves from the same photo, then store each.
+            // After every half the record is rewritten without it, so a failure on the second half, or a kill
+            // between them, cannot store the first half a second time when the record is picked up again.
             val bitmap = pageRenderer.decodeOriented(photo.absolutePath, 3200)
             try {
-                for (corners in record.spread) {
+                for ((index, corners) in record.spread.withIndex()) {
                     val cut = pageRenderer.perspectiveCrop(bitmap, Quad(corners))
                     val half = File(photo.parentFile ?: photo.absoluteFile.parentFile, "capture-${UUID.randomUUID()}.jpg")
                     FileOutputStream(half).use { cut.compress(Bitmap.CompressFormat.JPEG, 95, it) }
                     cut.recycle()
                     storePage(record, half)
+                    val left = record.spread.drop(index + 1)
+                    if (left.isNotEmpty()) store.save(record.copy(spread = left))
                 }
             } finally {
                 bitmap.recycle()

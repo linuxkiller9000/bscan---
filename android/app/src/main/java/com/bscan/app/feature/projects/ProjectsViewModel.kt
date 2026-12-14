@@ -30,6 +30,8 @@ data class ProjectsUiState(
     /** Pages whose text contains the query, across every project. */
     val hits: List<com.bscan.app.core.data.db.PageSearchRow> = emptyList(),
     val searching: Boolean = false,
+    /** The last search could not run. Saying "no page contains that" would be a lie. */
+    val searchFailed: Boolean = false,
 )
 
 class ProjectsViewModel(
@@ -42,6 +44,7 @@ class ProjectsViewModel(
     private val importProgress = MutableStateFlow(0 to 0)
     private val query = MutableStateFlow("")
     private val searching = MutableStateFlow(false)
+    private val searchFailed = MutableStateFlow(false)
     private val hits = MutableStateFlow<List<com.bscan.app.core.data.db.PageSearchRow>>(emptyList())
 
     init {
@@ -54,9 +57,19 @@ class ProjectsViewModel(
                     if (q.trim().length < 2) {
                         hits.value = emptyList()
                         searching.value = false
+                        searchFailed.value = false
                     } else {
                         searching.value = true
-                        hits.value = runCatching { projectRepository.searchPages(q.trim()) }.getOrDefault(emptyList())
+                        searchFailed.value = false
+                        try {
+                            hits.value = projectRepository.searchPages(q.trim())
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            // A newer keystroke took over: let it own the state, do not report this one.
+                            throw e
+                        } catch (t: Throwable) {
+                            hits.value = emptyList()
+                            searchFailed.value = true
+                        }
                         searching.value = false
                     }
                 }
@@ -74,6 +87,7 @@ class ProjectsViewModel(
         query,
         hits,
         searching,
+        searchFailed,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         ProjectsUiState(
@@ -86,6 +100,7 @@ class ProjectsViewModel(
             query = values[5] as String,
             hits = values[6] as List<com.bscan.app.core.data.db.PageSearchRow>,
             searching = values[7] as Boolean,
+            searchFailed = values[8] as Boolean,
         )
     }.stateIn(
         scope = viewModelScope,

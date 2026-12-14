@@ -760,3 +760,29 @@ if the retake fails the old photo stays, so nothing is lost, and the failure is 
 Tested: 7 new unit tests on the record format, ordering, unreadable records, the session-to-project rewrite,
 record deletion, the orphan sweep, and where the camera writes its shots. Full suite green. Not verified on a
 phone: no phone or emulator here (no KVM).
+
+## Bug pass after the capture refactor (v0.5.22)
+
+Found and fixed:
+1. A spread could store a page twice. The record stayed whole until both halves were stored, so a kill (or a
+   failure on the second half) left a record whose first half had already become a page; picking it up again
+   stored that half a second time. The record is now rewritten after each stored half, so a replay resumes
+   with the half that is still missing.
+2. A shot whose record could not be written was dropped from the queue. The photo stayed on disk, unclaimed,
+   and the orphan sweep removed it an hour later: a silent lost page. It is now queued anyway, so it is
+   stored whenever the run survives, and the record write failure is counted and logged.
+3. The pending and failure counters used `value += 1` from the main thread and the worker at the same time,
+   which loses updates. Both use atomic updates now.
+4. The stale reading could win. The background read queued when a page was shot and a re-read the user asked
+   for after fixing the crop could both run; whichever finished last was saved, so the older, worse text could
+   land on top of the newer one. Every reading now takes a token, and only the newest may save (`OcrReadGuard`,
+   5 unit tests). The editor says so plainly when its own result was replaced.
+5. A search that failed showed "No page contains that." It now says the search could not run, in both languages.
+6. Half-written record files (`.tmp`) were never cleaned up; the sweep covers them now.
+
+Checked and deliberately not changed:
+- A single-page shot cannot be stored twice by a replayed record: `importLocalFile` moves the photo (deleting
+  the source) before the row is inserted, so a replay finds no photo, drops the record and logs it.
+- A search cannot read a half-written page: `updateOcr` is one UPDATE statement, so a reader sees the old row
+  or the new row, never a mix.
+- Double-tapping re-read is already refused by the `busy` guard.

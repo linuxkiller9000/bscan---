@@ -44,7 +44,8 @@ class FakeProjectRepository(
     override suspend fun retakePage(pageId: String, file: File): Result<Unit> = Result.failure(UnsupportedOperationException())
     override suspend fun updateEdits(pageId: String, edits: PageEdits) = Unit
     override suspend fun updatePageThumbnail(pageId: String, thumbnail: File) = Unit
-    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?, lines: List<OcrLine>) = Unit
+    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?, lines: List<OcrLine>, readToken: Long?): Boolean = true
+    override fun beginOcrRead(pageId: String): Long = 0L
     override suspend fun saveEditedText(pageId: String, text: String?) = Unit
     override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) = Unit
     override suspend fun splitPageInTwo(pageId: String): Result<Unit> = Result.failure(UnsupportedOperationException())

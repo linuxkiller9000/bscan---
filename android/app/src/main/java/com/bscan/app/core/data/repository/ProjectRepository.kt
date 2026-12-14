@@ -60,7 +60,21 @@ interface ProjectRepository {
     suspend fun retakePage(pageId: String, file: File): Result<Unit>
     suspend fun updateEdits(pageId: String, edits: PageEdits)
     suspend fun updatePageThumbnail(pageId: String, thumbnail: File)
-    suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int? = null, lines: List<OcrLine> = emptyList())
+    suspend fun saveOcrResult(
+        pageId: String,
+        text: String?,
+        language: String?,
+        confidence: Int? = null,
+        lines: List<OcrLine> = emptyList(),
+        readToken: Long? = null,
+    ): Boolean
+
+    /**
+     * Marks the start of one reading of a page. A reading that finishes after a newer one has started is
+     * dropped instead of saved: the newer one used the crop the user is looking at, and letting the older
+     * result land last would replace the better text with the worse one.
+     */
+    fun beginOcrRead(pageId: String): Long
     /** Saves the corrected text. Null clears it and goes back to the raw OCR result. */
     suspend fun saveEditedText(pageId: String, text: String?)
 
@@ -366,8 +380,21 @@ class LocalProjectRepository(
         projectDao.restorePreviousOcr(pageId)
     }
 
-    override suspend fun saveOcrResult(pageId: String, text: String?, language: String?, confidence: Int?, lines: List<OcrLine>) {
+    private val readGuard = OcrReadGuard()
+
+    override fun beginOcrRead(pageId: String): Long = readGuard.begin(pageId)
+
+    override suspend fun saveOcrResult(
+        pageId: String,
+        text: String?,
+        language: String?,
+        confidence: Int?,
+        lines: List<OcrLine>,
+        readToken: Long?,
+    ): Boolean {
+        if (!readGuard.accept(pageId, readToken)) return false
         projectDao.updateOcr(pageId, text, language, confidence, OcrLinesCodec.encode(lines))
+        return true
     }
 
     override suspend fun movePage(projectId: String, pageId: String, delta: Int) {

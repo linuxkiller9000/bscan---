@@ -57,6 +57,8 @@ class AppContainer(context: Context) {
             page.originalFilePath, page.edits, com.bscan.app.processing.OcrPrepMode.AUTO_GRAY,
         )
         val bitmap = prepared.bitmap
+        // Registered before the engine runs: a re-read started after this one wins, whatever finishes last.
+        val readToken = projectRepository.beginOcrRead(pageId)
         try {
             val result = paddleEngine.recognize(
                 bitmap,
@@ -66,6 +68,7 @@ class AppContainer(context: Context) {
             ) {}
             projectRepository.saveOcrResult(
                 pageId, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag, result.confidence, result.lines,
+                readToken,
             )
         } finally {
             bitmap.recycle()

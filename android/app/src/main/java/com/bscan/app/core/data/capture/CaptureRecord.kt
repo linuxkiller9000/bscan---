@@ -139,10 +139,10 @@ class CaptureStore(private val dir: File) {
     fun sweepOrphans(now: Long = System.currentTimeMillis(), maxAgeMs: Long = 60L * 60L * 1000L): Int {
         val referenced = load().map { File(it.photoPath).absolutePath }.toSet()
         var removed = 0
-        dir.listFiles { f -> f.isFile && f.name.endsWith(".jpg") }?.forEach { photo ->
-            if (photo.absolutePath in referenced) return@forEach
-            if (now - photo.lastModified() < maxAgeMs) return@forEach
-            if (photo.delete()) removed++
+        dir.listFiles { f -> f.isFile && (f.name.endsWith(".jpg") || f.name.endsWith(".tmp")) }?.forEach { file ->
+            if (file.absolutePath in referenced) return@forEach
+            if (now - file.lastModified() < maxAgeMs) return@forEach
+            if (file.delete()) removed++
         }
         return removed
     }

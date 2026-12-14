@@ -136,7 +136,16 @@ fun ProjectsScreen(
         }
 
         if (uiState.query.trim().length >= 2) {
-            if (uiState.hits.isEmpty() && !uiState.searching) {
+            if (uiState.searchFailed && !uiState.searching) {
+                item(key = "search_failed") {
+                    Text(
+                        text = stringResource(R.string.search_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            if (uiState.hits.isEmpty() && !uiState.searching && !uiState.searchFailed) {
                 item(key = "search_none") {
                     Text(
                         text = stringResource(R.string.search_no_hits),

@@ -93,6 +93,7 @@
     <string name="cam_capture">Capture page</string>
     <string name="cam_done">Done</string>
     <string name="cam_saving_pages">Saving %1$d</string>
+    <string name="editor_read_superseded">A newer reading of this page replaced this one.</string>
     <string name="cam_save_failed">%1$d page(s) could not be saved. They are still on the phone and will be tried again.</string>
     <string name="cam_pages_captured">%1$d captured</string>
     <string name="cam_saving">Saving page…</string>
@@ -258,5 +259,6 @@
     <string name="search_hint">Search every page</string>
     <string name="search_clear">Clear the search</string>
     <string name="search_no_hits">No page contains that.</string>
+    <string name="search_failed">The search could not run. Try again.</string>
     <string name="editor_read_kept_corrections">Read again. Your corrections are still shown; the new reading is stored underneath them.</string>
 </resources>
