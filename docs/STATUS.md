@@ -124,48 +124,42 @@ What is still missing in it:
   into two pages, second one inserted after the first, originals kept.
 
 
-## Corpus run, first pass (desktop harness, 14 Dec)
+## Corpus run (desktop harness, 14 Dec)
 
-Eight real pages from the owner (kept as local fixtures, never in the repo) were run through a Python
-port of the app's pipeline: grayscale + illumination flatten + stretch, detection at 960 px (the app's
-Fast default), DB post-processing, column grouping, rotation retries, junk filter. **No crop and no
-UVDoc**, and Arabic is shown before the app's bidi conversion. Times are one x86 core, so they are a
-proxy, not phone numbers.
+Eight real pages from the owner (local fixtures only, never in the repo) run through a Python port of the
+app's pipeline: UVDoc flattening, grayscale + illumination flatten + stretch, detection at 960 px (the
+app's Fast default), DB post-processing, column grouping, rotation retries, sideways line grouping, junk
+filter. A second pass with **no flattening and no crop** is kept as the stress row. Arabic below is shown
+before the app's bidi conversion; times are one x86 core with 4 threads, a proxy, not phone numbers.
 
-| # | Page | Boxes | Sideways boxes | Det | Rec | What actually came out |
+Flattened pass (what the app actually gives the engine):
+
+| # | Page | Boxes | Sideways | Det | Rec | What actually came out |
 |---|---|---|---|---|---|---|
-| 1 | chemistry cover, sideways, mixed AR/EN | 47 | 27 | 2.5 s | 3.5 s | Spine and cover English read at 90 deg: "Open BookQuestions"-ish, English, Biology, Physics, Statistics, Applied/Pure Mathematics, bookshop name, web and phone numbers, all 0.9-1.0. The big Arabic title and small Arabic type did not come out. |
-| 2 | English questions, quarter turn | 76 | 0 | 3.2 s | 4.6 s | 24 lines. Chemical formulas partly right, prose mostly mangled. |
-| 3 | English + data table + facing page | 64 | 4 | 2.4 s | 4.2 s | 29 lines. Numbers and table fragments right, sentences not. |
-| 4 | English + two graphs, sideways | 109 | 62 | 3.1 s | 27 s (both models) | Fragments only: reagent names, "(Z) ppt.", "Black (Y) Ppt." |
-| 5 | English tables/diagrams, sideways | 42 | 35 | 3.4 s | 20 s (both models) | Fragments only. |
-| 6 | dense Arabic, sideways | 42 | 36 | 4.4 s | 36 s (both models) | Words with lam-run noise; some words correct after bidi. |
-| 7 | Arabic worksheet, upright | 47 | 0 | 3.2 s | 20 s (both models) | 19 lines; short words right after bidi, longer lines noisy. |
-| 8 | Arabic grammar, upright | 50 | 0 | 3.5 s | 14 s (both models) | 14 lines; same pattern, a few lines taken over by the Latin model. |
+| 2 | English questions, quarter turn | 47 | 0 | 2.0 s | 3.7 s | 17 lines. First line is a correct sentence: "Methane reacts with chlorine through a series of substitution reactions." Table numbers right (-162 C, -77 C). Some words wrong; prose further down partial. |
+| 3 | English + data table + facing page | 44 | 2 | 2.0 s | 3.5 s | 17 lines. "Concentration", table reads "35 kJ/mol 85 kJ/mol dH=-85 kJ/mol 205 kJ/mol". Prose partial. |
+| 1 | Chemistry cover, sideways, AR/EN | 48 | 32 | 1.5 s | 3.4 s | Spine reads as whole lines: bookshop name, web address, phone numbers, barcode digits. The Arabic title does not come out. |
+| 4 | English + two graphs, sideways | 92 | 62 | 1.8 s | 6.7 s | Weak. Grouped now ("K,CO3() (Z ppt. CuCl2(aq) Blac (."), not readable text. |
+| 5 | English tables/diagrams, sideways | 38 | 35 | 1.9 s | 4.6 s | Grouped fragments only ("(i) Oxide (X).", "compound (Y)."). |
+| 7 | Arabic worksheet, upright | 44 | 0 | 2.1 s | 23 s (both models) | 14 lines. Whole sentences appear: after bidi, "وتداخل فيه حكايات كثيرة" and "العقدة والحل" are correct. |
+| 8 | Arabic grammar, upright | 41 | 0 | 1.9 s | 15 s (both models) | 11 lines. Sentences appear, with some repeated-letter runs that the garbage filter now drops. |
+| 6 | Dense Arabic, sideways | not re-run flattened | | | | |
+
+Stress row (no flatten, no crop) on the same pages was unreadable fragments where the flattened pass gave
+sentences, so the app's own preparation is doing most of the work: this harness must keep UVDoc in it.
 
 What the numbers say:
 
-1. **Sideways handling works on clean printed English** (the cover) and **does not work on a whole page
-   photographed sideways**: there every line becomes a vertical box, each box is read on its own, and a
-   line split into several boxes comes back as fragments. Vertical boxes need grouping into lines the
-   way upright boxes are grouped, and then joining.
-2. **Arabic recognition is the weak link**, not the bidi conversion: the conversion turns the raw visual
-   order into correct words (`ةرضاحملا` → `المحاضرة`), while the recogniser itself emits long repeated-letter
-   runs on dense or skewed lines.
-3. **AUTO (both models) is expensive**: recognition went from 3.5-5 s to 14-36 s per page on the same
-   hardware, and on Arabic pages the Latin model sometimes won a line it could not read.
-4. Nothing here is on the phone. This harness also skips the app's auto-crop and UVDoc, so the real app
-   should do better on the skewed English pages than these numbers show. Adding those two steps to the
-   harness is open work: the numbers above are a stress row, not what he will see.
-
-### Fixes that came out of the corpus (commit db246fd and later)
-
-- `LineGrouper.groupVertical` groups turned boxes into lines (a sideways line is several boxes stacked
-  down the page), reads the groups left to right and the words top to bottom, and the engine emits one
-  line per group with its union box. Before this, a sideways page came back as fragments.
-- `OcrLineFilter.looksLikeGarbage` catches a reading that is mostly one letter repeated (the recogniser
-  losing the line). The engine re-reads such a line once on a 15 percent wider crop and, if it is still
-  noise, drops it instead of printing it into the document. Tests in `GarbageLineTest`.
+1. **The app's preparation matters more than any model change**: the same page went from "Wight. EsC
+   xceso" to a correct sentence once UVDoc flattening was in the pipeline.
+2. **A whole page photographed sideways is still the biggest failure.** Grouping turned boxes into lines
+   helped (48 separate fragments became 24 lines) but the rotated reads themselves are weak, especially
+   where a facing page bleeds in.
+3. **Arabic is close on clean upright pages and poor on dense or sideways ones.** The bidi conversion is
+   correct; the recogniser is what emits repeated-letter runs, and those lines are now dropped instead of
+   shown.
+4. **Both models cost 4 to 7 times the recognition time** (3.5-6.7 s became 15-23 s here) and sometimes
+   lose a line to the Latin model.
 
 ## Known imperfect, honestly
 
