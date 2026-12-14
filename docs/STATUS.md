@@ -210,6 +210,27 @@ the boxes found are the same ones (39 boxes on page 5 at 960, 1280 and 1920). Pa
 is recognising small print, not finding it, so an automatic "dense page" bump was NOT added: it would cost
 time on his phone for a line or two. Revisit only if recognition of small crops improves.
 
+## Joining adjacent boxes into one line: measured, rejected
+
+Idea: the detector splits a line into words, so read the merged crop instead. Measured on pages 2, 3 and 5
+with the merged gap allowed at 1.5x and 0.6x the line height:
+
+| Page | separate boxes (current) | joined, gap 1.5x | joined, gap 0.6x |
+|---|---|---|---|
+| 2, English questions | 17 lines, rec 3.7 s | 15 lines, rec 3.0 s, same text quality | 15 lines, rec 2.9 s |
+| 3, English + table | 17 lines, rec 3.6 s | 13 lines, rec 2.6 s | - |
+| 5, English tables | 16 lines, rec 3.1 s | **2 lines** | **2 lines** |
+
+Joining does not fix the prose it was meant to fix, it is only slightly faster, and on a table page it
+collapses rows into single wide boxes that then fail to read: exactly the table-breaking case to guard
+against. Not adopted. Also measured and rejected: padding every crop by 15 percent to catch ascenders
+(page 2's correct first sentence became gibberish, page 5 went from 16 lines to 2), because the wider crop
+pulls in the line above and below.
+
+So the remaining prose failures on pages 2, 3 and 5 are not crop geometry and not line joining. The next
+thing worth trying is a second recognition pass on lines whose confidence is low, at a larger crop of the
+same line.
+
 ## Arabic: Both mode is not worth its cost
 
 | Page | Both models | Arabic only |
