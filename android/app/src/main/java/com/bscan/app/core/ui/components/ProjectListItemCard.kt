@@ -105,7 +105,11 @@ fun ProjectListItemCard(
                 if (project.pagesNotRead > 0) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.project_pages_not_read, project.pagesNotRead),
+                        text = androidx.compose.ui.res.pluralStringResource(
+                            R.plurals.project_pages_not_read,
+                            project.pagesNotRead,
+                            project.pagesNotRead,
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         // Pending work, not a failure: the warning colour, not the error colour.
                         color = extended.warning,

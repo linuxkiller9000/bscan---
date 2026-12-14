@@ -92,7 +92,15 @@
     <string name="cam_flash_auto">فلاش تلقائي</string>
     <string name="cam_capture">التقاط الصفحة</string>
     <string name="cam_done">تم</string>
-    <string name="project_pages_not_read">%1$d صفحة لم تُقرأ بعد - اضغط لقراءتها</string>
+    <string name="ocr_only_unread">اقرأ الصفحات غير المقروءة فقط</string>
+    <string name="ocr_all_pages">اقرأ كل الصفحات</string>
+    <plurals name="project_pages_not_read">
+        <item quantity="one">صفحة واحدة لم تُقرأ بعد - اضغط لقراءتها</item>
+        <item quantity="two">صفحتان لم تُقرأا بعد - اضغط لقراءتهما</item>
+        <item quantity="few">%1$d صفحات لم تُقرأ بعد - اضغط لقراءتها</item>
+        <item quantity="many">%1$d صفحة لم تُقرأ بعد - اضغط لقراءتها</item>
+        <item quantity="other">%1$d صفحة لم تُقرأ بعد - اضغط لقراءتها</item>
+    </plurals>
     <string name="cam_saving_pages">جارٍ حفظ %1$d</string>
     <string name="editor_read_superseded">قراءة أحدث لهذه الصفحة حلّت محل هذه القراءة.</string>
     <string name="cam_save_failed">تعذّر حفظ %1$d صفحة. الصور ما زالت على الهاتف وستُعاد المحاولة.</string>

@@ -337,6 +337,17 @@ private fun RunControls(ui: OcrUiState, viewModel: OcrViewModel, hasPages: Boole
             Button(onClick = viewModel::start, enabled = hasPages, shape = MaterialTheme.shapes.small) {
                 Text(if (viewModel.onlyPage != null) stringResource(R.string.ocr_run_page) else stringResource(R.string.ocr_run_all))
             }
+            // Fill the holes, or read the whole chapter again. The line on a project card opens this screen in
+            // the first mode; the choice is his and stays visible while it is not running.
+            if (viewModel.onlyPage == null) {
+                TextButton(onClick = { viewModel.setUnreadOnly(!ui.unreadOnly) }) {
+                    Text(
+                        stringResource(
+                            if (ui.unreadOnly) R.string.ocr_all_pages else R.string.ocr_only_unread,
+                        ),
+                    )
+                }
+            }
         }
         ui.error?.let {
             Text(stringResource(R.string.ocr_error, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

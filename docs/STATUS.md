@@ -886,3 +886,16 @@ Checked visually: the card was rendered with one unread page and one read page, 
 the amber warning colour without crowding the page count or the date (shot: `shots/project-card-unread.png`).
 Tests: `PagesNotReadTest` - unread pages counted, a correction alone counts as read, whitespace is not a
 reading, a fully read project counts none.
+
+## Plurals, and reading only what is missing (v0.5.28)
+
+The project card said "1 page(s) not read yet", which reads like a form letter. It is a plural resource now:
+English has one and other; Arabic has its own five forms (one, two, few, many, other), written out rather than
+built with a placeholder, because "صفحتان" and "3 صفحات" are not the same word with a number in front.
+
+The reading screen can read only what is missing. A run takes a scope: every page, or only the pages with no
+engine text and no correction of his. The line on a project card opens the screen in that second mode; the
+screen shows which mode it is in and lets him switch to reading everything, and the OCR screen's own start
+button still reads the whole project. The selection rule lives in `pagesToRead` (no Android in it), so the test
+exercises the real function instead of a copy of it: unread picked, a full run reads everything, a single page
+in scope is respected in both modes.

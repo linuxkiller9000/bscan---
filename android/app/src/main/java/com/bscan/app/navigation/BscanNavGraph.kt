@@ -62,12 +62,17 @@ object BscanRoutes {
     const val CAMERA_PATTERN = "camera?projectId={projectId}&retake={retake}"
     const val PREVIEW = "preview/{projectId}"
     const val EDIT = "edit/{projectId}/{pageId}"
-    const val OCR = "ocr/{projectId}/{pageId}"
+    const val OCR = "ocr/{projectId}/{pageId}?unread={unread}"
     const val EXPORT = "export/{projectId}"
     const val ALL_PAGES = "all"
 
     fun edit(projectId: String, pageId: String) = "edit/${Uri.encode(projectId)}/${Uri.encode(pageId)}"
-    fun ocr(projectId: String, pageId: String?) = "ocr/${Uri.encode(projectId)}/${Uri.encode(pageId ?: ALL_PAGES)}"
+    /**
+     * [unreadOnly] opens the reading screen set to read only the pages that have no text yet, which is what the
+     * line on a project card means: fill the holes, do not re-read the chapter.
+     */
+    fun ocr(projectId: String, pageId: String?, unreadOnly: Boolean = false) =
+        "ocr/${Uri.encode(projectId)}/${Uri.encode(pageId ?: ALL_PAGES)}?unread=$unreadOnly"
     fun export(projectId: String) = "export/${Uri.encode(projectId)}"
 
     fun camera(projectId: String? = null, retakePageId: String? = null): String {
@@ -170,7 +175,7 @@ fun BscanRootApp(
                         navController.navigate(BscanRoutes.preview(projectId))
                     },
                     onReadProject = { projectId ->
-                        navController.navigate(BscanRoutes.ocr(projectId, null))
+                        navController.navigate(BscanRoutes.ocr(projectId, null, unreadOnly = true))
                     },
                     onViewAllProjects = {
                         navController.navigate(BscanRoutes.PROJECTS) {
@@ -198,7 +203,7 @@ fun BscanRootApp(
                         navController.navigate(BscanRoutes.edit(projectId, pageId))
                     },
                     onReadProject = { projectId ->
-                        navController.navigate(BscanRoutes.ocr(projectId, null))
+                        navController.navigate(BscanRoutes.ocr(projectId, null, unreadOnly = true))
                     },
                 )
             }
@@ -321,11 +326,15 @@ fun BscanRootApp(
                 arguments = listOf(
                     navArgument("projectId") { type = NavType.StringType },
                     navArgument("pageId") { type = NavType.StringType },
+                    navArgument("unread") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { entry ->
                 val pr = entry.arguments?.getString("projectId").orEmpty()
                 val pg = entry.arguments?.getString("pageId")?.takeIf { it != BscanRoutes.ALL_PAGES }
-                val vm: OcrViewModel = viewModel(factory = viewModelFactory { initializer { OcrViewModel(pr, pg, container) } })
+                val unreadOnly = entry.arguments?.getBoolean("unread") ?: false
+                val vm: OcrViewModel = viewModel(
+                    factory = viewModelFactory { initializer { OcrViewModel(pr, pg, container, unreadOnly) } },
+                )
                 OcrScreen(viewModel = vm, onBack = { navController.popBackStack() })
             }
 

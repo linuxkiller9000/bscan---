@@ -44,6 +44,8 @@ data class OcrUiState(
     val lastPageMs: Long = 0,
     val lastPageNumber: Int = 0,
     val runTotalMs: Long = 0,
+    /** Reading only the pages that have no text yet, which is what the card's line asks for. */
+    val unreadOnly: Boolean = false,
 )
 
 /** [onlyPageId] null means every page of the project. */
@@ -51,6 +53,7 @@ class OcrViewModel(
     private val projectId: String,
     private val onlyPageId: String?,
     private val container: AppContainer,
+    unreadOnly: Boolean = false,
 ) : ViewModel() {
 
     private data class Run(
@@ -71,6 +74,7 @@ class OcrViewModel(
     )
 
     private val run = MutableStateFlow(Run(OcrLanguageChoice.ARABIC_ENGLISH, OcrPrepMode.AUTO_GRAY, OcrEngineChoice.PADDLE, PaddleScript.AUTO, null, false, 0, 0, 0, null, 0))
+    private val unreadOnlyState = MutableStateFlow(unreadOnly)
     private var job: Job? = null
 
     private data class ExportState(val file: java.io.File? = null, val busy: Boolean = false, val error: String? = null)
@@ -86,13 +90,20 @@ class OcrViewModel(
         OcrUiState(
             project, r.language, r.prep, r.engine, r.script, r.autoCrop, r.running, r.page, r.total,
             r.percent, r.error, style, ex.file, ex.busy, ex.error, r.failedPages,
-            r.lastPageMs, r.lastPageNumber, r.runTotalMs,
+            r.lastPageMs, r.lastPageNumber, r.runTotalMs, unreadOnlyState.value,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrUiState())
 
     init { run.value = run.value.copy(script = container.preferencesStore.paddleScript.value) }
 
     val onlyPage: String? get() = onlyPageId
+
+    /**
+     * Which pages this run reads. With [unreadOnly] set, only the pages nobody has read: no engine text and no
+     * correction of his. That is the difference between filling three holes and re-reading a forty-page chapter.
+     */
+    internal fun pagesToRead(project: com.bscan.app.core.model.ScanProject): List<com.bscan.app.core.model.ScanPage> =
+        com.bscan.app.feature.ocr.pagesToRead(project, unreadOnlyState.value, onlyPageId)
 
     fun setStyle(style: DocumentStyle) = container.preferencesStore.setDocumentStyle(style)
 
@@ -194,10 +205,16 @@ class OcrViewModel(
 
     fun dismissError() { run.value = run.value.copy(error = null) }
 
+    /** Reads only what is missing, or everything again. */
+    fun setUnreadOnly(value: Boolean) {
+        if (run.value.running) return
+        unreadOnlyState.value = value
+    }
+
     fun start() {
         if (run.value.running) return
         val project = state.value.project ?: return
-        val pages = project.pages.filter { onlyPageId == null || it.id == onlyPageId }
+        val pages = pagesToRead(project)
         if (pages.isEmpty()) return
         val language = run.value.language
         job = viewModelScope.launch {
