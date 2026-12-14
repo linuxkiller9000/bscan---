@@ -278,6 +278,34 @@ what they did; full-resolution camera captures now detect at 1280 (detection 0.8
 the harness box, roughly 3x, which is the price of reading small print). The setting can still raise the
 limit (SHARP = 1920) for dense pages. Four unit tests pin the rule.
 
+## The exported PDF, looked at, and a twenty-page project (14 Dec)
+
+**The PDF.** Page 2 of his pages, the lines the engine read from it, and the app's own writer (`PdfWriter`),
+exported at each quality tier, then rendered with `pdftoppm -r 110` and looked at next to the photo:
+
+- Page is upright and A4 portrait (595.28 x 841.89 pt). The whole photo fits with white margins, nothing is
+  cropped off or stretched.
+- The searchable layer is invisible: the rendered page shows no doubled or painted text over the scan, and
+  `pdftotext` returns the lines in reading order ("Methane reacts with chlorine through a series of
+  substitution reactions." first).
+- The layer sits where the words are: the first line's box is y = 86.3 pt of 841.9 (0.103 of the height)
+  against 0.10 in the photo, x = 37.1 pt of 595 (0.062) against 0.063.
+- Quality tiers on a 960x1280 source: SMALL downscales to 930x1240 (259 KB), BALANCED and HIGH stay at
+  960x1280 and differ only in JPEG quality (290 KB and 355 KB). A 300 dpi crop of the balanced page shows no
+  visible compression artifacts.
+- Not covered by this check: the page JPEG was prepared outside the app (no crop, no filter, no dewarp set),
+  so the app's own `PageRenderer` path is exercised by unit tests but not by this render.
+
+**A twenty-page project.** His four English pages repeated to twenty, through the same stages the app runs
+(flatten, detect, group, recognise), one page at a time:
+
+- 15 of the 20 pages finished inside the harness time limit in one run: mean 7.3 s per page on this box
+  (decode 0.15 s, flatten 0.35 s, detect 2.0 s, recognise 4.6 s), and peak memory was **flat at 607 MB from
+  page 5 through page 15**, so nothing grows with page count.
+- Export of the twenty-page PDF through the app's writer: 2,440,250 B, 185 ms, peak JVM heap 17 MB, because
+  each page is rendered, encoded and written before the next one and its bitmap is recycled.
+- These are harness numbers on an x86 box with 4 threads, not phone numbers.
+
 ## Device test checklist (five minutes, his phone)
 
 Do these in order and note anything that differs; each line is one thing to look at.
