@@ -31,14 +31,12 @@ identical commit; it now prints the build log tail in the job summary when it fa
 
 ## Released versions
 
-Latest good release: **v0.5.2** (versionCode 15, commit 6089f1e). Debug-signed, arm64-v8a.
-Asset: https://github.com/linuxkiller9000/bscan---/releases/download/v0.5.2/BScan-v0.5.2-debug.apk (93,377,355 B)
-
-Note: a v0.5.3 tag was created and deleted by mistake on the same commit; if a v0.5.3 release exists it is
-identical noise and should be deleted. Use v0.5.2.
+Latest good release: **v0.5.3** (versionCode 16, commit 7ea500b). Debug-signed, arm64-v8a.
+Asset: https://github.com/linuxkiller9000/bscan---/releases/download/v0.5.3/BScan-v0.5.3-debug.apk (93,396,855 B)
 
 | Version | Commit | What it changed |
 |---|---|---|
+| v0.5.3 | 7ea500b | Cut a page in two, editor undo, crash reason on the home screen |
 | v0.5.2 | 6089f1e | Turned pages read upright (3 lines to 26 on his graphs page), line direction by dominant script, text page looks finished, JVM screenshots in the test suite |
 | v0.5.1 | 5135eca | Per-line editing in same layout, flow-edit fallback rule, sideways lines joined, lost lines dropped instead of printed |
 | v0.5.0 | 3e30f8a | Same-layout text document as the default mode (line boxes stored, Room v5), flow text kept |
@@ -176,6 +174,27 @@ What the numbers say:
    shown.
 4. **Both models cost 4 to 7 times the recognition time** (3.5-6.7 s became 15-23 s here) and sometimes
    lose a line to the Latin model.
+
+## Final corpus table (flattened + page rotation, 14 Dec)
+
+Same eight pages, harness with the app's own flattening and the new page-rotation rule, detection at 960.
+"rot" is the page turn the engine chose. Times are one x86 core with 4 threads; Arabic rows used both
+models (the app's Both mode), English rows the Latin model.
+
+| # | Page | rot | Boxes | Lines | Det | Rec | What it produced |
+|---|---|---|---|---|---|---|---|
+| 1 | chemistry cover, sideways, mixed | 90 | 48 | 17 | 2.6 s | 9.0 s | Arabic title lines now appear, plus the English spine (bookshop, URL, phones, barcode) |
+| 2 | English questions, quarter turn | none | 47 | 17 | 2.0 s | 3.7 s | First lines are correct sentences; prose further down partial |
+| 3 | English + data table + facing page | none | 44 | 17 | 2.0 s | 3.6 s | Table numbers and units right, prose partial, facing page separate |
+| 4 | English + graphs, sideways | 270 | 84 | 26 | 4.5 s | 4.2 s | Real sentences throughout, some words wrong |
+| 5 | English tables/diagrams, sideways | 270 | 40 | 16 | 4.6 s | 3.1 s | Fragments: small print inside tables is still lost |
+| 6 | dense Arabic, sideways | 270 | 44 | 17 | 7.1 s | 27.3 s | Connected Arabic prose, still word errors |
+| 7 | Arabic worksheet, upright | none | 44 | 14 | 2.1 s | 24.9 s | Sentences correct after bidi; two lines noisy |
+| 8 | Arabic grammar, upright | none | 41 | 11 | 1.8 s | 14.9 s | Same; lam-run lines dropped by the garbage filter |
+
+Still bad, in order: small print inside tables (page 5), word-level accuracy on dense Arabic (6, 7, 8),
+prose below the first lines on English question pages (2, 3), and the cost of Both mode on Arabic pages
+(15-27 s here, which will be minutes on his phone).
 
 ## Looking at the UI without a phone
 
