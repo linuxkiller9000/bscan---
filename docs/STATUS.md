@@ -278,6 +278,34 @@ what they did; full-resolution camera captures now detect at 1280 (detection 0.8
 the harness box, roughly 3x, which is the price of reading small print). The setting can still raise the
 limit (SHARP = 1920) for dense pages. Four unit tests pin the rule.
 
+## Two pages in flight: measured (14 Dec)
+
+The harness box has **one core** (`nproc` = 1), so this cannot show the phone's gain; what it does show is
+whether page-level concurrency is safe and free of contention. Ten pages of his English pages, identical
+text in every configuration (compared line by line):
+
+| configuration | wall | per page | peak RSS |
+| --- | --- | --- | --- |
+| one page at a time, 4 threads | 76.4 s | 7.64 s | 632 MB |
+| two pages, 1 thread each | 59.3 s | 5.93 s | 752 MB |
+| two pages, 2 threads each | **54.1 s** | **5.41 s** | 962 MB |
+
+Two pages at once is 29 % faster even on a single core, and the text is unchanged, so there is no lock
+contention or serialisation to lose: the work is inference, which releases the interpreter lock. The cost is
+memory: +330 MB peak in the harness for the 2x2 configuration, which holds numpy copies the app does not.
+
+**Kept:** `OcrViewModel` now runs at most two pages at a time behind a `Semaphore(2)`, each page prepared,
+read, saved and its bitmap recycled inside its own permit, so at most two bitmaps and two sets of OCR
+sessions exist at once. `PARALLEL_PAGES` is the single knob.
+
+**Not covered:** there is no unit test for the OCR run loop (it needs a container of fakes), so this change
+is compile-verified and reasoned from the measurement above, not behaviour-tested. The device checklist
+should confirm that a multi-page OCR run still counts pages, still skips a bad page, and still cancels.
+
+**Camera head start: not done.** Starting OCR on the page just captured while the camera stays open needs a
+background queue that competes with the camera pipeline for the same cores, and nothing here can measure
+whether that makes scanning better or worse. It is the obvious next step after a device pass.
+
 ## The exported PDF, looked at, and a twenty-page project (14 Dec)
 
 **The PDF.** Page 2 of his pages, the lines the engine read from it, and the app's own writer (`PdfWriter`),
