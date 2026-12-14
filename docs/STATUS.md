@@ -31,11 +31,12 @@ identical commit; it now prints the build log tail in the job summary when it fa
 
 ## Released versions
 
-Latest good release: **v0.5.0** (versionCode 13, commit 3e30f8a). Debug-signed, arm64-v8a.
-Asset: https://github.com/linuxkiller9000/bscan---/releases/tag/v0.5.0
+Latest good release: **v0.5.1** (versionCode 14, commit 5135eca). Debug-signed, arm64-v8a.
+Asset: https://github.com/linuxkiller9000/bscan---/releases/download/v0.5.1/BScan-v0.5.1-debug.apk (93,377,359 B)
 
 | Version | Commit | What it changed |
 |---|---|---|
+| v0.5.1 | 5135eca | Per-line editing in same layout, flow-edit fallback rule, sideways lines joined, lost lines dropped instead of printed |
 | v0.5.0 | 3e30f8a | Same-layout text document as the default mode (line boxes stored, Room v5), flow text kept |
 | v0.4.7 | 62d673a | One shared grid for the ruled/grid templates, sideways text at 90/270, junk-box filter (details in the next section) |
 | v0.4.6 | e90d547 | OCR speed setting defaults to Fast; editor auto-crop offers a guess instead of dead-ending |
