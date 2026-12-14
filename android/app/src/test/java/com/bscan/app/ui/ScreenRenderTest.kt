@@ -114,7 +114,8 @@ class ScreenRenderTest {
         val read = unread.copy(id = "u2", pageOrder = 1, displayName = "Page 2", ocrText = "المحاضرة الأولى")
         val project = com.bscan.app.core.model.ScanProject(
             id = "p", name = "كيمياء عضوية", createdAtEpochMs = 0, updatedAtEpochMs = 0,
-            pageCount = 2, coverThumbnailPath = null, pages = listOf(unread, read),
+            // A real cover, so this shot exercises the image loader instead of an empty placeholder.
+            pageCount = 2, coverThumbnailPath = "/downloads/image-4bcf5c6f.jpg", pages = listOf(unread, read),
         )
         rule.setContent {
             BscanTheme {
@@ -129,7 +130,8 @@ class ScreenRenderTest {
             }
         }
         rule.waitForIdle()
-        shot("project-card-unread")
+        // The cover sits at 12dp padding inside the card, 52x66 dp.
+        RenderShot.captureWithContent(rule, shotsDir().resolve("project-card-unread.png"), boxDp = intArrayOf(12, 12, 52, 66))
     }
 
     @Test

@@ -1015,3 +1015,21 @@ pixel) and fails if it never does, so an empty box cannot be reported as evidenc
 shot: ink fraction 0.991, and the cropped thumbnail shows his own worksheet page.
 
 No APK for this: the app did not change, only the test that watches it.
+
+## Every image-dependent shot now has to prove it has content (no release)
+
+`RenderShot.captureWithContent` captures until a named region of the shot shows variation, keeps that shot and
+fails when the content never arrives. It is used by both shots that depend on the image loader: the page
+thumbnail on the reading screen (watching the thumbnail box) and the project card (now given a real cover, so it
+exercises the loader instead of drawing an empty placeholder).
+
+The other shots - search rows, export range, export switch, flow text, same-layout text, editor actions - are
+text only and load nothing asynchronously.
+
+Bug pass on the thumbnail change, checked by reading the paths:
+- Sixty pages of thumbnails are safe: the loader is an LRU sized by allocated bytes, and only the visible rows
+  compose.
+- A missing thumbnail falls back to the original photo; if that is gone too the row shows the broken-image icon,
+  not an empty box.
+- Tapping a thumbnail whose page was deleted in the meantime lands in the editor, which already reports
+  `editor_page_missing` rather than crashing.

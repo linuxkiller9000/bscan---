@@ -58,50 +58,7 @@ class OcrPageHeaderTest {
         }
         rule.waitForIdle()
         val dir = java.io.File("/downloads/shots").apply { mkdirs() }
-        val target = dir.resolve("ocr-page-thumb.png")
-
-        // The image loads off the main thread, so a single capture can land before it arrives and record a
-        // placeholder. That is exactly the shot that made the thumbnail look broken: capture until the pixels
-        // inside the thumbnail box show a page, then keep that one, and fail if it never arrives.
-        var best = 0.0
-        repeat(40) {
-            rule.onRoot().captureRoboImage(target.absolutePath)
-            val ink = thumbnailInk(target)
-            if (ink > best) best = ink
-            if (ink > 0.05) return@repeat
-            Thread.sleep(50)
-            rule.waitForIdle()
-        }
-        rule.onRoot().captureRoboImage(target.absolutePath)
-        val finalInk = thumbnailInk(target)
-        println("thumbnail ink fraction = %.3f (best seen %.3f) at $target".format(finalInk, best))
-        org.junit.Assert.assertTrue(
-            "the thumbnail must show the page, not a placeholder (ink fraction %.3f)".format(finalInk),
-            finalInk > 0.05,
-        )
-    }
-
-    /** How much of the thumbnail box is neither the card colour nor a flat fill: a placeholder scores ~0. */
-    private fun thumbnailInk(file: java.io.File): Double {
-        val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath) ?: return 0.0
-        val density = 3f
-        val x0 = (16 * density).toInt() + 4
-        val y0 = (16 * density).toInt() + 4
-        val w = (44 * density).toInt() - 8
-        val h = (60 * density).toInt() - 8
-        var varied = 0
-        var total = 0
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, x0, y0, w, h)
-        val first = pixels.firstOrNull() ?: return 0.0
-        for (px in pixels) {
-            total++
-            val dr = kotlin.math.abs(android.graphics.Color.red(px) - android.graphics.Color.red(first))
-            val dg = kotlin.math.abs(android.graphics.Color.green(px) - android.graphics.Color.green(first))
-            val db = kotlin.math.abs(android.graphics.Color.blue(px) - android.graphics.Color.blue(first))
-            if (dr + dg + db > 30) varied++
-        }
-        bitmap.recycle()
-        return if (total == 0) 0.0 else varied.toDouble() / total
+        // The thumbnail box only: 16dp padding, then the 44x60 dp image.
+        RenderShot.captureWithContent(rule, dir.resolve("ocr-page-thumb.png"), boxDp = intArrayOf(16, 16, 44, 60))
     }
 }
