@@ -462,6 +462,26 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Improvement: a page is read while you keep scanning (14 Dec, night)
+
+A student scanning a chapter had to wait for the whole chapter to be read after the last photo. Now each
+captured page is queued for reading as soon as it lands in the project, and the reading happens in the
+background while the camera stays open.
+
+- `BackgroundOcr` is a bounded queue (three waiting pages) with one page in flight. One at a time is
+  deliberate: while the camera is open the phone must keep producing preview frames and captures, and
+  taking the machine for the background read would cost more than it saves.
+- When the queue is full the page is simply not queued; it is read normally from the OCR screen later.
+- A page that fails is dropped without stopping the queue, and the queue is not tied to any screen, so it
+  keeps working if the camera is closed.
+- Wired into the camera after a capture, after a two-page spread, and after a retake.
+
+Five unit tests cover the queue: a page is read in the background, never more than one at a time, a full
+queue refuses instead of growing, a failing page does not stop the next one, and cancelling stops the work.
+
+Not measured: how the background read competes with the camera on a real phone, and whether it makes the
+preview drop frames. That is a device question and it is on the checklist.
+
 ## Improvement: the OCR models are loaded once, not once per page (14 Dec, night)
 
 The engine built a fresh ONNX session for the detector and for each recognition model inside every

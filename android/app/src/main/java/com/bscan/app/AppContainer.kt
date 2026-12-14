@@ -1,6 +1,7 @@
 package com.bscan.app
 
 import android.content.Context
+import kotlinx.coroutines.flow.firstOrNull
 import com.bscan.app.core.data.db.BscanDatabase
 import com.bscan.app.core.data.preferences.PreferencesStore
 import com.bscan.app.core.data.repository.LocalProjectRepository
@@ -17,6 +18,11 @@ import com.bscan.app.processing.UvDocCorrector
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
+    /** Outlives any screen: background OCR keeps going while the camera stays open. */
+    private val appScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
+
     val database: BscanDatabase by lazy { BscanDatabase.create(appContext) }
     val fileManager: AppFileManager by lazy { AppFileManager(appContext) }
     val bitmapLoader: SampledBitmapLoader by lazy { SampledBitmapLoader() }
@@ -32,6 +38,36 @@ class AppContainer(context: Context) {
     val pdfExporter: PdfExporter by lazy {
         PdfExporter(pageRenderer, { fileManager.exportsDir }) {
             runCatching { context.assets.open("fonts/NotoNaskhArabic-Regular.ttf").use { it.readBytes() } }.getOrNull()
+        }
+    }
+
+    /**
+     * Reads a page in the background as soon as it is captured, so a chapter does not have to be read all at
+     * once at the end. One page at a time, bounded queue: see [com.bscan.app.ocr.BackgroundOcr].
+     */
+    val backgroundOcr: com.bscan.app.ocr.BackgroundOcr by lazy {
+        com.bscan.app.ocr.BackgroundOcr(appScope) { projectId, pageId -> readPageInBackground(projectId, pageId) }
+    }
+
+    private suspend fun readPageInBackground(projectId: String, pageId: String) {
+        val page = projectRepository.observeProject(projectId)
+            .firstOrNull()?.pages?.firstOrNull { it.id == pageId } ?: return
+        val prepared = pageRenderer.prepareForOcr(
+            page.originalFilePath, page.edits, com.bscan.app.processing.OcrPrepMode.AUTO_GRAY,
+        )
+        val bitmap = prepared.bitmap
+        try {
+            val result = paddleEngine.recognize(
+                bitmap,
+                com.bscan.app.ocr.OcrLanguageChoice.ARABIC_ENGLISH,
+                com.bscan.app.ocr.PaddleScript.AUTO,
+                preferencesStore.preferences.value.ocrSpeed,
+            ) {}
+            projectRepository.saveOcrResult(
+                pageId, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag, result.confidence, result.lines,
+            )
+        } finally {
+            bitmap.recycle()
         }
     }
 

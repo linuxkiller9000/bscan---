@@ -111,6 +111,8 @@ fun CameraScreen(
     onBack: () -> Unit,
     onFinished: (projectId: String) -> Unit,
     onImportFromGallery: () -> Unit,
+    /** Called with (projectId, pageId) when a page has been captured, so it can be read in the background. */
+    onPageReady: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -270,11 +272,17 @@ fun CameraScreen(
                                 onSuccess = {
                                     if (pageQuad != null) repository.updateEdits(retakePageId, PageEdits(crop = pageQuad))
                                     isSaving = false; onFinished(projectId.orEmpty())
+                                    onPageReady(projectId.orEmpty(), retakePageId)
                                 },
                                 onFailure = { isSaving = false; errorText = it.localizedMessage ?: it.toString() },
                             )
                         } else if (pages.size == 2) {
                             addSpreadPages(temp, pages)
+                            val project = currentProjectId
+                            if (project != null) runCatching {
+                                val last = repository.observeProject(project).first()?.pages?.takeLast(2).orEmpty()
+                                last.forEach { onPageReady(project, it.id) }
+                            }
                         } else {
                             repository.addCapturedPage(currentProjectId, temp).fold(
                                 onSuccess = { id ->
@@ -283,7 +291,10 @@ fun CameraScreen(
                                         // Save the outline the user saw as this page's crop; the editor can still adjust it.
                                         runCatching {
                                             val last = repository.observeProject(id).first()?.pages?.lastOrNull()
-                                            if (last != null) repository.updateEdits(last.id, PageEdits(crop = pageQuad))
+                                            if (last != null) {
+                                                repository.updateEdits(last.id, PageEdits(crop = pageQuad))
+                                                onPageReady(id, last.id)
+                                            }
                                         }
                                         if (guess != null) hintText = context.getString(R.string.cam_crop_guess)
                                     }
