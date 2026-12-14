@@ -196,6 +196,34 @@ Still bad, in order: small print inside tables (page 5), word-level accuracy on 
 prose below the first lines on English question pages (2, 3), and the cost of Both mode on Arabic pages
 (15-27 s here, which will be minutes on his phone).
 
+## Detection resolution on dense pages: measured, not adopted
+
+Same two sideways pages, flattened, page rotation on, garbage filter applied:
+
+| Page | 960 (Fast, default) | 1280 | 1920 |
+|---|---|---|---|
+| 4, English + graphs | 26 lines, det 4.5 s | 28 lines, det 7.0 s | 28 lines, det 6.7 s |
+| 5, English tables | 16 lines, det 4.6 s | 17 lines, det 7.0 s | 17 lines, det 7.1 s |
+
+So a higher detection resolution buys one or two more lines at about 50 percent more detection time, and
+the boxes found are the same ones (39 boxes on page 5 at 960, 1280 and 1920). Page 5's remaining failure
+is recognising small print, not finding it, so an automatic "dense page" bump was NOT added: it would cost
+time on his phone for a line or two. Revisit only if recognition of small crops improves.
+
+## Arabic: Both mode is not worth its cost
+
+| Page | Both models | Arabic only |
+|---|---|---|
+| 7, worksheet | 14 lines, rec 24.9 s | 24 lines, rec 8.5 s |
+| 8, grammar | 11 lines, rec 14.9 s | 17 lines, rec 5.4 s |
+| 6, dense, sideways | 17 lines, rec 27.3 s, turned 270 | 20 lines, rec 10.7 s, turned 270 |
+
+Arabic only is faster and no worse on these pages, and the lines the Latin model used to win were noise.
+Both stays an explicit choice; an Arabic phone defaults to Arabic only. Page 6 also exposed a real bug
+(fixed in ae3513a): the page turn was chosen by character count, and a wrongly turned page produced more
+characters of garbage than the right one produced of Arabic, so nonsense won. The turn is now chosen by
+characters weighted by confidence.
+
 ## Looking at the UI without a phone
 
 `app/src/test/java/com/bscan/app/ui/ScreenRenderTest.kt` renders the real Compose screens on the JVM
