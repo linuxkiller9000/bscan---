@@ -120,6 +120,9 @@
     <string name="settings_crash_test_note">Debug builds only. Pressing this crashes the app on purpose, so you can check that the next launch shows the reason.</string>
     <string name="settings_crash_test_action">Crash on purpose</string>
     <string name="edit_split_confirm">Cut this page into two pages down the middle? An open book shot as one photo becomes two pages. Both halves keep the original photo.</string>
+    <string name="editor_read_again">Read this page</string>
+    <string name="editor_read_done">Text read again for this page.</string>
+    <string name="editor_read_failed">Could not read this page.</string>
     <string name="editor_split_done">Cut into two pages</string>
     <string name="editor_split_failed">Could not cut the page</string>
     <string name="edit_auto_detect">Detect edges</string>

@@ -187,6 +187,46 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Read this page again with the crop he just fixed, without touching the rest of the project. A wrong
+     * crop is the biggest cause of wrong text, so the loop "fix the crop, see the text" is the one he needs.
+     */
+    fun readText() {
+        val s = _state.value
+        val page = s.page ?: return
+        if (s.busy) return
+        _state.update { it.copy(busy = true, message = null, messageRes = null) }
+        viewModelScope.launch {
+            try {
+                // The crop on screen is what the reading must use.
+                container.projectRepository.updateEdits(page.id, s.edits)
+                val prepared = container.pageRenderer.prepareForOcr(
+                    page.originalFilePath, s.edits, com.bscan.app.processing.OcrPrepMode.AUTO_GRAY,
+                )
+                val bitmap = prepared.bitmap
+                try {
+                    val result = container.ocrEngine(com.bscan.app.ocr.OcrEngineChoice.PADDLE).recognize(
+                        bitmap,
+                        com.bscan.app.ocr.OcrLanguageChoice.ARABIC_ENGLISH,
+                        com.bscan.app.ocr.PaddleScript.AUTO,
+                        container.preferencesStore.preferences.value.ocrSpeed,
+                    ) {}
+                    container.projectRepository.saveOcrResult(
+                        page.id, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag,
+                        result.confidence, result.lines,
+                    )
+                    _state.update { it.copy(busy = false, messageRes = com.bscan.app.R.string.editor_read_done) }
+                } finally {
+                    bitmap.recycle()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                _state.update { it.copy(busy = false, messageRes = com.bscan.app.R.string.editor_read_failed, message = t.localizedMessage) }
+            }
+        }
+    }
+
     fun save(onDone: () -> Unit) {
         val s = _state.value
         val page = s.page ?: return

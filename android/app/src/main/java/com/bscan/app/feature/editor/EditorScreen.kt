@@ -171,6 +171,11 @@ fun EditorScreen(
                         OutlinedButton(onClick = { viewModel.setMode(EditorMode.CROP) }) {
                             Icon(BscanIcons.Crop, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.edit_mode_crop))
                         }
+                        // After fixing a crop this is the one thing he wants: the text of this page again,
+                        // without waiting for the whole project.
+                        OutlinedButton(enabled = !ui.busy, onClick = viewModel::readText) {
+                            Text(stringResource(R.string.editor_read_again))
+                        }
                         OutlinedButton(onClick = { viewModel.edit { it.rotatedLeft() } }) { Text("⟲") }
                         OutlinedButton(onClick = { viewModel.edit { it.rotatedRight() } }) { Text("⟳") }
                         Box(
