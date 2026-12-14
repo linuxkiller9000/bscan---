@@ -162,6 +162,28 @@ What the numbers say:
 4. **Both models cost 4 to 7 times the recognition time** (3.5-6.7 s became 15-23 s here) and sometimes
    lose a line to the Latin model.
 
+## Looking at the UI without a phone
+
+`app/src/test/java/com/bscan/app/ui/ScreenRenderTest.kt` renders the real Compose screens on the JVM
+(Robolectric with native graphics, Roborazzi capture) and writes PNGs to `/downloads/shots`:
+`./gradlew testDebugUnitTest --tests com.bscan.app.ui.ScreenRenderTest`. The same-layout page and the
+flow-text page are rendered with line boxes and Arabic in the data.
+
+What that has already caught, and would not have been caught otherwise:
+
+- Line direction used to follow the first strong character, so a numbered Arabic question (`٣ - عدد
+  النواتج`) or one starting with a Latin letter (`A) حدد الفكرة...`) was laid out left to right with the
+  Arabic run in the wrong place. `core/model/LineDirection.kt` now picks the direction from the script
+  that dominates the line, on screen and in the PDF.
+- The ruled template visibly puts every text line on its rule (the 2 December complaint), seen rather than
+  only unit-tested.
+
+**The real AlertDialog has still not been rendered.** With a dialog on screen Compose never reports idle
+under Robolectric (it hung for 60 s even when the dialog was rendered alone, with no click involved), so
+the tap-a-line editor's capture is disabled and the dialog's own window has never been looked at. If it is
+captured later by drawing its content outside a Dialog window, that is a workaround, not proof that the
+dialog itself renders correctly.
+
 ## Known imperfect, honestly
 
 - **Handwriting is not solved.** PaddleOCR reads part of English print-style handwriting; Arabic

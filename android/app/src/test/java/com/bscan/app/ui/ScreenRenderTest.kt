@@ -57,6 +57,9 @@ class ScreenRenderTest {
             OcrLine("المحاضرة الأولى", 0.12f, 0.45f, 0.75f, 0.49f, 0),
             OcrLine("٣ - عدد النواتج", 0.12f, 0.55f, 0.60f, 0.59f, 0),
             OcrLine("this line is deliberately far too long for its box to see what happens", 0.12f, 0.70f, 0.35f, 0.73f, 0),
+            // Starts with a Latin letter but is mostly Arabic: first-strong-character would lay it out LTR.
+            OcrLine("A) حدد الفكرة التي يجقق مدلول العبارة السابقة", 0.12f, 0.80f, 0.92f, 0.84f, 0),
+            OcrLine("5) عدد النواتج الممكنة", 0.12f, 0.88f, 0.75f, 0.92f, 0),
         ),
     )
 
