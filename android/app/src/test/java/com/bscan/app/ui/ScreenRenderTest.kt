@@ -63,8 +63,15 @@ class ScreenRenderTest {
         ),
     )
 
+    /** Somewhere writable: the local shots folder when it exists (this box), a temp dir on CI. */
+    private fun shotsDir(): File {
+        val preferred = File("/downloads/shots")
+        return if (preferred.parentFile?.canWrite() == true) preferred.apply { mkdirs() }
+        else File(System.getProperty("java.io.tmpdir"), "bscan-shots").apply { mkdirs() }
+    }
+
     private fun shot(name: String) {
-        val dir = File("/downloads/shots").apply { mkdirs() }
+        val dir = shotsDir()
         rule.onRoot().captureRoboImage(dir.resolve("$name.png").absolutePath)
         println("wrote " + dir.resolve("$name.png").absolutePath)
     }
