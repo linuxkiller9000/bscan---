@@ -23,7 +23,7 @@ object SearchText {
                 c in DIACRITICS -> {}
                 c == SUPERSCRIPT_ALEF || c == TATWEEL -> {}
                 c == '\\' || c == '%' || c == '_' -> sb.append('\\').append(c)
-                else -> sb.append(c)
+                else -> sb.append(c.lowercaseChar())
             }
         }
         // Whitespace runs collapse: "the  page" is the same search as "the page".
@@ -55,5 +55,19 @@ object SearchText {
 
     private fun stripMarks(raw: String): String = raw.filterNot {
         it in DIACRITICS || it == SUPERSCRIPT_ALEF || it == TATWEEL
+    }
+
+    /**
+     * What a page's text looks like for matching: marks and tatweel gone, lower case so a Latin search is not
+     * case sensitive, whitespace collapsed. Unlike [normalize] this is for stored text, so `%` and `_` stay
+     * ordinary characters and are not escaped.
+     */
+    fun searchable(raw: String): String {
+        val sb = StringBuilder(raw.length)
+        for (c in raw) {
+            if (c in DIACRITICS || c == SUPERSCRIPT_ALEF || c == TATWEEL) continue
+            sb.append(c.lowercaseChar())
+        }
+        return sb.toString().replace(Regex("\\s+"), " ").trim()
     }
 }

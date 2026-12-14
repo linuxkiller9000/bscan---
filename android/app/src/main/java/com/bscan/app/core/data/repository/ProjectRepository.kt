@@ -331,12 +331,24 @@ class LocalProjectRepository(
         if (old != null && old != thumbnail.absolutePath) fileManager.deletePageFiles(null, old)
     }
 
+    /**
+     * Recomputes the normalised search copy from what a search actually reads: his correction when there is
+     * one, the engine text otherwise. Called after every write that can change either.
+     */
+    private suspend fun refreshSearchText(pageId: String) {
+        val page = projectDao.getPage(pageId) ?: return
+        val text = page.editedText ?: page.ocrText
+        projectDao.updateSearchText(pageId, text?.let(com.bscan.app.core.data.search.SearchText::searchable))
+    }
+
     override suspend fun saveEditedText(pageId: String, text: String?) {
         projectDao.updateEditedText(pageId, text)
+        refreshSearchText(pageId)
     }
 
     override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) {
         projectDao.updateEditedLines(pageId, OcrLinesCodec.encode(lines), flowText)
+        refreshSearchText(pageId)
     }
 
     override suspend fun splitPageInTwo(pageId: String): Result<Unit> = withContext(Dispatchers.IO) {
@@ -369,6 +381,7 @@ class LocalProjectRepository(
                         ocrLines = null,
                         editedText = null,
                         editedLines = null,
+                        searchText = null,
                     ),
                 ),
             )
@@ -378,6 +391,7 @@ class LocalProjectRepository(
 
     override suspend fun restorePreviousOcr(pageId: String) {
         projectDao.restorePreviousOcr(pageId)
+        refreshSearchText(pageId)
     }
 
     private val readGuard = OcrReadGuard()
@@ -394,6 +408,7 @@ class LocalProjectRepository(
     ): Boolean {
         if (!readGuard.accept(pageId, readToken)) return false
         projectDao.updateOcr(pageId, text, language, confidence, OcrLinesCodec.encode(lines))
+        refreshSearchText(pageId)
         return true
     }
 

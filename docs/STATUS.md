@@ -828,3 +828,23 @@ Naskh letterform against Roboto, not weight.
 
 The numbers come from `ArabicHeadingMetricsTest`, which prints them so the next change to these rows can be
 argued with measurements.
+
+## Search matches a normalised copy of the text (v0.5.25, schema v7)
+
+The database match compared the normalised query against the raw stored text, so a page that prints its words
+with harakat was not found at all by a query without them. The snippet already handled it; the match did not.
+
+Now each page carries `search_text`: the text a search reads (his correction when there is one, the engine text
+otherwise) with harakat, the superscript alef and tatweel removed and Latin lower-cased. It is written by the
+repository on every path that can change that text - a fresh reading, his text correction, his per-line
+correction, restoring the previous reading - and `searchPages` matches only against it. The query side is
+lower-cased to agree with it.
+
+Migration 6 -> 7 adds the column and backfills every existing page in the migration itself, because a page he
+already scanned has to be findable right after the update, not after it is read again. Tested against the
+schema v6 that actually shipped (read from the exported `6.json`), with three real rows: one with marks, one
+with only his own corrected text, one with no text. `MigrationSixToSevenTest` asserts the marks are stripped,
+that his text wins, and that an empty page gets nothing.
+
+`PageSearchTest` gained the end-to-end case: a page whose engine text carries harakat is found by an unmarked
+query through the real write path (`LocalProjectRepository.saveOcrResult`), not by a hand-made row.

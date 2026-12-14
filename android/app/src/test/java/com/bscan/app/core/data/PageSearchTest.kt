@@ -40,6 +40,9 @@ class PageSearchTest {
         originalFilePath = "/tmp/$id.jpg", thumbnailFilePath = null, widthPx = 100, heightPx = 140,
         fileSizeBytes = 1, mimeType = "image/jpeg", createdAtEpochMs = 0,
         ocrText = ocr, editedText = edited,
+        // These rows are inserted straight into the table, so the search copy is made here the way the
+        // repository makes it on every real write.
+        searchText = (edited ?: ocr)?.let(com.bscan.app.core.data.search.SearchText::searchable),
     )
 
     private fun seed() = runBlocking {
@@ -92,6 +95,23 @@ class PageSearchTest {
         )
         val hits = db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("100%"))
         assertEquals("only the page that actually has a percent sign", listOf("x"), hits.map { it.pageId })
+    }
+
+    @Test
+    fun aPageThatPrintsItsWordsWithHarakatIsFoundByAnUnmarkedQuery() = runBlocking {
+        db.projectDao().insertProject(
+            ProjectEntity(id = "p1", name = "Grammar", createdAtEpochMs = 0, updatedAtEpochMs = 0),
+        )
+        db.projectDao().insertPages(listOf(page("m", 0, null)))
+        val repository = com.bscan.app.core.data.repository.LocalProjectRepository(
+            projectDao = db.projectDao(),
+            fileManager = com.bscan.app.core.data.storage.AppFileManager(RuntimeEnvironment.getApplication()),
+        )
+        // The real write path, not a hand-made row: the engine returns the page with its marks on.
+        repository.saveOcrResult("m", "المُحَاضَرَة الأولى في النحو", "paddle", 90, emptyList())
+
+        val hits = db.projectDao().searchPages(com.bscan.app.core.data.search.SearchText.normalize("المحاضرة"))
+        assertEquals("the marks in the page must not hide it from an unmarked query", listOf("m"), hits.map { it.pageId })
     }
 
     @Test

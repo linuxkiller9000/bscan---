@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProjectEntity::class,
         PageEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class BscanDatabase : RoomDatabase() {
@@ -63,12 +63,37 @@ abstract class BscanDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v6 -> v7: a normalised copy of the page text, so a search finds a page that prints its words with
+         * harakat even when the query has none. Existing pages are backfilled here rather than lazily, because
+         * a page he already scanned must be findable straight after the update.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pages ADD COLUMN search_text TEXT")
+                val rows = ArrayList<Pair<String, String>>()
+                db.query("SELECT id, edited_text, ocr_text FROM pages").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val text = when {
+                            !cursor.isNull(1) -> cursor.getString(1)
+                            !cursor.isNull(2) -> cursor.getString(2)
+                            else -> null
+                        } ?: continue
+                        rows += cursor.getString(0) to com.bscan.app.core.data.search.SearchText.searchable(text)
+                    }
+                }
+                for ((id, searchable) in rows) {
+                    db.execSQL("UPDATE pages SET search_text = ? WHERE id = ?", arrayOf(searchable, id))
+                }
+            }
+        }
+
         fun create(context: Context): BscanDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 BscanDatabase::class.java,
                 DATABASE_NAME,
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build()
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
         }
     }
 }

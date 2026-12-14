@@ -46,12 +46,16 @@ interface ProjectDao {
                p.display_name AS pageName, p.page_order AS pageOrder,
                COALESCE(NULLIF(p.edited_text, ''), p.ocr_text) AS text
         FROM pages p JOIN projects pr ON pr.id = p.project_id
-        WHERE (p.edited_text LIKE '%' || :query || '%' ESCAPE '\') OR (p.ocr_text LIKE '%' || :query || '%' ESCAPE '\')
+        WHERE p.search_text LIKE '%' || :query || '%' ESCAPE '\' 
         ORDER BY pr.updated_at_epoch_ms DESC, p.page_order ASC
         LIMIT :limit
         """
     )
     suspend fun searchPages(query: String, limit: Int = 100): List<PageSearchRow>
+
+    /** Keeps the normalised search copy in step with the text it was made from. */
+    @Query("UPDATE pages SET search_text = :searchable WHERE id = :pageId")
+    suspend fun updateSearchText(pageId: String, searchable: String?)
 
     @Query("SELECT COALESCE(MAX(page_order), -1) FROM pages WHERE project_id = :projectId")
     suspend fun getMaxPageOrder(projectId: String): Int

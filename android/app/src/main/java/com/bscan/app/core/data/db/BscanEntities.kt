@@ -78,6 +78,12 @@ data class PageEntity(
     /** The user's corrected copy. ocr_text always stays exactly what the engine returned. */
     @ColumnInfo(name = "edited_text")
     val editedText: String? = null,
+    /**
+     * The text a search matches against: [editedText] when he corrected the page, otherwise [ocrText], with
+     * the Arabic marks and the case stripped. Kept in step by the repository on every write.
+     */
+    @ColumnInfo(name = "search_text")
+    val searchText: String? = null,
     /** Mean character confidence of the last OCR run, 0-100. Null when the engine gave none. */
     @ColumnInfo(name = "ocr_confidence")
     val ocrConfidence: Int? = null,
