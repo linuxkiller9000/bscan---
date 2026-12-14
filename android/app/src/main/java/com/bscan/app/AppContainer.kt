@@ -29,7 +29,11 @@ class AppContainer(context: Context) {
     val paddleEngine: OcrEngine by lazy { com.bscan.app.ocr.paddle.PaddleOcrEngine(modelStore) }
     fun ocrEngine(choice: com.bscan.app.ocr.OcrEngineChoice): OcrEngine =
         if (choice == com.bscan.app.ocr.OcrEngineChoice.PADDLE) paddleEngine else tesseractEngine
-    val pdfExporter: PdfExporter by lazy { PdfExporter(pageRenderer) { fileManager.exportsDir } }
+    val pdfExporter: PdfExporter by lazy {
+        PdfExporter(pageRenderer, { fileManager.exportsDir }) {
+            runCatching { context.assets.open("fonts/NotoNaskhArabic-Regular.ttf").use { it.readBytes() } }.getOrNull()
+        }
+    }
 
     val projectRepository: ProjectRepository by lazy {
         LocalProjectRepository(

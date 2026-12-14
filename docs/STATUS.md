@@ -105,9 +105,15 @@ extracts "Methane reacts with chlorine through a series of substitution reaction
 methane" and the turned "CHEMISTRY".
 
 Limits, honestly:
-- **Arabic is not in the layer.** The layer uses Helvetica (a base-14 font, no embedding), which cannot
-  encode Arabic, so Arabic lines are skipped: an Arabic page exports with no searchable text rather than
-  with wrong text. A real fix needs an embedded CID font with the Arabic glyphs and shaping in the layer.
+- **Arabic is in the layer (v0.5.5).** The bundled Noto Naskh Arabic (`assets/fonts`, OFL) is embedded as a
+  Type0 / Identity-H font, each line's characters are written as glyph ids taken from the font's own cmap
+  (`export/TrueTypeCmap.kt`), and a ToUnicode CMap maps every glyph back to its character. The glyphs are
+  written in visual order, because a reader reorders RTL runs itself: measured, writing logical order made
+  pdftotext return the line reversed. `pdftotext` on a generated page returns `المحاضرة الأولى` in logical
+  order. The glyphs are isolated forms (no shaping) because the layer is invisible; only the character map
+  matters for search and copy.
+- A mixed line (Arabic with Latin words) is written with the Arabic face only, so its Latin words are not in
+  the layer. Arabic-only and Latin-only lines are both exact.
 - Only pages with stored line boxes get a layer; a page read before v0.5 has none.
 - A page corrected in flow mode has stale boxes, so it is skipped for the same reason the text document
   falls back to flow text.

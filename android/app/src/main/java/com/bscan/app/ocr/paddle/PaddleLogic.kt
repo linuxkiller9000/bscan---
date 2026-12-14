@@ -230,4 +230,27 @@ object BidiOrder {
         if (rtl) units.reverse()
         return units.joinToString(" ") { it.second }
     }
+
+    /**
+     * The inverse of [visualToLogical], for the searchable PDF: a PDF stores text in visual order and a
+     * reader reorders RTL runs itself, so writing logical order makes the copy come back reversed.
+     */
+    fun logicalToVisual(logical: String): String {
+        val words = logical.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return ""
+        val arabicWords = words.count { w -> w.any(::isArabicChar) }
+        val rtl = arabicWords > 0 && arabicWords * 2 >= words.size
+        val units = ArrayList<Pair<Boolean, String>>()
+        for (w in words) {
+            if (w.any(::isArabicChar)) {
+                units += true to w.reversed()
+            } else if (units.isNotEmpty() && !units.last().first) {
+                units[units.lastIndex] = false to (units.last().second + " " + w)
+            } else {
+                units += false to w
+            }
+        }
+        if (rtl) units.reverse()
+        return units.joinToString(" ") { it.second }
+    }
 }

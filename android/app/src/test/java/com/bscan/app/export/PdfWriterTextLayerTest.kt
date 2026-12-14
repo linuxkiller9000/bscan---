@@ -42,9 +42,27 @@ class PdfWriterTextLayerTest {
     }
 
     @Test
-    fun arabicIsLeftOutRatherThanWrittenAsNoise() {
+    fun arabicIsLeftOutWithoutTheArabicFont() {
         val text = String(pdf(listOf(PdfWriter.TextLine("المحاضرة الأولى", 0.1f, 0.2f, 0.8f, 0.24f))), Charsets.ISO_8859_1)
-        assertFalse("the base font cannot encode Arabic, so the line is skipped", text.contains("3 Tr"))
+        assertFalse("without the bundled font an Arabic line is skipped, not written as noise", text.contains("3 Tr"))
+    }
+
+    @Test
+    fun arabicIsWrittenWithTheBundledFontAndAMapBackToCharacters() {
+        val font = File("src/main/assets/fonts/NotoNaskhArabic-Regular.ttf").readBytes()
+        val bytes = PdfWriter.toBytes { w ->
+            w.addJpegPage(
+                jpeg(), 240, 340, PdfWriter.A4_WIDTH_PT, PdfWriter.A4_HEIGHT_PT,
+                listOf(PdfWriter.TextLine("المحاضرة الأولى", 0.06f, 0.20f, 0.90f, 0.24f)),
+                arabicFont = font,
+            )
+        }
+        val text = String(bytes, Charsets.ISO_8859_1)
+        assertTrue("the Arabic face must be embedded", text.contains("/FontFile2"))
+        assertTrue("glyph to character map", text.contains("/ToUnicode"))
+        assertTrue("glyph ids are written, not characters", text.contains(" Tj ET"))
+        val out = File("build/test-pdfs/arabic.pdf").apply { parentFile.mkdirs() }
+        out.writeBytes(bytes)
     }
 
     @Test

@@ -17,7 +17,12 @@ enum class PdfQuality(val maxLongEdgePx: Int, val jpegQuality: Int) {
     HIGH(2480, 88),
 }
 
-class PdfExporter(private val renderer: PageRenderer, private val exportsDir: () -> File) {
+class PdfExporter(
+    private val renderer: PageRenderer,
+    private val exportsDir: () -> File,
+    /** The bundled Arabic face, used only for the invisible text layer. Null when it cannot be read. */
+    private val arabicFont: () -> ByteArray? = { null },
+) {
 
     /** What an export produced, including pages that could not be read. */
     data class Result(val file: File, val pages: Int, val skipped: Int)
@@ -59,6 +64,7 @@ class PdfExporter(private val renderer: PageRenderer, private val exportsDir: ()
                             pdf.addJpegPage(
                                 bos.toByteArray(), bmp.width, bmp.height, pw, ph,
                                 textLines = if (searchable) searchableLines(page) else emptyList(),
+                                arabicFont = if (searchable) arabicFont() else null,
                             )
                         } finally {
                             bmp.recycle()

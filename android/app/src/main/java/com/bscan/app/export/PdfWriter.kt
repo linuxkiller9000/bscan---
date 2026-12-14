@@ -37,6 +37,7 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         pageWidthPt: Float,
         pageHeightPt: Float,
         textLines: List<TextLine> = emptyList(),
+        arabicFont: ByteArray? = null,
     ) {
         check(!finished) { "PDF already finished" }
         require(imageWidthPx > 0 && imageHeightPx > 0) { "bad image size" }
@@ -55,7 +56,8 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         val dh = imageHeightPx * scale
         val dx = (pageWidthPt - dw) / 2f
         val dy = (pageHeightPt - dh) / 2f
-        val text = textStream(textLines, imageWidthPx, imageHeightPx, dw, dh, dx, dy)
+        arabicUsed = false
+        val text = textStream(textLines, imageWidthPx, imageHeightPx, dw, dh, dx, dy, arabicFont)
         val content = ("q ${f(dw)} 0 0 ${f(dh)} ${f(dx)} ${f(dy)} cm /Im0 Do Q\n" + text)
             .toByteArray(Charsets.ISO_8859_1)
 
@@ -70,7 +72,7 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         out.write(
             ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(pageWidthPt)} ${f(pageHeightPt)}] " +
                 "/Resources << /XObject << /Im0 $imageId 0 R >> " +
-                (if (text.isEmpty()) "" else "/Font << /F1 ${fontObjectId()} 0 R >> ") +
+                (if (text.isEmpty()) "" else "/Font << /F1 ${fontObjectId()} 0 R" + (if (arabicUsed) " /F2 ${arabicFontObjectId(arabicFont!!)} 0 R" else "") + " >> ") +
                 "/ProcSet [/PDF /ImageC /Text] >> " +
                 "/Contents $contentId 0 R >>\nendobj\n").toByteArray(Charsets.ISO_8859_1),
         )
@@ -78,6 +80,70 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
     }
 
     private var fontId = 0
+    private var arabicId = 0
+    private var arabicFontBytes: ByteArray? = null
+    private var arabicUsed = false
+    private var arabicGlyphs = LinkedHashMap<Int, Int>()   // glyph id -> unicode
+
+    /**
+     * A Type0 font with the bundled Arabic face, written as /Identity-H: the "character code" in the PDF is
+     * the glyph id, and the ToUnicode map below turns each glyph back into the character it stands for, so a
+     * reader copies and searches real Arabic instead of nothing.
+     */
+    private fun arabicFontObjectId(font: ByteArray): Int {
+        arabicFontBytes = font
+        if (arabicId != 0) return arabicId
+        arabicId = newObject()
+        return arabicId
+    }
+
+    private fun writeArabicFont(font: ByteArray) {
+        val type0 = arabicId
+        val descendant = newObject()
+        val descriptor = newObject()
+        val fileObj = newObject()
+        val toUnicode = newObject()
+
+        writeObjectHeader(type0)
+        out.write(
+            ("<< /Type /Font /Subtype /Type0 /BaseFont /NotoNaskhArabic /Encoding /Identity-H " +
+                "/DescendantFonts [$descendant 0 R] /ToUnicode $toUnicode 0 R >>\nendobj\n").toByteArray(Charsets.ISO_8859_1),
+        )
+        writeObjectHeader(descendant)
+        out.write(
+            ("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /NotoNaskhArabic " +
+                "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> " +
+                "/FontDescriptor $descriptor 0 R /CIDToGIDMap /Identity /DW 1000 >>\nendobj\n").toByteArray(Charsets.ISO_8859_1),
+        )
+        writeObjectHeader(descriptor)
+        out.write(
+            ("<< /Type /FontDescriptor /FontName /NotoNaskhArabic /Flags 4 /FontBBox [0 -500 1200 1200] " +
+                "/ItalicAngle 0 /Ascent 1000 /Descent -300 /CapHeight 700 /StemV 80 /FontFile2 $fileObj 0 R >>\nendobj\n")
+                .toByteArray(Charsets.ISO_8859_1),
+        )
+        writeObjectHeader(fileObj)
+        out.write("<< /Length ${font.size} /Length1 ${font.size} >>\nstream\n".toByteArray(Charsets.ISO_8859_1))
+        out.write(font)
+        out.write("\nendstream\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+
+        val cmap = buildString {
+            append("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n")
+            append("/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n")
+            append("/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n")
+            append("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n")
+            val entries = arabicGlyphs.entries.toList()
+            entries.chunked(100).forEach { chunk ->
+                append("${chunk.size} beginbfchar\n")
+                for ((gid, cp) in chunk) {
+                    append("<%04X> <%04X>\n".format(gid, cp))
+                }
+                append("endbfchar\n")
+            }
+            append("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n")
+        }
+        writeObjectHeader(toUnicode)
+        out.write("<< /Length ${cmap.length} >>\nstream\n$cmap\nendstream\nendobj\n".toByteArray(Charsets.ISO_8859_1))
+    }
 
     /**
      * Helvetica, one of the base 14 fonts: no embedding, and enough for Latin text. The object number is
@@ -102,14 +168,18 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
         dh: Float,
         dx: Float,
         dy: Float,
+        arabicFont: ByteArray?,
     ): String {
         if (lines.isEmpty()) return ""
         val sx = dw / imageWidthPx
         val sy = dh / imageHeightPx
         val sb = StringBuilder()
+        val gids = if (arabicFont != null) TrueTypeCmap.glyphIds(arabicFont) else emptyMap()
         for (line in lines) {
-            val encodable = encodeWinAnsi(line.text)
-            if (encodable.isEmpty()) continue
+            val arabic = arabicFont != null && line.text.any { it.code > 0xFF }
+            val encodable = if (arabic) "" else encodeWinAnsi(line.text)
+            if (encodable.isEmpty() && !arabic) continue
+            val shown = if (arabic) line.text else encodable
             // A turned line's font comes from the box width: its height runs along the words.
             val turned = line.rotationDegrees.mod(360) == 90 || line.rotationDegrees.mod(360) == 270
             val hPts = if (turned) (line.right - line.left) * imageWidthPx * sx
@@ -118,7 +188,7 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
             // selection only works on text that is actually on the page.
             val runPts = if (turned) (line.bottom - line.top) * imageHeightPx * sy
             else (line.right - line.left) * imageWidthPx * sx
-            val byWidth = runPts / (0.5f * encodable.length.coerceAtLeast(1))
+            val byWidth = runPts / (0.5f * shown.length.coerceAtLeast(1))
             val size = minOf(hPts * 0.8f, byWidth).coerceIn(1f, 200f)
             val x = dx + line.left * imageWidthPx * sx
             val yTop = dy + dh - line.top * imageHeightPx * sy
@@ -132,7 +202,23 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
                 180 -> "-1 0 0 -1 ${f(x + hPts)} ${f(yTop)}"
                 else -> "1 0 0 1 ${f(x)} ${f(y)}"
             }
-            sb.append("BT 3 Tr /F1 ${f(size)} Tf ").append(matrix).append(" Tm (").append(encodable).append(") Tj ET\n")
+            if (arabic) {
+                // Glyph ids in logical order, and every glyph registered for the ToUnicode map, so the text
+                // comes back as readable Arabic when it is copied or searched.
+                val hex = StringBuilder()
+                // Visual order: a reader reorders RTL runs itself, so storing logical order makes the
+                // copied text come back reversed (measured with pdftotext).
+                for (c in com.bscan.app.ocr.paddle.BidiOrder.logicalToVisual(line.text)) {
+                    val gid = gids[c.code] ?: continue
+                    arabicGlyphs[gid] = c.code
+                    hex.append("%04X".format(gid))
+                }
+                if (hex.isEmpty()) continue
+                arabicUsed = true
+                sb.append("BT 3 Tr /F2 ${f(size)} Tf ").append(matrix).append(" Tm <").append(hex).append("> Tj ET\n")
+            } else {
+                sb.append("BT 3 Tr /F1 ${f(size)} Tf ").append(matrix).append(" Tm (").append(encodable).append(") Tj ET\n")
+            }
         }
         return sb.toString()
     }
@@ -156,6 +242,7 @@ class PdfWriter(output: OutputStream) : AutoCloseable {
     fun finish() {
         if (finished) return
         check(pageObjectIds.isNotEmpty()) { "A PDF needs at least one page" }
+        if (arabicId != 0 && arabicGlyphs.isNotEmpty()) writeArabicFont(arabicFontBytes!!)
         if (fontId != 0) {
             writeObjectHeader(fontId)
             out.write(
