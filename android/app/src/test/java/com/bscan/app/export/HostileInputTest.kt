@@ -72,8 +72,8 @@ class HostileInputTest {
         try {
             ex.export(project(), PdfQuality.BALANCED, searchable = false) { _, _ -> }
             fail("an empty project must not export")
-        } catch (e: IOException) {
-            assertTrue("message must be readable: ${e.message}", (e.message ?: "").contains("no pages"))
+        } catch (e: ExportException) {
+            assertEquals(ExportException.Reason.NO_PAGES, e.reason)
         }
         assertTrue("no file may be left behind", exports.listFiles().isNullOrEmpty())
     }
@@ -110,8 +110,8 @@ class HostileInputTest {
         try {
             ex.export(project(page("1", bad.path)), PdfQuality.BALANCED, searchable = false) { _, _ -> }
             fail("a PDF with no readable page must be an error")
-        } catch (e: IOException) {
-            assertTrue("message names the problem: ${e.message}", (e.message ?: "").isNotEmpty())
+        } catch (e: ExportException) {
+            assertEquals(ExportException.Reason.NONE_READABLE, e.reason)
         }
     }
 
@@ -163,8 +163,9 @@ class HostileInputTest {
         try {
             ex.export(project(page("1", image.path)), PdfQuality.BALANCED, searchable = false) { _, _ -> }
             fail("writing into a read-only directory must fail loudly")
-        } catch (e: IOException) {
-            assertTrue("it must be an IO problem: ${e.message}", (e.message ?: "").isNotEmpty())
+        } catch (e: ExportException) {
+            assertEquals("a storage failure has a reason the screen can say in the person's language",
+                ExportException.Reason.WRITE_FAILED, e.reason)
         } finally {
             exports.setWritable(true)
         }

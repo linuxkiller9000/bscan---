@@ -35,7 +35,7 @@ class PdfExporter(
         onProgress: (done: Int, total: Int) -> Unit,
     ): Result =
         withContext(Dispatchers.IO) {
-            if (project.pages.isEmpty()) throw IOException("This project has no pages to export")
+            if (project.pages.isEmpty()) throw ExportException(ExportException.Reason.NO_PAGES)
             val dir = exportsDir().apply { mkdirs() }
             // A process killed mid-export leaves its temp file behind; unique temp names mean they would
             // otherwise pile up forever.
@@ -79,14 +79,23 @@ class PdfExporter(
                     }
                     // Checked before finish(): finishing with no page throws a developer-level error, and
                     // the person needs a sentence they can act on.
-                    if (skipped == project.pages.size) throw IOException("None of the pages could be read")
+                    if (skipped == project.pages.size) throw ExportException(ExportException.Reason.NONE_READABLE)
                     pdf.finish()
                 }
                 onProgress(project.pages.size, project.pages.size)
-                if (target.exists() && !target.delete()) throw IOException("Could not replace the previous PDF")
-                if (!temp.renameTo(target)) throw IOException("Could not save the PDF")
+                if (target.exists() && !target.delete()) {
+                    throw ExportException(ExportException.Reason.WRITE_FAILED, "could not replace the previous PDF")
+                }
+                if (!temp.renameTo(target)) {
+                    throw ExportException(ExportException.Reason.WRITE_FAILED, "could not save the PDF")
+                }
                 pruneOldExports(dir, target)
                 Result(target, project.pages.size - skipped, skipped)
+            } catch (e: ExportException) {
+                throw e
+            } catch (e: java.io.IOException) {
+                // Anything the filesystem refused becomes a reason the screen can translate.
+                throw ExportException(ExportException.Reason.WRITE_FAILED, e.message, e)
             } finally {
                 if (temp.exists()) temp.delete()
             }

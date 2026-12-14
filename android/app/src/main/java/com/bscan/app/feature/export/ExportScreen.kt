@@ -102,7 +102,17 @@ fun ExportScreen(viewModel: ExportViewModel, onBack: () -> Unit, modifier: Modif
                     Text(stringResource(R.string.export_create))
                 }
             }
-            ui.error?.let { Text(stringResource(R.string.export_error, it), color = MaterialTheme.colorScheme.error) }
+            // A failure with a known reason is said in the person's own language; anything else keeps the
+            // detail the system gave us inside a localised frame.
+            val reasonText = when (ui.errorReason) {
+                com.bscan.app.export.ExportException.Reason.NO_PAGES -> stringResource(R.string.export_error_no_pages)
+                com.bscan.app.export.ExportException.Reason.NONE_READABLE -> stringResource(R.string.export_error_none_readable)
+                com.bscan.app.export.ExportException.Reason.WRITE_FAILED -> stringResource(R.string.export_error_write_failed)
+                else -> null
+            }
+            (reasonText ?: ui.error?.let { stringResource(R.string.export_error, it) })?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
             ui.file?.let { file ->
                 Text(stringResource(R.string.export_ready, file.name), style = MaterialTheme.typography.titleSmall)
                 Text(

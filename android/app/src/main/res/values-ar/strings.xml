@@ -190,6 +190,9 @@
     <string name="export_saved">تم الحفظ</string>
     <string name="export_error">فشل التصدير: %1$s</string>
     <string name="export_empty">أضف صفحة واحدة على الأقل أولًا.</string>
+    <string name="export_error_no_pages">لا توجد صفحات للتصدير بعد. أضف صفحة أولًا.</string>
+    <string name="export_error_none_readable">لم يتمكن التطبيق من قراءة أي صفحة في هذا المشروع. قد تكون ملفاتها مفقودة أو تالفة.</string>
+    <string name="export_error_write_failed">تعذّر حفظ ملف PDF. تأكد من وجود مساحة فارغة ومن إمكانية الكتابة في المجلد.</string>
     <string name="settings_ocr_installed">مضمّن</string>
     <string name="ocr_prep">المعالجة المسبقة</string>
     <string name="ocr_prep_auto">تلقائي: قص وتدرج رمادي نظيف</string>

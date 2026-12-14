@@ -194,6 +194,9 @@
     <string name="export_saved">Saved</string>
     <string name="export_error">Export failed: %1$s</string>
     <string name="export_empty">Add at least one page first.</string>
+    <string name="export_error_no_pages">There are no pages to export yet. Add a page first.</string>
+    <string name="export_error_none_readable">None of this project\'s pages could be read. Their files may be missing or damaged.</string>
+    <string name="export_error_write_failed">The PDF could not be saved. Check that there is free space and that the folder can be written to.</string>
     <string name="settings_ocr_installed">Bundled</string>
     <string name="ocr_script">Text language</string>
     <string name="ocr_script_arabic">Arabic</string>

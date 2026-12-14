@@ -462,6 +462,32 @@ dialog itself renders correctly.
    OCR time, spread splitting on a real textbook photo.
 5. Only then consider more OCR work (per-line confidence display, better vertical-block ordering).
 
+## Failures speak the person's language (14 Dec, night)
+
+Export failures used to be English sentences thrown from the writer, wrapped by the screen in a localised
+"Export failed: %s" frame, so an Arabic phone showed an English sentence inside an Arabic frame. The writer
+now throws `ExportException` with a reason - `NO_PAGES`, `NONE_READABLE`, `WRITE_FAILED` - and the screen
+says each of those in English or Arabic from resources. The three hostile-input tests now assert the reason
+rather than a message string, which is the thing the screen actually branches on.
+
+Anything without a known reason still shows the system's own text inside the localised frame; that is honest
+about not knowing, rather than pretending.
+
+## Backgrounding a long run: the honest position
+
+There is no foreground service. The work runs in the view model, so it keeps going when the app goes to the
+background, but Android may kill the process during a long run - a two-hundred-page OCR is the case to
+watch. Two things bound the damage rather than removing the risk:
+
+- each page is saved as soon as it is read, so a killed run loses at most the pages in flight (two), not the
+  whole run;
+- the run loop is tested to give every page exactly one final state, so a killed page cannot leave a
+  half-written row.
+
+A foreground service is the proper fix and is deliberately not done yet: it needs a service type declaration
+for targetSdk 35, and a misdeclared service crashes the app on launch. That is not something to ship without
+a phone to try it on.
+
 ## One model per line, chosen by the page's script (14 Dec, night)
 
 The script setting used to be one model for the whole page, chosen by the phone's language, with a third
