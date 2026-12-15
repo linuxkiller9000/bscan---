@@ -1047,3 +1047,11 @@ positions outside the list (both ends clamp), staying put, an unknown page id an
 Checked: full suite green. The dialog is not in a render test, because an AlertDialog never reports idle under
 Robolectric in this project (documented earlier); what is verified is the ordering logic and that the screen
 compiles and wires the action.
+
+Bug pass on "Move to…", by reading the paths:
+- The reorder goes through the same `getPages` + `reorder` pair as the arrow buttons, so the database side is
+  unchanged.
+- A position past the end clamps inside the list, and the screen's selected index is clamped where the list is
+  read, so a clamped move cannot leave the selection pointing past the last page.
+- The dialog reopens at the page's current position, and it cannot open for a project with no pages.
+- The list refreshes because the screen observes the project, and a reorder touches it.
