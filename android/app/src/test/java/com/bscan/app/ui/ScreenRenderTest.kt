@@ -134,6 +134,67 @@ class ScreenRenderTest {
         RenderShot.captureWithContent(rule, shotsDir().resolve("project-card-unread.png"), boxDp = intArrayOf(12, 12, 52, 66))
     }
 
+    /** The support block: the copy button has to be on screen with its explanation, not just in the code. */
+    @Test
+    fun diagnosticsSectionRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        com.bscan.app.feature.settings.DiagnosticsSection(
+                            copied = false,
+                            copiedMessage = "Copied. Paste it into the chat.",
+                            onCopy = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("diagnostics-section")
+    }
+
+    /** The same block in Arabic: the explanation is long, so it has to wrap instead of being cut off. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-w411dp-h891dp-xxhdpi")
+    fun diagnosticsSectionRendersInArabic() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        com.bscan.app.feature.settings.DiagnosticsSection(
+                            copied = true,
+                            copiedMessage = "تم النسخ. الصقه في المحادثة.",
+                            onCopy = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("diagnostics-section-ar")
+    }
+
+    /** The crash banner with the copy action next to dismiss: both words have to fit on one line. */
+    @Test
+    fun crashBannerWithCopyRenders() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        com.bscan.app.core.ui.components.BscanErrorBanner(
+                            message = "The app stopped last time: java.lang.IllegalStateException: no page",
+                            onDismiss = {},
+                            onCopy = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("crash-banner-copy")
+    }
+
     @Test
     fun flowTextPageRenders() {
         rule.setContent {

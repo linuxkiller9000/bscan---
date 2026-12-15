@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,6 +66,8 @@ fun HomeScreen(
     // A crash from the last run, shown once and dismissable: he can copy the reason and report it.
     var crash by remember { mutableStateOf(com.bscan.app.core.data.storage.CrashLog.read(context)) }
     val importFallbackError = stringResource(R.string.preview_import_error)
+    val copiedMessage = stringResource(R.string.settings_diagnostics_copied)
+    val scope = rememberCoroutineScope()
 
     val launchGalleryPicker = rememberGalleryImagePicker(
         onImagesPicked = { uris: List<Uri> ->
@@ -93,6 +97,14 @@ fun HomeScreen(
             item(key = "crash") {
                 BscanErrorBanner(
                     message = stringResource(R.string.crash_reason, crash!!.lineSequence().take(3).joinToString("\n")),
+                    onCopy = {
+                        scope.launch {
+                            com.bscan.app.core.diagnostics.copyDiagnostics(
+                                context,
+                                copiedMessage,
+                            )
+                        }
+                    },
                     onDismiss = {
                         com.bscan.app.core.data.storage.CrashLog.clear(context)
                         crash = null

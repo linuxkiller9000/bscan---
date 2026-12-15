@@ -200,6 +200,7 @@ fun BscanErrorBanner(
     message: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onCopy: (() -> Unit)? = null,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -224,6 +225,16 @@ fun BscanErrorBanner(
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
+            if (onCopy != null) {
+                TextButton(
+                    onClick = onCopy,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                ) {
+                    Text(stringResource(R.string.crash_copy_diagnostics))
+                }
+            }
             TextButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.textButtonColors(

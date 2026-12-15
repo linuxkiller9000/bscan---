@@ -45,6 +45,9 @@ interface ProjectRepository {
     /** Pages whose text contains [query], across every project. Substring, so Arabic with or without the article matches. */
     suspend fun searchPages(query: String, limit: Int = 100): List<com.bscan.app.core.data.db.PageSearchRow>
 
+    /** Counts for the diagnostics report. Numbers only: no names, no paths, no text. */
+    suspend fun libraryCounts(): Triple<Int, Int, Int>
+
     suspend fun getStorageUsage(): StorageUsageSummary
     suspend fun clearPreviewCache()
 
@@ -263,6 +266,10 @@ class LocalProjectRepository(
             val q = com.bscan.app.core.data.search.SearchText.normalize(query)
             if (q.length < 2) emptyList() else projectDao.searchPages(q, limit)
         }
+
+    override suspend fun libraryCounts(): Triple<Int, Int, Int> = withContext(Dispatchers.IO) {
+        Triple(projectDao.countProjects(), projectDao.countPages(), projectDao.countPagesNotRead())
+    }
 
     override suspend fun getStorageUsage(): StorageUsageSummary {
         return fileManager.calculateStorageUsage()

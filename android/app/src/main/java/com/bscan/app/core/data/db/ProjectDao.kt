@@ -57,6 +57,15 @@ interface ProjectDao {
     @Query("UPDATE pages SET search_text = :searchable WHERE id = :pageId")
     suspend fun updateSearchText(pageId: String, searchable: String?)
 
+    @Query("SELECT COUNT(*) FROM projects")
+    suspend fun countProjects(): Int
+
+    @Query("SELECT COUNT(*) FROM pages")
+    suspend fun countPages(): Int
+
+    @Query("SELECT COUNT(*) FROM pages WHERE ocr_text IS NULL AND edited_text IS NULL")
+    suspend fun countPagesNotRead(): Int
+
     @Query("SELECT COALESCE(MAX(page_order), -1) FROM pages WHERE project_id = :projectId")
     suspend fun getMaxPageOrder(projectId: String): Int
 

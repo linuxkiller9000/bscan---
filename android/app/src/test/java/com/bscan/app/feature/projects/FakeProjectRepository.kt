@@ -38,6 +38,7 @@ class FakeProjectRepository(
         Result.failure(UnsupportedOperationException())
     override suspend fun renameProject(projectId: String, newName: String) = Unit
     override suspend fun deleteProject(projectId: String) = Unit
+    override suspend fun libraryCounts(): Triple<Int, Int, Int> = Triple(0, 0, 0)
     override suspend fun getStorageUsage(): StorageUsageSummary = StorageUsageSummary(0, 0, 0)
     override suspend fun clearPreviewCache() = Unit
     override suspend fun addCapturedPage(projectId: String?, file: File): Result<String> = Result.failure(UnsupportedOperationException())

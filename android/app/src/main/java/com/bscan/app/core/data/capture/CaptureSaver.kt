@@ -117,11 +117,16 @@ class CaptureSaver(
             log("capture: ${record.id} has no photo left at ${record.photoPath}")
             return
         }
+        val storeStarted = android.os.SystemClock.elapsedRealtime()
         var last: Throwable? = null
         for (attempt in 1..3) {
             val result = runCatching { storeOnce(record, photo) }
             if (result.isSuccess) {
                 store.delete(record.id)
+                com.bscan.app.core.diagnostics.TimingRing.record(
+                    "store",
+                    android.os.SystemClock.elapsedRealtime() - storeStarted,
+                )
                 return
             }
             last = result.exceptionOrNull()

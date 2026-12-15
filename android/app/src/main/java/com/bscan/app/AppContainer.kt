@@ -51,6 +51,49 @@ class AppContainer(context: Context) {
     }
 
     private suspend fun readPageInBackground(projectId: String, pageId: String) {
+        val readStarted = android.os.SystemClock.elapsedRealtime()
+        try {
+            readPageInBackgroundOnce(projectId, pageId)
+        } finally {
+            com.bscan.app.core.diagnostics.TimingRing.record(
+                "read",
+                android.os.SystemClock.elapsedRealtime() - readStarted,
+            )
+        }
+    }
+
+    /**
+     * The diagnostics text he can paste into a chat: versions, counts, the last crash and the last few timings.
+     * No page text, no project names, no file paths, no images.
+     */
+    suspend fun diagnosticsText(): String {
+        val counts = runCatching { projectRepository.libraryCounts() }.getOrDefault(Triple(0, 0, 0))
+        val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        val facts = com.bscan.app.core.diagnostics.DeviceFacts(
+            manufacturer = android.os.Build.MANUFACTURER ?: "unknown",
+            model = android.os.Build.MODEL ?: "unknown",
+            androidRelease = android.os.Build.VERSION.RELEASE ?: "unknown",
+            sdkInt = android.os.Build.VERSION.SDK_INT,
+            appVersionName = packageInfo.versionName ?: "unknown",
+            appVersionCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                packageInfo.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                packageInfo.versionCode
+            },
+            locale = appContext.resources.configuration.locales[0].toString(),
+            projectCount = counts.first,
+            pageCount = counts.second,
+            pagesNotRead = counts.third,
+        )
+        return com.bscan.app.core.diagnostics.DiagnosticsReport.build(
+            facts = facts,
+            crash = com.bscan.app.core.data.storage.CrashLog.read(appContext),
+            timings = com.bscan.app.core.diagnostics.TimingRing.snapshot(),
+        )
+    }
+
+    private suspend fun readPageInBackgroundOnce(projectId: String, pageId: String) {
         val page = projectRepository.observeProject(projectId)
             .firstOrNull()?.pages?.firstOrNull { it.id == pageId } ?: return
         val prepared = pageRenderer.prepareForOcr(

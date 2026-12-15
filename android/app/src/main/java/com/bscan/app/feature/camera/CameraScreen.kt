@@ -248,7 +248,9 @@ fun CameraScreen(
                     // The photo is on disk, so the next page can be shot now. Storing it is the application's
                     // job from here: it survives this screen, and a killed process finishes it on next launch.
                     isCapturing = false
-                    android.util.Log.i("BScanCapture", "camera ${android.os.SystemClock.elapsedRealtime() - shotAt}ms")
+                    val shotMs = android.os.SystemClock.elapsedRealtime() - shotAt
+                    android.util.Log.i("BScanCapture", "camera ${shotMs}ms")
+                    com.bscan.app.core.diagnostics.TimingRing.record("camera", shotMs)
                     capturedCount++
                     captureSaver.submit(
                         com.bscan.app.core.data.capture.CaptureRecord(

@@ -27,6 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +60,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val extended = BscanThemeTokens.extendedColors
     val cacheClearedMsg = stringResource(R.string.settings_cache_cleared)
+    val copiedMessage = stringResource(R.string.settings_diagnostics_copied)
+    val scope = rememberCoroutineScope()
+    var copied by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshStorageUsage()
@@ -368,6 +377,17 @@ fun SettingsScreen(
             }
         }
 
+        // The one thing he needs when something goes wrong: a text he can paste into a chat. Versions, counts,
+        // the last crash and the last timings, and nothing personal.
+        item(key = "support_section") {
+            DiagnosticsSection(copied = copied, copiedMessage = copiedMessage, onCopy = {
+                scope.launch {
+                    val ok = com.bscan.app.core.diagnostics.copyDiagnostics(context, copiedMessage)
+                    if (ok) copied = true
+                }
+            })
+        }
+
         item(key = "about_section") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(
@@ -451,5 +471,57 @@ private fun StorageRow(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/**
+ * The support block: one button that puts the diagnostics text on the clipboard, and a line that says it worked.
+ * Split out so a test can render it on its own, far from the rest of the settings list.
+ */
+@Composable
+internal fun DiagnosticsSection(
+    copied: Boolean,
+    copiedMessage: String,
+    onCopy: () -> Unit,
+) {
+    val extended = BscanThemeTokens.extendedColors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeader(
+            title = stringResource(R.string.settings_section_support),
+            icon = BscanIcons.Info,
+        )
+        BscanCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_diagnostics_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onCopy,
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, extended.borderStrong),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = BscanIcons.Copy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.settings_diagnostics_copy))
+                }
+                if (copied) {
+                    Text(
+                        text = copiedMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
     }
 }

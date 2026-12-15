@@ -1068,3 +1068,43 @@ still returns to the project rather than replaying sixty pages.
 
 The neighbour lookup is a pure function, `PageNeighbours.of`, tested with five cases: middle, first, last, single
 page, unknown page id.
+
+## A report he can paste into a chat (v0.5.37)
+
+The bottleneck in every report so far was the same: "it crashed" or "it felt slow" arrives with nothing attached
+to it, and answering needs a round trip of questions. Settings now has a **Copy diagnostics** button, and the crash
+notice on Home has **Copy** next to **Dismiss**. Both put one block of plain text on the clipboard:
+
+```
+BScan diagnostics
+device: realme RMX1971
+android: 11 (sdk 30)
+app: 0.5.37 (50)
+locale: ar_EG
+library: 3 projects, 41 pages, 7 not read
+timings: camera 410ms; store 62ms; read 1890ms
+last crash:
+time: ... / thread: main / java.lang.IllegalStateException: ... / top 20 frames
+```
+
+What it never carries: page text, project names, file paths, images. The crash entry is the one place that could
+leak a path, so every absolute path in it is replaced with `<path>` before it leaves the phone
+(`DiagnosticsReport.redactPaths`); the tests cover that with a `FileNotFoundException` carrying a page photo path.
+
+Where the numbers come from:
+
+- versions and locale: `PackageManager` and the resources configuration, read at the moment of the copy;
+- counts: three `COUNT(*)` queries (projects, pages, pages with neither engine nor edited text), no names read;
+- timings: an in-memory ring of the last 8 entries, fed by the three places that already time themselves — the
+  camera shot (`camera`), the store of one shot (`store`, added here, measured around the retry loop) and the
+  background read of one page (`read`, added here). logcat is useless to him, so the numbers have to live inside
+  the app; 8 entries is deliberately small.
+
+Measured: 259 unit tests pass (1 skipped, the known Robolectric dialog hang), including 6 new ones for the report
+builder and the redaction. Two render tests assert the pixels: `diagnostics-section.png` (English) and
+`diagnostics-section-ar.png` (Arabic, right-to-left, no clipping, the copied line included), plus
+`crash-banner-copy.png` where Copy and Dismiss both fit on one line beside a three-line message.
+
+Not verified on a phone: the clipboard itself (Robolectric has no real clipboard), the system copy toast
+suppression on Android 13+, and the real timings a Realme 5 Pro produces. The text shape is proven; the numbers in
+it are not.

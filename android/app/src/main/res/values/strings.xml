@@ -80,6 +80,11 @@
     <string name="settings_storage_cache">Temporary cache</string>
     <string name="settings_clear_cache">Clear preview cache</string>
     <string name="settings_cache_cleared">Preview cache cleared. Originals untouched.</string>
+    <string name="settings_section_support">Support</string>
+    <string name="settings_diagnostics_note">Copy a short report about this phone and the app: device, Android version, app version, language, library counts, the last crash and the last few timings. It holds no page text, no project names, no file paths and no images.</string>
+    <string name="settings_diagnostics_copy">Copy diagnostics</string>
+    <string name="settings_diagnostics_copied">Copied. Paste it into the chat.</string>
+    <string name="crash_copy_diagnostics">Copy</string>
     <string name="settings_section_about">About &amp; privacy</string>
     <string name="settings_privacy_title">100% offline by design</string>
     <string name="settings_privacy_body">bscan does not request internet permission. All scanned pages, project metadata, and future OCR processing remain strictly on this device.</string>

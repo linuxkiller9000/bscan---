@@ -80,6 +80,11 @@
     <string name="settings_storage_cache">الذاكرة المؤقتة</string>
     <string name="settings_clear_cache">مسح ذاكرة المعاينة المؤقتة</string>
     <string name="settings_cache_cleared">تم مسح الذاكرة المؤقتة دون المساس بالصور الأصلية.</string>
+    <string name="settings_section_support">الدعم</string>
+    <string name="settings_diagnostics_note">انسخ تقريرًا قصيرًا عن هذا الهاتف والتطبيق: الجهاز، وإصدار أندرويد، وإصدار التطبيق، واللغة، وعدد المشاريع والصفحات، وآخر عطل، وآخر القياسات الزمنية. لا يحتوي على أي نص من الصفحات، ولا أسماء مشاريع، ولا مسارات ملفات، ولا صور.</string>
+    <string name="settings_diagnostics_copy">انسخ بيانات التشخيص</string>
+    <string name="settings_diagnostics_copied">تم النسخ. الصقه في المحادثة.</string>
+    <string name="crash_copy_diagnostics">نسخ</string>
     <string name="settings_section_about">حول التطبيق والخصوصية</string>
     <string name="settings_privacy_title">يعمل بالكامل دون إنترنت</string>
     <string name="settings_privacy_body">لا يطلب بسكان إذن الاتصال بالإنترنت. جميع المستندات والبيانات تبقى على جهازك فقط.</string>

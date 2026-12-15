@@ -195,6 +195,26 @@ object BscanIcons {
         }
     }
 
+    val Copy: ImageVector by lazy {
+        strokeIcon("Copy") {
+            moveTo(9f, 9f); horizontalLineTo(19f); verticalLineTo(19f); horizontalLineTo(9f); close()
+            moveTo(15f, 9f); verticalLineTo(6f); horizontalLineTo(5f); verticalLineTo(16f); horizontalLineTo(9f)
+        }
+    }
+
+    val Info: ImageVector by lazy {
+        strokeIcon("Info") {
+            moveTo(12f, 21f)
+            curveTo(16.97f, 21f, 21f, 16.97f, 21f, 12f)
+            curveTo(21f, 7.03f, 16.97f, 3f, 12f, 3f)
+            curveTo(7.03f, 3f, 3f, 7.03f, 3f, 12f)
+            curveTo(3f, 16.97f, 7.03f, 21f, 12f, 21f)
+            close()
+            moveTo(12f, 11f); verticalLineTo(16f)
+            moveTo(12f, 7.5f); lineTo(12f, 8f)
+        }
+    }
+
     private fun strokeIcon(
         name: String,
         build: PathBuilder.() -> Unit,
