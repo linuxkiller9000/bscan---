@@ -1218,3 +1218,18 @@ Measured: 244 logic tests and 23 render tests (1 skipped), 267 total, 0 failed; 
 
 Cannot be verified without his phone: the camera pipeline on a 2019 sensor, the ColorOS picker and share sheets, the
 first OCR model install time, and memory under a real 8 GB device with a slow CPU.
+
+## v0.6.0 and the consolidation (nothing deleted)
+
+One release carries the current build: v0.6.0, built from HEAD, versionCode 60, same certificate, asset downloaded
+back byte-identical. Every older release (53 of them, v0.2.0 through v0.5.40) is marked pre-release, so the repo
+shows one Latest and the history is tucked underneath and still reachable. No tag and no release was deleted: that
+waits until he has the build and says he does not want the history.
+
+The release notes open with the five-minute phone checklist (the seven steps from this file), then the two things
+that bite before installing (one uninstall because of the old signing key, and projects not surviving an uninstall,
+so old ones must be exported to PDF first), then a changelog written for someone using the app rather than for us.
+
+README: the feature list now describes the app as it is (page walk, read-only-missing, cross-project search, export
+ranges, diagnostics, plurals and contrast), points at v0.6.0 as the build to use, and says where the checklist lives
+instead of hiding it.
