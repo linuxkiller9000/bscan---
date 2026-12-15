@@ -52,7 +52,7 @@ class EditorViewModel(
     private val undoStack = ArrayDeque<PageEdits>()
 
     /** One save at a time, so a double tap cannot open two editors. */
-    private val saveGate = SaveGate()
+    private val saveGate = com.bscan.app.core.util.SingleFlight()
     private var renderJob: Job? = null
     private var geometryKey: Triple<Quad?, Boolean, Int>? = null
     private var geometryBitmap: Bitmap? = null

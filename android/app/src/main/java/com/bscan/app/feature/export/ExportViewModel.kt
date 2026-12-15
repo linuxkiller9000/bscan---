@@ -43,6 +43,9 @@ class ExportViewModel(private val projectId: String, private val container: AppC
     private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0, null))
     private var job: Job? = null
 
+    /** One export at a time, so a double tap cannot write the same file twice. */
+    private val exportGate = com.bscan.app.core.util.SingleFlight()
+
     val state: StateFlow<ExportUiState> = combine(container.projectRepository.observeProject(projectId), s) { p, x ->
         // A range set before the project was loaded (or after pages were removed) is kept inside the project.
         val count = p?.pages?.size ?: 0
@@ -70,10 +73,12 @@ class ExportViewModel(private val projectId: String, private val container: AppC
 
     fun createPdf() {
         val project = state.value.project ?: return
-        if (s.value.working) return
+        // Taken here, not inside the coroutine: two taps before the next frame would otherwise start two exports
+        // of the same project writing the same file.
+        if (!exportGate.tryHold()) return
         val range = state.value.range
+        s.value = s.value.copy(working = true, error = null, reason = null, file = null, done = 0, total = range.count(project.pages.size), exported = 0, skipped = 0)
         job = viewModelScope.launch {
-            s.value = s.value.copy(working = true, error = null, reason = null, file = null, done = 0, total = range.count(project.pages.size), exported = 0, skipped = 0)
             try {
                 val result = container.pdfExporter.export(project, s.value.quality, container.preferencesStore.searchablePdf.value, range) { d, t -> s.value = s.value.copy(done = d, total = t) }
                 s.value = s.value.copy(working = false, file = result.file, exported = result.pages, skipped = result.skipped)
@@ -82,6 +87,8 @@ class ExportViewModel(private val projectId: String, private val container: AppC
             } catch (t: Throwable) {
                 val reason = (t as? com.bscan.app.export.ExportException)?.reason
                 s.value = s.value.copy(working = false, error = t.localizedMessage ?: t.toString(), reason = reason)
+            } finally {
+                exportGate.release()
             }
         }
     }

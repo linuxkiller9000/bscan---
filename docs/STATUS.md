@@ -1166,3 +1166,17 @@ failure still frees it) and 23 render tests (1 skipped) - 263 total, 0 failed, r
 
 Not verified on a phone: the double tap itself. The gate is proven, and the ordering that caused the race (state
 set inside the coroutine) is gone from the code, but nobody has tapped two arrows 60 ms apart on a real device.
+
+## The same gap in the export screen (found, fixed, tested)
+
+The export half of the bug pass started with the pattern the editor had: `createPdf()` guarded itself with
+`if (s.value.working) return`, and `working` was set inside the coroutine it launched. Two taps on Create PDF
+before the next frame would start two exports of the same project, both writing the same output file.
+
+The gate from v0.5.38 was the answer, so it moved out of the editor and into `core/util/SingleFlight.kt`, where both
+screens use it: taken synchronously in the click handler's own call, released in `finally`. `ExportViewModel` now
+takes it before it touches any state, and the `working` flag is set synchronously too, so the screen is busy from
+the first tap rather than from the first frame after it.
+
+Measured: 240 logic tests, 0 failed (the 3 gate tests moved with it), compiling against the export screen's new
+call path. The render half and the release for this change are next.
