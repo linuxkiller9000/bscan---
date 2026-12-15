@@ -127,6 +127,8 @@
     <string name="page_delete_body">The page and its original photo will be removed from this project.</string>
     <string name="page_edited_badge">Edited</string>
     <string name="page_has_text_badge">Text extracted</string>
+    <string name="edit_previous_page">Previous page</string>
+    <string name="edit_next_page">Next page</string>
     <string name="edit_title">Edit page</string>
     <string name="edit_split_two">Cut in two</string>
     <string name="edit_undo">Undo</string>

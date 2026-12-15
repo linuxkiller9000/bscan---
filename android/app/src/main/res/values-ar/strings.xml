@@ -130,6 +130,8 @@
     <string name="page_delete_body">ستتم إزالة الصفحة وصورتها الأصلية من هذا المشروع.</string>
     <string name="page_edited_badge">معدّلة</string>
     <string name="page_has_text_badge">تم استخراج النص</string>
+    <string name="edit_previous_page">الصفحة السابقة</string>
+    <string name="edit_next_page">الصفحة التالية</string>
     <string name="edit_title">تعديل الصفحة</string>
     <string name="edit_split_two">اقطع إلى صفحتين</string>
     <string name="edit_undo">تراجع</string>

@@ -1055,3 +1055,16 @@ Bug pass on "Move to…", by reading the paths:
   read, so a clamped move cannot leave the selection pointing past the last page.
 - The dialog reopens at the page's current position, and it cannot open for a project with no pages.
 - The list refreshes because the screen observes the project, and a reorder touches it.
+
+## Walk the chapter page by page (v0.5.36)
+
+Correcting a chapter meant: open a page, fix it, Back, pick the next page, wait for it to decode. Sixty times. The
+editor had no way to move to the next page.
+
+The editor's top bar now has previous and next page arrows, enabled only when there is a page on that side. Each
+move saves the current page first through the same path as Save, so a crop or rotation he just made is not
+dropped by walking on. In the back stack the move replaces the current page rather than stacking editors, so Back
+still returns to the project rather than replaying sixty pages.
+
+The neighbour lookup is a pure function, `PageNeighbours.of`, tested with five cases: middle, first, last, single
+page, unknown page id.

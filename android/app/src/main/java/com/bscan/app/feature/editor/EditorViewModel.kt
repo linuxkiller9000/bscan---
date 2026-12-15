@@ -32,6 +32,9 @@ data class EditorUiState(
     val messageRes: Int? = null,          // app-authored message, resolved from string resources
     val saved: Boolean = false,
     val canUndo: Boolean = false,
+    /** The pages either side of this one, so a chapter can be corrected without going back to the list. */
+    val previousPageId: String? = null,
+    val nextPageId: String? = null,
 )
 
 private const val UNDO_DEPTH = 8
@@ -61,8 +64,13 @@ class EditorViewModel(
                     return@launch
                 }
                 val base = container.pageRenderer.decodeOriented(page.originalFilePath, EDIT_EDGE)
+                val neighbours = com.bscan.app.core.model.PageNeighbours.of(project.pages, pageId)
                 _state.update {
-                    it.copy(loading = false, page = page, edits = page.edits, base = base, cropDraft = page.edits.crop ?: Quad.FULL)
+                    it.copy(
+                        loading = false, page = page, edits = page.edits, base = base,
+                        cropDraft = page.edits.crop ?: Quad.FULL,
+                        previousPageId = neighbours.previousPageId, nextPageId = neighbours.nextPageId,
+                    )
                 }
                 rerender()
             } catch (t: Throwable) {
@@ -239,6 +247,12 @@ class EditorViewModel(
             }
         }
     }
+
+    /**
+     * Saves this page and then opens another one. Leaving without saving would drop the crop or rotation he just
+     * made, so the move goes through the same path as Save.
+     */
+    fun saveThenOpen(targetPageId: String, open: (String) -> Unit) = save { open(targetPageId) }
 
     fun save(onDone: () -> Unit) {
         val s = _state.value

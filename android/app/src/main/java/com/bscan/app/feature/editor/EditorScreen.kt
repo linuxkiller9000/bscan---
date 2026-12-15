@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +67,8 @@ import kotlin.math.hypot
 fun EditorScreen(
     viewModel: EditorViewModel,
     onBack: () -> Unit,
+    /** Opens another page of the same project, after saving this one. */
+    onOpenPage: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -85,7 +88,31 @@ fun EditorScreen(
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
                     }
                 },
+                // Walking a chapter page by page: each move saves this page first, so nothing he just adjusted
+                // is lost by going to the next one.
                 actions = {
+                    if (onOpenPage != null) {
+                        Row {
+                            IconButton(
+                                onClick = { ui.previousPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
+                                enabled = ui.previousPageId != null && !ui.busy,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = stringResource(R.string.edit_previous_page),
+                                )
+                            }
+                            IconButton(
+                                onClick = { ui.nextPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
+                                enabled = ui.nextPageId != null && !ui.busy,
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowForward,
+                                    contentDescription = stringResource(R.string.edit_next_page),
+                                )
+                            }
+                        }
+                    }
                     EditorTopBarActions(
                         canUndo = ui.canUndo && !ui.busy,
                         canAct = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,

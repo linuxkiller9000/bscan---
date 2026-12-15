@@ -318,7 +318,17 @@ fun BscanRootApp(
                 val pr = entry.arguments?.getString("projectId").orEmpty()
                 val pg = entry.arguments?.getString("pageId").orEmpty()
                 val vm: EditorViewModel = viewModel(factory = viewModelFactory { initializer { EditorViewModel(pr, pg, container) } })
-                EditorScreen(viewModel = vm, onBack = { navController.popBackStack() })
+                EditorScreen(
+                    viewModel = vm,
+                    onBack = { navController.popBackStack() },
+                    onOpenPage = { nextPageId ->
+                        // Replace this page in the back stack: walking a chapter must not build a stack of sixty
+                        // editors, and Back should still return to the project.
+                        navController.navigate(BscanRoutes.edit(pr, nextPageId)) {
+                            popUpTo(BscanRoutes.edit(pr, pg ?: nextPageId)) { inclusive = true }
+                        }
+                    },
+                )
             }
 
             composable(
