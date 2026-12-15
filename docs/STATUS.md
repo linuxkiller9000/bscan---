@@ -1130,3 +1130,17 @@ That is the price of a result that means something.
 Verified so far: the whole `com.bscan.app.ui` package (8 classes, all the render tests) green in one isolated run,
 1m22s. The full suite under the new setting has not yet been observed in one invocation; it is longer than a single
 tool call here, so it is run in two halves and the full run is the next run's first check.
+
+## Open items from the page-walk bug pass (read, not yet fixed)
+
+Reading the three cases the last change could have broken:
+
+1. Neighbour deleted between the move and the open: the editor is opened for a page that no longer exists, and
+   `EditorViewModel.init` already handles it (`editor_page_missing`, no crash). Nothing to fix.
+2. Save then open after a failed save: `save` calls `onDone` only on success; the failure path shows the message and
+   does not navigate. Nothing to fix.
+3. Fast double tap opening two editors: the arrows are disabled while `busy`, but `busy` is set *inside* the
+   coroutine that `save` launches, so between the tap and the coroutine starting the button is still enabled. Two
+   taps inside that window would launch two saves and two navigations. Fix: set `busy` synchronously in `save`
+   before launching and return early if it is already set. Not done yet, and it needs a ViewModel test with a fake
+   container to prove it.
