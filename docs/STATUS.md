@@ -1178,5 +1178,7 @@ screens use it: taken synchronously in the click handler's own call, released in
 takes it before it touches any state, and the `working` flag is set synchronously too, so the screen is busy from
 the first tap rather than from the first frame after it.
 
-Measured: 240 logic tests, 0 failed (the 3 gate tests moved with it), compiling against the export screen's new
-call path. The render half and the release for this change are next.
+Measured: 240 logic tests, 0 failed (the 3 gate tests moved with it) and 23 render tests (1 skipped), 263 total,
+through `tools/check.sh`. `lintVitalRelease` clean. Released as v0.5.39.
+
+Not verified on a phone: the double tap on Create PDF. The gate is proven; the two taps are not.
