@@ -1113,3 +1113,20 @@ also proves the container can build the report on a device without the app havin
 Not verified on a phone: the system copy toast suppression on Android 13+ (Robolectric has no such UI), whether the
 system's own "copied" chip appears on his Realme, and the real timings it produces. The text shape and the
 clipboard write are proven; the numbers in it are not.
+
+## The suite has to be worth trusting (build change, no release)
+
+One full run in three failed `OcrPageHeaderTest` with a Compose-internal error ("Asking for measurement result of
+unmeasured layout modifier") while the same test passed alone and passed on the next full run. A suite that has to
+be re-run until it is green is worse than no suite: it teaches the habit that eventually buries a real failure.
+
+Cause: every test class in one JVM. Compose and Robolectric both keep process-wide state, and a render test that
+runs after a dozen others can land inside Compose's own layout machinery in a state no single test creates.
+
+Fix: `forkEvery = 1` and `maxParallelForks = 1` for the unit test task, so each class starts in a fresh JVM. Cost
+measured: the UI classes alone went from a few seconds to 1m22s, the full suite from about 50s to roughly 2m30s.
+That is the price of a result that means something.
+
+Verified so far: the whole `com.bscan.app.ui` package (8 classes, all the render tests) green in one isolated run,
+1m22s. The full suite under the new setting has not yet been observed in one invocation; it is longer than a single
+tool call here, so it is run in two halves and the full run is the next run's first check.

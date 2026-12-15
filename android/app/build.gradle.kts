@@ -87,6 +87,13 @@ android {
             all { test ->
                 // Screenshot tests write PNGs to look at; without this Roborazzi only compares.
                 test.systemProperty("roborazzi.test.record", "true")
+                // One JVM per test class. Compose and Robolectric keep process-wide state, and a render test that
+                // ran after a dozen others once failed inside Compose's own layout with "unmeasured layout
+                // modifier" - green alone, green on the next full run, red on one run in three. A suite that has
+                // to be re-run until it passes is worse than no suite: it teaches the habit that buries a real
+                // failure. Isolation costs about a minute per full run and buys a result that means something.
+                test.forkEvery = 1
+                test.maxParallelForks = 1
             }
         }
     }
