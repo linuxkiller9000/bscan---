@@ -6,6 +6,12 @@ App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (t
 
 **Current state, what is half-done and what is known imperfect: [docs/STATUS.md](docs/STATUS.md).** Read that first if you are picking the project up.
 
+## Start here
+
+The build to use is **[v0.6.0](https://github.com/linuxkiller9000/bscan---/releases/tag/v0.6.0)**. Its release notes open with a five-minute checklist for the phone, and they are the only device evidence that exists so far: nothing in this project has been run on a real phone yet.
+
+Two things before installing: builds before v0.5.6 were signed with a different key, so an older install has to be uninstalled once (everything from v0.5.6 on installs over the previous build). Uninstalling wipes the app's private storage, so export any old projects to PDF first - that PDF is the only copy that survives.
+
 ## Features
 - Camera scanning with CameraX: permission handling, flash, tap to focus, multi-page, retake, no-camera fallback to gallery import.
 - Live document detection in the viewfinder: the detected page is drawn as an outline, and when it holds still the photo is taken automatically (toggle "Auto: on/off" in the top bar, on by default). The captured page keeps the detected corners, so the crop matches what the outline showed. Corners can still be dragged by hand in the editor.
@@ -20,7 +26,13 @@ App ID `com.bscan.app`, minSdk 26, target/compile SDK 35, built for arm64-v8a (t
 - Page templates: clean, lined or grid, with text size, line spacing and margin controls. The ruled and grid templates are one grid: the rule pitch is the text line height, so every text line sits on a rule, and the screen preview and the PDF export call the same two functions (unit-tested in `DocumentGridTest`). The style is one persisted setting, shared by the preview and the PDF. Switching template never touches the text.
 - "Export document as PDF": the corrected text is laid out on A4 pages with the chosen template, one PDF page per scanned page, flowing onto more pages when long. Arabic paragraphs are shaped right-to-left, English and mixed paragraphs pick their own direction.
 - PDF export: multi-page, A4 portrait or landscape per page, quality choice (small, balanced, high), share or save. Pages are rendered and written one at a time, so large projects are not held in memory.
-- Room database with migrations v1 to v2 and v2 to v3 (existing projects are kept; v3 adds the edited-text and confidence columns).
+- Room database with migrations v1 to v7 (existing projects are kept; v7 adds the normalised search column, backfilled in the migration).
+- Page-by-page reading in the editor: previous and next arrows walk a chapter, saving the page you are leaving first, so a correction is never lost by moving on.
+- Read only the pages that are missing: a project half-read yesterday finishes the rest, with the full re-read still available.
+- Cross-project search over every page's text, matching Arabic with or without its marks and stretching character.
+- Export a page range, not only the whole project.
+- Copy diagnostics, from Settings and from the crash notice: device, Android version, app version and build, language, library counts, the last few capture and read timings, and the last crash with its stack. No page text, no project names, no file paths, no images.
+- Arabic and English throughout, with proper Arabic plural and dual forms, and text colours measured against the app's background rather than eyeballed.
 
 ## Models (all bundled in the APK, no downloads)
 | File in APK (assets/) | What | Size | Licence |
@@ -67,6 +79,8 @@ What was actually measured, and where:
 - Unit tests run on the JVM. Camera, OCR speed and UVDoc on a real device have NOT been tested by the author of this change; see the checklist.
 
 ## Manual checklist for a Realme 5 Pro (not yet run)
+
+The same checklist opens the [v0.6.0 release notes](https://github.com/linuxkiller9000/bscan---/releases/tag/v0.6.0), which is where a person installing the APK will see it. The longer version below is for a deeper pass.
 1. Install the APK, open the app, deny then grant camera permission. Point the camera at a page: the outline should follow it and it should capture by itself when steady; toggle Auto off and capture manually.
 2. Scan 3 pages, reorder, delete one, retake one.
 3. Edit: crop, detect edges, flatten, B&W, rotate, compare.
