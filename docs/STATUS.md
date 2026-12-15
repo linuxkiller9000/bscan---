@@ -1182,3 +1182,39 @@ Measured: 240 logic tests, 0 failed (the 3 gate tests moved with it) and 23 rend
 through `tools/check.sh`. `lintVitalRelease` clean. Released as v0.5.39.
 
 Not verified on a phone: the double tap on Create PDF. The gate is proven; the two taps are not.
+
+## The Android 11 pass (v0.5.40)
+
+His phone is a Realme 5 Pro on Android 11 (API 30), and the floor is API 26. Everything below was read out of the
+source and the manifest, not guessed.
+
+What the code does not do, which is most of why this is short: no receivers, no PendingIntent, no exact alarms, no
+MediaStore, no `Environment.getExternalStorageDirectory`, no `ImageDecoder`, no `getParcelableExtra`, no
+`java.time`/`java.nio.file`, no NNAPI. Exactly two places branch on the SDK level and both are right: the copy
+toast is suppressed on 33+, and `longVersionCode` is read on 28+ with the deprecated field below it. `lintVitalRelease`
+(which fails the build on `NewApi`) is clean, so no call above minSdk sits unguarded.
+
+Manifest: CAMERA only, with the camera declared not-required so a phone without one can still read and export.
+`READ_EXTERNAL_STORAGE` (maxSdk 32) was declared and never requested or needed - picked files arrive with their own
+grant through SAF - so it is gone. In the built APK the merged manifest shows CAMERA plus androidx's own
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which androidx.core declares for itself; that one is not ours and the
+source-manifest test does not claim to cover it.
+
+Checked and found already right: FileProvider paths cover `files/exports/`, which is where both share and open send
+a PDF from (a path outside that declaration would throw at runtime); opening a PDF is wrapped in `runCatching` and
+reports "no viewer" instead of crashing; the root Scaffold applies its insets, so edge-to-edge does not push content
+under the status bar on 30; the camera permission path handles a null activity and permanent denial; models are
+installed and OCR runs off the main thread on `Dispatchers.Default`, so a slow 2019 CPU cannot ANR on first read;
+CameraX uses a 4:3 resolution strategy with `FALLBACK_AUTO` and an analysis stream pinned near 640x480, which is what
+a mid-range 2019 device needs rather than a modern-camera assumption; the picker is `PickMultipleVisualMedia`, which
+falls back to `ACTION_OPEN_DOCUMENT` when the Android 13 picker is absent, and the code also catches
+`ActivityNotFoundException` around both paths.
+
+New guard: `ManifestPermissionsTest` reads the manifest and fails if the permission list ever grows past CAMERA, if
+INTERNET appears, or if a storage permission comes back. It strips XML comments first - the manifest carries a note
+saying there is deliberately no INTERNET permission, and a naive search read that note as the permission.
+
+Measured: 244 logic tests and 23 render tests (1 skipped), 267 total, 0 failed; `lintVitalRelease` clean.
+
+Cannot be verified without his phone: the camera pipeline on a 2019 sensor, the ColorOS picker and share sheets, the
+first OCR model install time, and memory under a real 8 GB device with a slow CPU.
