@@ -1033,3 +1033,17 @@ Bug pass on the thumbnail change, checked by reading the paths:
   not an empty box.
 - Tapping a thumbnail whose page was deleted in the meantime lands in the editor, which already reports
   `editor_page_missing` rather than crashing.
+
+## Put a page where it belongs (v0.5.35)
+
+The project screen could move a page one place at a time. A sixty-page chapter shot slightly out of order is not
+fixed with fifty-two taps: the page that was shot late has to be able to go straight to its place. The page
+actions now have "Move to…", a dialog with the position ("Page 12 of 60") and one confirm, and the page stays
+selected where it lands.
+
+The ordering itself is a pure function, `PageOrder.moveTo`, tested with six cases: forward, back, first, last,
+positions outside the list (both ends clamp), staying put, an unknown page id and a one-page project.
+
+Checked: full suite green. The dialog is not in a render test, because an AlertDialog never reports idle under
+Robolectric in this project (documented earlier); what is verified is the ordering logic and that the screen
+compiles and wires the action.

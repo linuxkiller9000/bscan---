@@ -90,6 +90,9 @@ interface ProjectRepository {
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
+
+    /** Puts one page at a 1-based position, for the page that was shot out of turn. */
+    suspend fun movePageTo(projectId: String, pageId: String, position: Int)
     suspend fun deletePage(pageId: String)
 }
 
@@ -426,6 +429,12 @@ class LocalProjectRepository(
             refreshSearchText(pageId)
         }
         return true
+    }
+
+    override suspend fun movePageTo(projectId: String, pageId: String, position: Int) {
+        val ids = projectDao.getPages(projectId).map { it.id }
+        val moved = com.bscan.app.core.model.PageOrder.moveTo(ids, pageId, position)
+        if (moved != ids) projectDao.reorder(projectId, moved, System.currentTimeMillis())
     }
 
     override suspend fun movePage(projectId: String, pageId: String, delta: Int) {

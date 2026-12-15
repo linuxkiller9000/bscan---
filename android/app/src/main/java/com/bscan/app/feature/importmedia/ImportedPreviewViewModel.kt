@@ -103,6 +103,14 @@ class ImportedPreviewViewModel(
         }
     }
 
+    /** Puts one page at a 1-based position and keeps it selected, so the list does not jump elsewhere. */
+    fun movePageTo(pageId: String, position: Int) {
+        viewModelScope.launch {
+            projectRepository.movePageTo(projectId, pageId, position)
+            selectedPageIndex.value = (position - 1).coerceAtLeast(0)
+        }
+    }
+
     fun movePage(pageId: String, delta: Int) {
         viewModelScope.launch {
             projectRepository.movePage(projectId, pageId, delta)

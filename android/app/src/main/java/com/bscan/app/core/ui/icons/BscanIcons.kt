@@ -101,6 +101,19 @@ object BscanIcons {
         }
     }
 
+    /** A page with an arrow into a stack: put this page at a chosen position. */
+    val MoveTo: ImageVector by lazy {
+        strokeIcon("MoveTo") {
+            // the page that moves
+            moveTo(4f, 4f); horizontalLineTo(11f); verticalLineTo(12f); horizontalLineTo(4f); close()
+            // the arrow into the stack
+            moveTo(6.5f, 16f); horizontalLineTo(15f)
+            moveTo(12.5f, 13.5f); lineTo(15f, 16f); lineTo(12.5f, 18.5f)
+            // the stack it joins
+            moveTo(18f, 6f); verticalLineTo(20f)
+        }
+    }
+
     val Perspective: ImageVector by lazy {
         strokeIcon("Perspective") {
             moveTo(6f, 5f); lineTo(18f, 3.5f); lineTo(20f, 20.5f); lineTo(4f, 19f); close()

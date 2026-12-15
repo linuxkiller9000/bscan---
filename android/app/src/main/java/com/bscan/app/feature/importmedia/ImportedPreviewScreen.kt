@@ -33,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,6 +91,7 @@ fun ImportedPreviewScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<ScanPage?>(null) }
+    var moveTarget by remember { mutableStateOf<ScanPage?>(null) }
     val context = LocalContext.current
     val extended = BscanThemeTokens.extendedColors
     val importFallbackError = stringResource(R.string.preview_import_error)
@@ -102,6 +104,16 @@ fun ImportedPreviewScreen(
 
     val project = uiState.project
     val currentPage: ScanPage? = project?.pages?.getOrNull(uiState.selectedPageIndex)
+
+    moveTarget?.let { page ->
+        MovePageDialog(
+            page = page,
+            pageCount = project?.pages?.size ?: 0,
+            currentPosition = (project?.pages?.indexOfFirst { it.id == page.id } ?: 0) + 1,
+            onMove = { position -> viewModel.movePageTo(page.id, position); moveTarget = null },
+            onDismiss = { moveTarget = null },
+        )
+    }
 
     pendingDelete?.let { page ->
         DeletePageDialog(
@@ -375,6 +387,10 @@ fun ImportedPreviewScreen(
                                     stringResource(R.string.page_move_later), Icons.AutoMirrored.Outlined.ArrowForward,
                                     enabled = uiState.selectedPageIndex < project.pages.lastIndex, modifier = Modifier.weight(1f),
                                 ) { viewModel.movePage(currentPage.id, 1) }
+                                ToolTile(
+                                    stringResource(R.string.page_move_to), BscanIcons.MoveTo,
+                                    modifier = Modifier.weight(1f),
+                                ) { moveTarget = currentPage }
                                 ToolTile(stringResource(R.string.page_delete), Icons.Outlined.Delete, modifier = Modifier.weight(1f)) { pendingDelete = currentPage }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -401,6 +417,55 @@ fun ImportedPreviewScreen(
             }
         }
     }
+}
+
+/**
+ * Puts one page at a chosen position. Two arrows cannot fix a sixty-page chapter where a page was shot out of
+ * turn; this is one dialog and one number.
+ */
+@Composable
+internal fun MovePageDialog(
+    page: ScanPage,
+    pageCount: Int,
+    currentPosition: Int,
+    onMove: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val safeCount = pageCount.coerceAtLeast(1)
+    var position by remember(page.id, currentPosition) {
+        mutableIntStateOf(currentPosition.coerceIn(1, safeCount))
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.page_move_to_title, page.displayName)) },
+        text = {
+            Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { position = (position - 1).coerceAtLeast(1) },
+                    enabled = position > 1,
+                    shape = MaterialTheme.shapes.small,
+                ) { Text("\u2212") }
+                Text(
+                    stringResource(R.string.page_move_to_position, position, pageCount),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                OutlinedButton(
+                    onClick = { position = (position + 1).coerceAtMost(safeCount) },
+                    enabled = position < pageCount,
+                    shape = MaterialTheme.shapes.small,
+                ) { Text("+") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onMove(position) }) { Text(stringResource(R.string.page_move_to_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
