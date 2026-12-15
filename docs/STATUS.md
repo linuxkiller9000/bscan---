@@ -1105,6 +1105,11 @@ builder and the redaction. Two render tests assert the pixels: `diagnostics-sect
 `diagnostics-section-ar.png` (Arabic, right-to-left, no clipping, the copied line included), plus
 `crash-banner-copy.png` where Copy and Dismiss both fit on one line beside a three-line message.
 
-Not verified on a phone: the clipboard itself (Robolectric has no real clipboard), the system copy toast
-suppression on Android 13+, and the real timings a Realme 5 Pro produces. The text shape is proven; the numbers in
-it are not.
+The clipboard is proven too, not just the text: `DiagnosticsClipboardTest` runs the real path under Robolectric
+with the real application object, presses the same function the button calls, and reads back what the clipboard
+holds — it starts with "BScan diagnostics" and carries the android, app, library and last-crash sections. That
+also proves the container can build the report on a device without the app having crashed first.
+
+Not verified on a phone: the system copy toast suppression on Android 13+ (Robolectric has no such UI), whether the
+system's own "copied" chip appears on his Realme, and the real timings it produces. The text shape and the
+clipboard write are proven; the numbers in it are not.
