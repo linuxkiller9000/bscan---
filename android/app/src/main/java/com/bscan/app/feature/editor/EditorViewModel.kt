@@ -50,6 +50,9 @@ class EditorViewModel(
 
     /** One step back is enough to rescue a wrong drag; deeper history would need storage for little gain. */
     private val undoStack = ArrayDeque<PageEdits>()
+
+    /** One save at a time, so a double tap cannot open two editors. */
+    private val saveGate = SaveGate()
     private var renderJob: Job? = null
     private var geometryKey: Triple<Quad?, Boolean, Int>? = null
     private var geometryBitmap: Bitmap? = null
@@ -257,8 +260,11 @@ class EditorViewModel(
     fun save(onDone: () -> Unit) {
         val s = _state.value
         val page = s.page ?: return
+        // Taken here, in the click handler's own call, not inside the coroutine: a double tap arrives before the
+        // next frame, so a state flag alone would let both taps through.
+        if (!saveGate.tryHold()) return
+        _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
             try {
                 container.projectRepository.updateEdits(page.id, s.edits)
                 // Fresh thumbnail so lists show the edited result.
@@ -275,6 +281,8 @@ class EditorViewModel(
                 onDone()
             } catch (t: Throwable) {
                 _state.update { it.copy(busy = false, message = t.localizedMessage ?: t.toString()) }
+            } finally {
+                saveGate.release()
             }
         }
     }

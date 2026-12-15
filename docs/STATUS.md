@@ -1148,3 +1148,21 @@ Reading the three cases the last change could have broken:
    taps inside that window would launch two saves and two navigations. Fix: set `busy` synchronously in `save`
    before launching and return early if it is already set. Not done yet, and it needs a ViewModel test with a fake
    container to prove it.
+
+## One tap, one save (v0.5.38)
+
+The editor's page arrows were disabled while the screen was busy, and that looked like enough to stop a double tap
+opening two editors. It was not: `busy` was set inside the coroutine `save()` launched, so between the tap and that
+coroutine starting the button was still enabled. Two taps in that gap launched two saves and two navigations, and
+the back stack ended up with the editor twice.
+
+Fix: `SaveGate`, taken synchronously in the click handler's own call, before the state flag is touched and before
+anything is launched. `save()` returns immediately when the gate is held, and releases it in `finally`, so a failed
+save cannot lock the editor out of saving.
+
+Measured: 240 logic tests (3 new for the gate: a second tap gets nothing, the next save works after release, a
+failure still frees it) and 23 render tests (1 skipped) - 263 total, 0 failed, run through `tools/check.sh`.
+`lintVitalRelease` clean.
+
+Not verified on a phone: the double tap itself. The gate is proven, and the ordering that caused the race (state
+set inside the coroutine) is gone from the code, but nobody has tapped two arrows 60 ms apart on a real device.
