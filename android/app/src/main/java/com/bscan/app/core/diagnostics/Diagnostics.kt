@@ -32,6 +32,10 @@ data class DeviceFacts(
     val appVersionName: String,
     val appVersionCode: Int,
     val locale: String,
+    /** "granted" or "denied": a camera that cannot open is the first thing to rule out in a scan report. */
+    val cameraPermission: String,
+    /** "system" when the Android 13 photo picker exists (also as a Play backport), "fallback" for ACTION_OPEN_DOCUMENT. */
+    val picker: String,
     val projectCount: Int,
     val pageCount: Int,
     val pagesNotRead: Int,
@@ -52,6 +56,8 @@ object DiagnosticsReport {
         append("android: ").append(facts.androidRelease).append(" (sdk ").append(facts.sdkInt).append(")\n")
         append("app: ").append(facts.appVersionName).append(" (").append(facts.appVersionCode).append(")\n")
         append("locale: ").append(facts.locale).append('\n')
+        append("camera permission: ").append(facts.cameraPermission).append('\n')
+        append("photo picker: ").append(facts.picker).append('\n')
         append("library: ").append(facts.projectCount).append(" projects, ")
         append(facts.pageCount).append(" pages, ")
         append(facts.pagesNotRead).append(" not read\n")

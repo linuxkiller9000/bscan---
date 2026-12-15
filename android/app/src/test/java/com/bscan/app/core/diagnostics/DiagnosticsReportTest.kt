@@ -14,6 +14,8 @@ class DiagnosticsReportTest {
         appVersionName = "0.5.37",
         appVersionCode = 50,
         locale = "ar_EG",
+        cameraPermission = "granted",
+        picker = "fallback",
         projectCount = 3,
         pageCount = 41,
         pagesNotRead = 7,
@@ -28,6 +30,8 @@ class DiagnosticsReportTest {
             "android: 11 (sdk 30)",
             "app: 0.5.37 (50)",
             "locale: ar_EG",
+            "camera permission: granted",
+            "photo picker: fallback",
             "library: 3 projects, 41 pages, 7 not read",
             "last crash: none",
         ).forEach { assertTrue("missing: $it\n$text", text.contains(it)) }

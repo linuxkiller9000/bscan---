@@ -82,6 +82,17 @@ class AppContainer(context: Context) {
                 packageInfo.versionCode
             },
             locale = appContext.resources.configuration.locales[0].toString(),
+            cameraPermission = if (
+                androidx.core.content.ContextCompat.checkSelfPermission(
+                    appContext,
+                    android.Manifest.permission.CAMERA,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) "granted" else "denied",
+            picker = runCatching {
+                if (androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+                        .isPhotoPickerAvailable(appContext)
+                ) "system" else "fallback"
+            }.getOrDefault("unknown"),
             projectCount = counts.first,
             pageCount = counts.second,
             pagesNotRead = counts.third,
