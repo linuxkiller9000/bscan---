@@ -346,7 +346,8 @@ exported at each quality tier, then rendered with `pdftoppm -r 110` and looked a
 
 Do these in order and note anything that differs; each line is one thing to look at.
 
-1. Install the APK. Open it. The home screen shows no crash notice; if one appears, tap it and copy the reason.
+1. Install the APK. Open it. The home screen shows no crash notice; if one appears it says what went wrong last
+   time, and Settings has Copy diagnostics to send it.
 2. Tap the camera, allow it, and hold the phone over one page of print. A green outline should follow the page,
    and the photo should be taken on its own once the outline holds still. If not, tap the shutter.
 3. Open the captured page in the editor. Drag one corner: the crop follows. Switch Original / Gray / B&W and
@@ -355,9 +356,16 @@ Do these in order and note anything that differs; each line is one thing to look
    takes per page and whether the Arabic text comes out right-to-left and readable.
 5. Export a searchable PDF, open it in any reader, and search for a word you can see on the page. It should
    find it. Repeat on the Arabic page with an Arabic word.
-6. On the home screen press Crash on purpose, reopen the app, and check the notice shows the reason.
+6. If anything goes wrong, open Settings and press Copy diagnostics, then send that text.
 7. Tell me, per step, what happened. Nothing in this project has ever run on a phone; these seven lines are
    the only device evidence that exists.
+
+Correction, made after the checklist was first written into a release: step 6 used to tell him to press "Crash on
+purpose", and that control only exists in debug builds - it sits inside `if (BuildConfig.DEBUG)` in the settings
+screen. A checklist for the release APK must never name a control that is not in it, or the person hunts for
+something that is not there and concludes the app is broken. Every other step was re-checked against what the release
+build actually shows: the camera, the editor filters, the gallery import, the read buttons, the searchable PDF toggle
+and the diagnostics button all exist in release. The debug crash control is the only affordance that does not.
 
 ## Joining adjacent boxes into one line: measured, rejected
 
