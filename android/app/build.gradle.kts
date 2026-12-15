@@ -87,13 +87,25 @@ android {
             all { test ->
                 // Screenshot tests write PNGs to look at; without this Roborazzi only compares.
                 test.systemProperty("roborazzi.test.record", "true")
-                // One JVM per test class. Compose and Robolectric keep process-wide state, and a render test that
-                // ran after a dozen others once failed inside Compose's own layout with "unmeasured layout
-                // modifier" - green alone, green on the next full run, red on one run in three. A suite that has
-                // to be re-run until it passes is worse than no suite: it teaches the habit that buries a real
-                // failure. Isolation costs about a minute per full run and buys a result that means something.
-                test.forkEvery = 1
+                // Compose and Robolectric keep process-wide state, and a render test that ran after a dozen
+                // others once failed inside Compose's own layout with "unmeasured layout modifier" - green alone,
+                // green on the next full run, red on one run in three. A suite that has to be re-run until it
+                // passes is worse than no suite: it teaches the habit that buries a real failure.
+                //
+                // So the render classes always get one JVM per class (-Pisolate, UI package only) and the logic
+                // tests, which touch no Compose, share one JVM because a fresh JVM each would cost a minute for
+                // nothing. tools/check.sh runs both halves; running plain `testDebugUnitTest` deliberately skips
+                // the render classes rather than running them unsafely.
                 test.maxParallelForks = 1
+                if (project.hasProperty("isolate")) {
+                    test.forkEvery = 1
+                    // Two forks at a time: the same isolation, half the wall clock. Each fork is a Robolectric
+                    // JVM of its own, so nothing is shared between the classes that matters.
+                    test.maxParallelForks = 2
+                    test.filter { includeTestsMatching("com.bscan.app.ui.*") }
+                } else {
+                    test.filter { excludeTestsMatching("com.bscan.app.ui.*") }
+                }
             }
         }
     }

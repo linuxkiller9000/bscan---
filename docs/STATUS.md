@@ -1123,13 +1123,17 @@ be re-run until it is green is worse than no suite: it teaches the habit that ev
 Cause: every test class in one JVM. Compose and Robolectric both keep process-wide state, and a render test that
 runs after a dozen others can land inside Compose's own layout machinery in a state no single test creates.
 
-Fix: `forkEvery = 1` and `maxParallelForks = 1` for the unit test task, so each class starts in a fresh JVM. Cost
-measured: the UI classes alone went from a few seconds to 1m22s, the full suite from about 50s to roughly 2m30s.
-That is the price of a result that means something.
+Fix: the suite runs in two halves, because only the render classes need the isolation and forking every class
+costs a minute for nothing.
 
-Verified so far: the whole `com.bscan.app.ui` package (8 classes, all the render tests) green in one isolated run,
-1m22s. The full suite under the new setting has not yet been observed in one invocation; it is longer than a single
-tool call here, so it is run in two halves and the full run is the next run's first check.
+- `-Pisolate` runs `com.bscan.app.ui.*` with `forkEvery = 1` (a fresh JVM per class) and two forks at a time.
+- The plain run excludes that package and keeps one JVM for the 237 logic tests, which touch no Compose.
+- `tools/check.sh` runs both. A plain `./gradlew testDebugUnitTest` deliberately skips the render classes rather
+  than running them unsafely, so nobody gets a green number that left them out by accident.
+
+Measured, this machine: render half 1m51s (23 tests, 1 skipped, 0 failed), logic half 39s (237 tests, 0 failed).
+260 tests, 1 skipped, 0 failed in total - the same numbers as before the split, and every render class now starts
+from a fresh JVM.
 
 ## Open items from the page-walk bug pass (read, not yet fixed)
 
