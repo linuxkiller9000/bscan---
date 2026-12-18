@@ -288,4 +288,14 @@
     <string name="search_no_hits">No page contains that.</string>
     <string name="search_failed">The search could not run. Try again.</string>
     <string name="editor_read_kept_corrections">Read again. Your corrections are still shown; the new reading is stored underneath them.</string>
+    <plurals name="cam_reading_pages">
+        <item quantity="one">Reading %1$d page…</item>
+        <item quantity="other">Reading %1$d pages…</item>
+    </plurals>
+    <plurals name="cam_read_later_pages">
+        <item quantity="one">%1$d page will be read when you open the text</item>
+        <item quantity="other">%1$d pages will be read when you open the text</item>
+    </plurals>
+    <string name="edit_action_cut">Cut</string>
+    <string name="edit_action_save">Save</string>
 </resources>

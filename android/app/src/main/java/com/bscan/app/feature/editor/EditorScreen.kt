@@ -3,6 +3,7 @@ package com.bscan.app.feature.editor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +55,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
@@ -81,50 +84,13 @@ fun EditorScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
-                    }
-                },
-                // Walking a chapter page by page: each move saves this page first, so nothing he just adjusted
-                // is lost by going to the next one.
-                actions = {
-                    if (onOpenPage != null) {
-                        Row {
-                            IconButton(
-                                onClick = { ui.previousPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
-                                enabled = ui.previousPageId != null && !ui.busy,
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(R.string.edit_previous_page),
-                                )
-                            }
-                            IconButton(
-                                onClick = { ui.nextPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
-                                enabled = ui.nextPageId != null && !ui.busy,
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowForward,
-                                    contentDescription = stringResource(R.string.edit_next_page),
-                                )
-                            }
-                        }
-                    }
-                    EditorTopBarActions(
-                        canUndo = ui.canUndo && !ui.busy,
-                        canAct = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
-                        onUndo = { viewModel.undo() },
-                        onSplit = { confirmSplit = true },
-                        onApply = { viewModel.save(onBack) },
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                ),
+            EditorTopBar(
+                canUndo = ui.canUndo && !ui.busy,
+                canAct = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
+                onBack = onBack,
+                onUndo = { viewModel.undo() },
+                onSplit = { confirmSplit = true },
+                onApply = { viewModel.save(onBack) },
             )
         },
     ) { inner ->
@@ -174,6 +140,27 @@ fun EditorScreen(
                     )
                 }
                 if (ui.busy) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(16.dp).size(28.dp), strokeWidth = 3.dp)
+                // Walking the chapter: on the image, at the edges, where a page turn belongs. In the top bar
+                // these two arrows were what squeezed the title off the screen.
+                if (onOpenPage != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().align(Alignment.Center),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        PageArrow(
+                            enabled = ui.previousPageId != null && !ui.busy,
+                            forward = false,
+                            contentDescription = stringResource(R.string.edit_previous_page),
+                            onClick = { ui.previousPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
+                        )
+                        PageArrow(
+                            enabled = ui.nextPageId != null && !ui.busy,
+                            forward = true,
+                            contentDescription = stringResource(R.string.edit_next_page),
+                            onClick = { ui.nextPageId?.let { viewModel.saveThenOpen(it, onOpenPage) } },
+                        )
+                    }
+                }
             }
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -234,6 +221,39 @@ fun EditorScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * A page turn, drawn over the image. Round and half transparent so the page stays visible underneath, and
+ * large enough to hit without aiming.
+ */
+@Composable
+private fun PageArrow(
+    enabled: Boolean,
+    forward: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val background = if (enabled) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+    }
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .padding(horizontal = 8.dp)
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(background),
+    ) {
+        Icon(
+            imageVector = if (forward) Icons.AutoMirrored.Outlined.ArrowForward else Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
     }
 }
 
@@ -310,6 +330,44 @@ private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float): FitRect {
 }
 
 /**
+ * The editor's toolbar: back, the title, and the three actions that finish the page. The page arrows used to sit
+ * here too, and on a 360dp phone that squeezed the title to a sliver - it wrapped into "Edi / t / od" down the
+ * side of the screen. The arrows now sit over the image, where a page turn belongs.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EditorTopBar(
+    canUndo: Boolean,
+    canAct: Boolean,
+    onBack: () -> Unit,
+    onUndo: () -> Unit,
+    onSplit: () -> Unit,
+    onApply: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Text(
+                text = stringResource(R.string.edit_title),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.nav_back))
+            }
+        },
+        actions = {
+            EditorTopBarActions(canUndo = canUndo, canAct = canAct, onUndo = onUndo, onSplit = onSplit, onApply = onApply)
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            titleContentColor = MaterialTheme.colorScheme.onBackground,
+        ),
+    )
+}
+
+/**
  * The editor's three actions, kept separate so a screenshot test can render them without a ViewModel.
  * Undo appears only when there is something to undo.
  */
@@ -325,8 +383,10 @@ internal fun EditorTopBarActions(
         if (canUndo) {
             TextButton(onClick = onUndo) { Text(stringResource(R.string.edit_undo)) }
         }
-        TextButton(enabled = canAct, onClick = onSplit) { Text(stringResource(R.string.edit_split_two)) }
-        TextButton(enabled = canAct, onClick = onApply) { Text(stringResource(R.string.edit_apply)) }
+        // Short labels on purpose: on a 360dp phone the three actions plus the back arrow left the title two
+        // letters wide. The long wording lives in the dialog, where there is room for it.
+        TextButton(enabled = canAct, onClick = onSplit) { Text(stringResource(R.string.edit_action_cut)) }
+        TextButton(enabled = canAct, onClick = onApply) { Text(stringResource(R.string.edit_action_save)) }
     }
 }
 

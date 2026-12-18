@@ -93,3 +93,40 @@ class BackgroundOcrTest {
         assertEquals("nothing is left pending after a cancel", 0, queue.pending())
     }
 }
+
+
+class BackgroundOcrQueueTest {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @After
+    fun tearDown() {
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test
+    fun `the default queue holds a chapter, not three pages`() {
+        // Three was the old capacity: shooting a chapter quickly filled it and the rest were dropped in silence,
+        // which is exactly what he reported as "nothing getting read while I was taking photos".
+        val gate = CompletableDeferred<Unit>()
+        val queue = BackgroundOcr(scope) { _, _ -> gate.await() }
+        repeat(12) { queue.enqueue("p", "page-$it") }
+
+        assertEquals(12, queue.pending())
+        assertEquals(0, queue.dropped())
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun `a page that does not fit is counted, not forgotten`() {
+        val gate = CompletableDeferred<Unit>()
+        val queue = BackgroundOcr(scope, capacity = 2) { _, _ -> gate.await() }
+        queue.enqueue("p", "page-1")
+        queue.enqueue("p", "page-2")
+        val queued = queue.enqueue("p", "page-3")
+
+        assertFalse(queued)
+        assertEquals(1, queue.dropped())
+        gate.complete(Unit)
+    }
+}

@@ -291,4 +291,22 @@
     <string name="search_no_hits">لا توجد صفحة تحتوي على ذلك.</string>
     <string name="search_failed">تعذّر إجراء البحث. حاول مرة أخرى.</string>
     <string name="editor_read_kept_corrections">تمت القراءة من جديد. تصحيحاتك ما زالت معروضة، والقراءة الجديدة محفوظة تحتها.</string>
+    <plurals name="cam_reading_pages">
+        <item quantity="zero">جارٍ قراءة الصفحات…</item>
+        <item quantity="one">جارٍ قراءة صفحة واحدة…</item>
+        <item quantity="two">جارٍ قراءة صفحتين…</item>
+        <item quantity="few">جارٍ قراءة %1$d صفحات…</item>
+        <item quantity="many">جارٍ قراءة %1$d صفحة…</item>
+        <item quantity="other">جارٍ قراءة %1$d صفحة…</item>
+    </plurals>
+    <plurals name="cam_read_later_pages">
+        <item quantity="zero">ستُقرأ الصفحات عند فتح النص</item>
+        <item quantity="one">ستُقرأ صفحة واحدة عند فتح النص</item>
+        <item quantity="two">ستُقرأ صفحتان عند فتح النص</item>
+        <item quantity="few">ستُقرأ %1$d صفحات عند فتح النص</item>
+        <item quantity="many">ستُقرأ %1$d صفحة عند فتح النص</item>
+        <item quantity="other">ستُقرأ %1$d صفحة عند فتح النص</item>
+    </plurals>
+    <string name="edit_action_cut">قص</string>
+    <string name="edit_action_save">حفظ</string>
 </resources>

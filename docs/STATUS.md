@@ -1241,3 +1241,37 @@ so old ones must be exported to PDF first), then a changelog written for someone
 README: the feature list now describes the app as it is (page walk, read-only-missing, cross-project search, export
 ranges, diagnostics, plurals and contrast), points at v0.6.0 as the build to use, and says where the checklist lives
 instead of hiding it.
+
+## The first phone report (v0.6.1)
+
+His v0.6.0 test, in his words: manual cropping "sucks and it is so bad and unusable", text "better than before",
+"nothing getting read while i was still taking photos", camera "not at the best of it but definitely better". Two
+screenshots came with it. Three defects were visible in them and are fixed here; the fourth is a question about the
+camera that the screenshots cannot answer.
+
+**The editor title was crushed.** On his 360dp screen the toolbar held back, previous page, next page, Cut in two and
+Save changes, and the title was squeezed to about two letters and wrapped into "Edi / t / od" down the side. Fixed by
+moving the page arrows out of the toolbar and onto the image, where a page turn belongs, and by shortening the two
+long labels to Cut and Save (the long wording stays in the dialog). Rendered at 360dp: "Edit page" now reads in full
+with Undo / Cut / Save beside it (`shots/editor-toolbar-360dp.png`). The first attempt only ellipsized the title -
+still unreadable at "Ed…" - and the screenshot is what caught that, not the test.
+
+**Same-layout text ran off the sheet.** A recognised box is often narrower than the words in it (the engine merges
+two columns, or a line reaches the photo's edge), and the text was drawn at the box's height with no width limit, so
+long lines were cut by the screen edge with no sign they continued. Each line is now clamped to what is left of the
+sheet and ends in an ellipsis (`SameLayout.lineWidthLimit`, unit-tested; `shots/same-layout-long-line-360dp.png`).
+
+**"Nothing getting read while I was taking photos" - both answers were true.** Reading *was* wired: every stored
+page is queued for background OCR as soon as it is stored. But the queue held three pages, and a page that arrived
+when it was full was dropped in silence; on a phone where one page takes seconds, shooting a chapter quickly meant
+most pages were never queued. And nothing on the camera screen said reading was happening, so even the pages that
+were read were invisible. Fixed on both sides: the queue holds 12, dropped pages are counted, and the camera now
+says "Reading N pages…" while it works and "N pages will be read when you open the text" when pages were left over.
+Which of the two mattered more on his phone is still unmeasured - the diagnostics text he sends will show it.
+
+**The guessed crop included the facing page.** Not fixed here: the outline in his screenshot spans the whole open
+book, so the guess took the spread. That needs the detector work and a decision about what a guess should be when
+both pages are equally plausible; it is next, ahead of the clean-paper work.
+
+Measured: 248 logic tests and 25 render tests (1 skipped), 0 failed; the two new render tests are the 360dp ones
+above; lintVitalRelease clean.

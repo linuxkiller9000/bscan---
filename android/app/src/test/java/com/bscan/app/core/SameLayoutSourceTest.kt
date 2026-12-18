@@ -1,6 +1,7 @@
 package com.bscan.app.core
 
 import com.bscan.app.core.model.SameLayoutAppend
+import com.bscan.app.core.model.SameLayout
 import com.bscan.app.core.model.SameLayoutSource
 import com.bscan.app.ocr.OcrLine
 import org.junit.Assert.assertEquals
@@ -69,5 +70,32 @@ class SameLayoutSourceTest {
     fun addingALineToAnEmptyPageStillLandsOnThePage() {
         val added = SameLayoutAppend.line(emptyList(), "first line")
         assertTrue(added.top >= 0f && added.bottom <= 1f)
+    }
+}
+
+
+class SameLayoutWidthTest {
+
+    @Test
+    fun `a line may only be as wide as what is left of the sheet`() {
+        // His screenshot: a line whose box starts at a quarter of the sheet and whose text is far longer than
+        // the box ran off the right edge. The limit is what is left, never a negative number.
+        assertEquals(750f, SameLayout.lineWidthLimit(1000f, 250f), 0.01f)
+        assertEquals(1f, SameLayout.lineWidthLimit(1000f, 1200f), 0.01f)
+        assertEquals(1f, SameLayout.lineWidthLimit(1000f, 1000f), 0.01f)
+    }
+
+    @Test
+    fun `placed lines are always inside the page`() {
+        val lines = listOf(
+            OcrLine("short", 0.05f, 0.10f, 0.30f, 0.13f, 0),
+            OcrLine("a much longer line of text", 0.50f, 0.20f, 0.90f, 0.23f, 0),
+        )
+        val placed = SameLayout.place(lines, 400f, 560f, 1000f / 1414f, maxTextSize = 40f)
+
+        placed.forEach { line ->
+            val limit = SameLayout.lineWidthLimit(400f, line.x)
+            assertTrue("line starts off the sheet", limit > 1f)
+        }
     }
 }

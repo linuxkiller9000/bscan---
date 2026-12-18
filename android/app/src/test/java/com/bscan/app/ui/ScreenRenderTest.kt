@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -132,6 +133,71 @@ class ScreenRenderTest {
         rule.waitForIdle()
         // The cover sits at 12dp padding inside the card, 52x66 dp.
         RenderShot.captureWithContent(rule, shotsDir().resolve("project-card-unread.png"), boxDp = intArrayOf(12, 12, 52, 66))
+    }
+
+    /**
+     * The editor toolbar on a 360dp phone, which is the narrow case that broke on his Realme: the page arrows used
+     * to live in the actions row and squeezed the title into a vertical sliver ("Edi / t / od"). The title has to
+     * be readable in one piece here.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h720dp-xxhdpi")
+    fun editorToolbarFitsOnANarrowPhone() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    com.bscan.app.feature.editor.EditorTopBar(
+                        canUndo = true,
+                        canAct = true,
+                        onBack = {},
+                        onUndo = {},
+                        onSplit = {},
+                        onApply = {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("editor-toolbar-360dp")
+        // The title must still be there in one line, not wrapped into a column of letters.
+        rule.onNodeWithText("Edit page").assertIsDisplayed()
+    }
+
+    /**
+     * Same layout with a line far longer than its box, on a narrow phone: the text may not run off the sheet.
+     * The shot is inspected by eye; the clamp itself is unit-tested on `SameLayout.lineWidthLimit`.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h720dp-xxhdpi")
+    fun sameLayoutClipsALongLineInsideTheSheet() {
+        val long = com.bscan.app.core.model.ScanPage(
+            id = "long", projectId = "p", pageOrder = 0, displayName = "Page 1",
+            originalFilePath = "/tmp/long.jpg", thumbnailFilePath = null,
+            widthPx = 1000, heightPx = 1414, fileSizeBytes = 1, mimeType = "image/jpeg", createdAtEpochMs = 0,
+            ocrText = "x",
+            ocrLines = listOf(
+                OcrLine(
+                    "Which of the following describes the compounds (X) and (Y) presented in the table?( ) is unstable, ( ) undergoes",
+                    0.05f, 0.20f, 0.55f, 0.23f, 0,
+                ),
+            ),
+        )
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        com.bscan.app.feature.ocr.SameLayoutPage(
+                            page = long,
+                            style = com.bscan.app.core.model.DocumentStyle(),
+                            onEditLine = { _, _ -> },
+                            onAddLine = {},
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shot("same-layout-long-line-360dp")
     }
 
     /** The support block: the copy button has to be on screen with its explanation, not just in the code. */

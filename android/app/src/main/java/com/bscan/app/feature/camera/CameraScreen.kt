@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -139,6 +140,16 @@ fun CameraScreen(
 
     var currentProjectId by remember { mutableStateOf(projectId) }
     var capturedCount by remember { mutableIntStateOf(0) }
+    // The read queue lives in the application, so the camera asks it rather than keeping its own count.
+    var pendingReads by remember { mutableIntStateOf(0) }
+    var droppedReads by remember { mutableIntStateOf(0) }
+    LaunchedEffect(captureSaver) {
+        while (true) {
+            pendingReads = captureSaver.pendingReads()
+            droppedReads = captureSaver.droppedReads()
+            kotlinx.coroutines.delay(500)
+        }
+    }
     // Two different waits, kept apart: the camera writing the photo to disk, and the work that follows it.
     // Only the first one is allowed to hold the shutter; the rest runs on a queue so the next page can be
     // shot while the last one is still being saved.
@@ -409,6 +420,23 @@ fun CameraScreen(
                             stringResource(R.string.cam_saving_pages, pendingSaves),
                             color = Color(0xFFCBD5E1),
                             style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    // Reading happens in the background while he keeps shooting. Without this line the work was
+                    // invisible, and "nothing got read while I was taking photos" was the honest impression.
+                    if (pendingReads > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.cam_reading_pages, pendingReads, pendingReads),
+                            color = Color(0xFFCBD5E1),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    if (droppedReads > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.cam_read_later_pages, droppedReads, droppedReads),
+                            color = Color(0xFFCBD5E1),
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
                         )
                     }
                     Spacer(Modifier.height(10.dp))

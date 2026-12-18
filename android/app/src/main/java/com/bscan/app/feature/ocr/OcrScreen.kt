@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -549,6 +550,11 @@ internal fun SameLayoutPage(
                     .height(with(density) { areaH.toDp() }),
             ) {
                 placed.forEachIndexed { index, line ->
+                    // Never wider than what is left of the sheet: a long line ends in an ellipsis instead of
+                    // running off the page and being cut by the screen edge with no sign that it continues.
+                    val widthLimit = with(density) {
+                        SameLayout.lineWidthLimit(areaW, line.x).toDp()
+                    }
                     Text(
                         text = line.line.text,
                         modifier = Modifier
@@ -556,8 +562,10 @@ internal fun SameLayoutPage(
                                 x = with(density) { (inset.toPx() + line.x).toDp() },
                                 y = with(density) { line.y.toDp() },
                             )
+                            .widthIn(max = widthLimit)
                             .rotate(line.rotationDegrees.toFloat())
                             .clickable { editing = index },
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         fontSize = with(density) { line.textSize.toSp() },
                         lineHeight = with(density) { (line.textSize * 1.1f).toSp() },
                         color = PageInk,

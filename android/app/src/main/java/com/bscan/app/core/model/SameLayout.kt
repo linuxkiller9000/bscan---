@@ -24,6 +24,15 @@ object SameLayout {
     )
 
     /**
+     * How wide a placed line may be drawn before it leaves the page.
+     *
+     * A recognised box is often narrower than the words in it - the engine merges two columns, or a line runs to
+     * the edge of the photo - and drawing the text at the box's height let it run off the right side of the sheet.
+     * The screen clamps to this and ends the line with an ellipsis instead.
+     */
+    fun lineWidthLimit(areaWidth: Float, x: Float): Float = (areaWidth - x).coerceAtLeast(1f)
+
+    /**
      * @param areaWidth/areaHeight the page's text area.
      * @param pageAspect width/height of the scanned page, so the layout is not stretched.
      * @param maxTextSize the largest a line may be drawn, so one huge box cannot swamp the page.

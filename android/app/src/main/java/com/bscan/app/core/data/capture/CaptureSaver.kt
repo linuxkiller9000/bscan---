@@ -106,6 +106,12 @@ class CaptureSaver(
     /** Where the camera writes a shot: next to its record, in the folder that is finished on the next launch. */
     fun newPhotoFile(): File = store.newPhotoFile()
 
+    /** Pages still waiting to be read in the background, so the camera can say it is working. */
+    fun pendingReads(): Int = backgroundOcr.pending()
+
+    /** Pages that could not even be queued for reading while he was shooting; the OCR screen reads them. */
+    fun droppedReads(): Int = backgroundOcr.dropped()
+
     /** The project a scan session ended up in, once the first shot of it has been stored. */
     fun projectFor(sessionKey: String): String? = sessionProjects[sessionKey]
 
