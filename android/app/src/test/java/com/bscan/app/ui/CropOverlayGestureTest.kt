@@ -111,4 +111,26 @@ class CropOverlayGestureTest {
             latest.x(0) > 0.01f && latest.y(0) > 0.01f,
         )
     }
+
+    /** What the four handles look like on a narrow screen: they are the only cue for where to put a finger. */
+    @Test
+    fun cropHandlesAreVisibleOnANarrowScreen() {
+        rule.setContent {
+            BscanTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    com.bscan.app.feature.editor.CropOverlay(
+                        bitmap = bitmap(),
+                        quad = Quad(floatArrayOf(0.1f, 0.12f, 0.9f, 0.14f, 0.88f, 0.9f, 0.12f, 0.88f)),
+                        onQuadChange = {},
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        RenderShot.captureWithContent(
+            rule,
+            java.io.File("/downloads/shots").apply { mkdirs() }.resolve("crop-handles-360dp.png"),
+        )
+    }
 }

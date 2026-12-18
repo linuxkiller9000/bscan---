@@ -317,9 +317,11 @@ internal fun CropOverlay(
             val path = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1..3) lineTo(pts[i].x, pts[i].y); close() }
             drawPath(path, handleColor.copy(alpha = 0.18f))
             drawPath(path, handleColor, style = Stroke(width = 3f * density))
+            // Big enough to see under a thumb: the old 10dp dot was hard to find on a phone screen, and the
+            // grab area around it is 120dp, so the dot is the only thing telling him where to put his finger.
             pts.forEachIndexed { i, p ->
-                drawCircle(Color.White, radius = 13f * density, center = p)
-                drawCircle(handleColor, radius = 10f * density, center = p)
+                drawCircle(Color.White, radius = 19f * density, center = p)
+                drawCircle(handleColor, radius = 16f * density, center = p)
             }
         }
     }

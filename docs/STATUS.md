@@ -1291,7 +1291,10 @@ What did come out of it is a real fix: the corner grab radius was 56dp, so a thu
 nothing at all, which reads as dragging being broken. It is 120dp now, the nearest corner wins, and a second test
 drags from about 140px away from the corner and asserts the corner moves - it failed at 56dp and passes now.
 
-Still open on manual crop, in the order I would take it: the visible handles are 10-13dp across, which is small for
-a finger even though the grab area is now large; the fitted image can shrink to a small box on a narrow phone
+The handles themselves are 16dp across now, with a white ring, up from 10-13dp: with a 120dp grab area the dot is
+the only thing telling him where to put his finger, and at 10dp it was hard to find on a phone screen. Rendered at
+360dp and looked at (`shots/crop-handles-360dp.png`).
+
+Still open on manual crop, in the order I would take it: the fitted image can shrink to a small box on a narrow phone
 because the controls column takes up to 300dp, and dragging on a small box is fiddly; and nobody has yet tried the
 gesture on the device, which is the only place the real finger size and touch slop apply.
