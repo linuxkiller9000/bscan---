@@ -1,0 +1,125 @@
+package com.bscan.app.processing
+
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Turns photographed paper into clean paper while keeping the marks on it, in their own colours.
+ *
+ * The idea is the one he described: find out what the paper is, then divide it out. Each small tile of the page
+ * estimates its own paper colour from its brightest pixels, and every pixel is scaled so that its tile's paper
+ * becomes white. Paper that is cream, yellowed, or unevenly lit becomes white; ink stays ink, and a red pen or a
+ * yellow highlighter keeps its colour instead of turning grey the way a binarising filter would.
+ *
+ * Deliberately not a threshold: a threshold throws away faint pencil along with the paper tint. This keeps anything
+ * darker than its own paper, however faint, and only lifts the paper itself.
+ */
+object CleanPaper {
+
+    /** How far below the tile's paper a pixel must be before it counts as a mark rather than paper grain. */
+    private const val PAPER_FLOOR = 0.985f
+
+    /**
+     * @param strength 0 leaves the page alone, 1 divides the paper out fully. Below 1 the tint is only reduced.
+     */
+    fun apply(argb: IntArray, w: Int, h: Int, strength: Float = 1f) {
+        if (w <= 0 || h <= 0 || argb.size != w * h) return
+        val s = strength.coerceIn(0f, 1f)
+        if (s == 0f) return
+        val tiles = paperTiles(argb, w, h)
+        for (y in 0 until h) {
+            val ty = y * tiles.rows / h
+            for (x in 0 until w) {
+                val tx = x * tiles.cols / w
+                val (pr, pg, pb) = tiles.at(tx, ty)
+                val i = y * w + x
+                val c = argb[i]
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val nr = lift(r, pr, s)
+                val ng = lift(g, pg, s)
+                val nb = lift(b, pb, s)
+                argb[i] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
+            }
+        }
+    }
+
+    /** One pixel: divide out the paper colour, but never darken a pixel that is already lighter than its paper. */
+    private fun lift(value: Int, paper: Int, strength: Float): Int {
+        if (paper <= 0) return value
+        val ratio = value.toFloat() / paper
+        val divided = (ratio * 255f).toInt().coerceIn(0, 255)
+        val mixed = value + (divided - value) * strength
+        val out = mixed.toInt().coerceIn(0, 255)
+        // Paper grain: anything within a hair of the paper becomes pure white, so cream paper reads as white.
+        return if (ratio >= PAPER_FLOOR) 255 else out
+    }
+
+    private class Tiles(val cols: Int, val rows: Int, private val r: IntArray, private val g: IntArray, private val b: IntArray) {
+        fun at(x: Int, y: Int): Triple<Int, Int, Int> {
+            val i = y.coerceIn(0, rows - 1) * cols + x.coerceIn(0, cols - 1)
+            return Triple(r[i], g[i], b[i])
+        }
+    }
+
+    /**
+     * The paper colour of each tile: the brightness most of the paper sits at, taken as a high percentile so a tile
+     * that is mostly ink still estimates the paper behind it rather than the ink.
+     */
+    private fun paperTiles(argb: IntArray, w: Int, h: Int): Tiles {
+        val cols = max(1, min(16, w / 24).coerceAtLeast(1))
+        val rows = max(1, min(16, h / 24).coerceAtLeast(1))
+        val r = IntArray(cols * rows)
+        val g = IntArray(cols * rows)
+        val b = IntArray(cols * rows)
+        val hist = IntArray(256)
+        val tileW = w.toFloat() / cols
+        val tileH = h.toFloat() / rows
+        for (ty in 0 until rows) {
+            for (tx in 0 until cols) {
+                val x0 = (tx * tileW).toInt()
+                val x1 = min(w, ((tx + 1) * tileW).toInt())
+                val y0 = (ty * tileH).toInt()
+                val y1 = min(h, ((ty + 1) * tileH).toInt())
+                hist.fill(0)
+                for (y in y0 until y1) {
+                    for (x in x0 until x1) {
+                        val c = argb[y * w + x]
+                        val lum = (((c ushr 16) and 0xFF) * 77 + ((c ushr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
+                        hist[lum]++
+                    }
+                }
+                // The 90th percentile of brightness: on a page of text this lands on the paper, not on the ink.
+                var seen = 0
+                var target = 0
+                val total = ((x1 - x0) * (y1 - y0)).coerceAtLeast(1)
+                val wanted = (total * 90) / 100
+                for (v in 255 downTo 0) {
+                    seen += hist[v]
+                    if (seen >= total - wanted) { target = v; break }
+                }
+                var sr = 0L; var sg = 0L; var sb = 0L; var n = 0
+                for (y in y0 until y1) {
+                    for (x in x0 until x1) {
+                        val c = argb[y * w + x]
+                        val pr = (c ushr 16) and 0xFF
+                        val pg = (c ushr 8) and 0xFF
+                        val pb = c and 0xFF
+                        val lum = (pr * 77 + pg * 150 + pb * 29) shr 8
+                        if (lum >= target - 6) { sr += pr; sg += pg; sb += pb; n++ }
+                    }
+                }
+                val i = ty * cols + tx
+                if (n > 0) {
+                    r[i] = (sr / n).toInt().coerceIn(1, 255)
+                    g[i] = (sg / n).toInt().coerceIn(1, 255)
+                    b[i] = (sb / n).toInt().coerceIn(1, 255)
+                } else {
+                    r[i] = 255; g[i] = 255; b[i] = 255
+                }
+            }
+        }
+        return Tiles(cols, rows, r, g, b)
+    }
+}

@@ -1,0 +1,92 @@
+package com.bscan.app.processing
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Clean paper, measured on synthetic pages rather than eyeballed: what has to happen is that paper goes white, and
+ * that every kind of mark stays a mark - including the ones a threshold would eat (faint pencil) and the ones a
+ * greyscale filter would flatten (red pen, yellow highlighter).
+ */
+class CleanPaperTest {
+
+    private fun page(w: Int, h: Int, paper: Int, draw: (x: Int, y: Int, argb: IntArray, w: Int) -> Unit): IntArray {
+        val px = IntArray(w * h) { paper }
+        draw(w, h, px, w)
+        return px
+    }
+
+    private fun Int.r() = (this ushr 16) and 0xFF
+    private fun Int.g() = (this ushr 8) and 0xFF
+    private fun Int.b() = this and 0xFF
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    private fun band(px: IntArray, w: Int, y: Int, x0: Int, x1: Int) = (x0 until x1).map { px[y * w + it] }
+
+    @Test
+    fun `cream paper becomes white and the print stays dark`() {
+        val cream = rgb(246, 240, 205)
+        val px = page(120, 160, cream) { _, _, arr, w ->
+            for (y in 60 until 66) for (x in 20 until 100) arr[y * w + x] = rgb(28, 26, 24)
+        }
+        CleanPaper.apply(px, 120, 160)
+
+        val paperRow = band(px, 120, 20, 10, 110)
+        assertTrue("paper is still tinted: ${paperRow[0].r()},${paperRow[0].g()},${paperRow[0].b()}",
+            paperRow.all { it.r() >= 250 && it.g() >= 250 && it.b() >= 250 })
+        val inkRow = band(px, 120, 62, 30, 90)
+        assertTrue("the print washed out: ${inkRow[0].r()}", inkRow.all { it.r() < 70 && it.g() < 70 && it.b() < 70 })
+    }
+
+    @Test
+    fun `a red pen stays red on yellowed paper`() {
+        val px = page(120, 160, rgb(243, 238, 200)) { _, _, arr, w ->
+            for (y in 70 until 76) for (x in 20 until 100) arr[y * w + x] = rgb(198, 58, 56)
+        }
+        CleanPaper.apply(px, 120, 160)
+
+        val mark = band(px, 120, 72, 30, 90).first()
+        assertTrue("the red turned grey: ${mark.r()},${mark.g()},${mark.b()}", mark.r() - mark.g() > 60)
+        assertTrue("the red is no longer red against its own paper", mark.r() > mark.b())
+    }
+
+    @Test
+    fun `a yellow highlighter stays yellow`() {
+        val px = page(120, 160, rgb(250, 250, 248)) { _, _, arr, w ->
+            for (y in 70 until 76) for (x in 20 until 100) arr[y * w + x] = rgb(252, 240, 140)
+        }
+        CleanPaper.apply(px, 120, 160)
+
+        val mark = band(px, 120, 72, 30, 90).first()
+        assertTrue("the highlighter went white: ${mark.r()},${mark.g()},${mark.b()}",
+            mark.b() < mark.r() - 30 && mark.b() < mark.g() - 20)
+    }
+
+    @Test
+    fun `faint pencil survives, which is what a threshold would lose`() {
+        val paper = rgb(248, 246, 240)
+        val px = page(120, 160, paper) { _, _, arr, w ->
+            for (y in 70 until 74) for (x in 20 until 100) arr[y * w + x] = rgb(206, 204, 198)
+        }
+        CleanPaper.apply(px, 120, 160)
+
+        val mark = band(px, 120, 72, 30, 90).first()
+        val paperPixel = band(px, 120, 20, 30, 90).first()
+        assertTrue("faint pencil disappeared", paperPixel.r() - mark.r() > 20)
+    }
+
+    @Test
+    fun `uneven light becomes one even sheet`() {
+        val px = IntArray(160 * 160)
+        for (y in 0 until 160) for (x in 0 until 160) {
+            // Left side in shadow, right side lit: the same paper under different light.
+            px[y * 160 + x] = if (x < 80) rgb(196, 190, 160) else rgb(248, 243, 208)
+        }
+        CleanPaper.apply(px, 160, 160)
+
+        val left = px[80 * 160 + 20]
+        val right = px[80 * 160 + 140]
+        assertTrue("the shadow side is still dark: ${left.r()}", left.r() >= 250 && left.g() >= 250)
+        assertTrue("the lit side is not white: ${right.r()}", right.r() >= 250 && right.g() >= 250)
+    }
+}

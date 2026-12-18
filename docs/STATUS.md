@@ -1298,3 +1298,25 @@ the only thing telling him where to put his finger, and at 10dp it was hard to f
 Still open on manual crop, in the order I would take it: the fitted image can shrink to a small box on a narrow phone
 because the controls column takes up to 300dp, and dragging on a small box is fiddly; and nobody has yet tried the
 gesture on the device, which is the only place the real finger size and touch slop apply.
+
+## Clean paper: the algorithm, measured on synthetic pages (not wired yet)
+
+His ask: turn the paper white and keep the marks, including red and yellow, and treat it as the automatic default
+once it is proven. The existing filters cannot do it - grayscale loses colour and black-and-white binarises, which
+throws away faint pencil along with the tint.
+
+`processing/CleanPaper.kt` is the algorithm, and nothing calls it yet. Each small tile of the page estimates its own
+paper colour from its brightest pixels (90th percentile of brightness, then the average colour of the pixels at least
+that bright), and every pixel is divided by its tile's paper colour. Paper becomes white wherever it is; ink keeps
+its own colour; a tile that is mostly ink still estimates the paper behind it.
+
+Measured on synthetic pages, five tests, all passing: cream paper (246,240,205) goes to 250+ on every channel while
+print stays under 70; a red pen (198,58,56) keeps R-G above 60 instead of going grey; a yellow highlighter keeps
+B at least 30 below R; faint pencil (206,204,198 on 248,246,240) stays more than 20 darker than the paper it sits on,
+which a threshold would have deleted; and a page lit unevenly (one half at 196,190,160) comes out one even white
+sheet.
+
+Not done, in order: wiring it as a page filter next to Original / Gray / B&W; measuring it on his real photos (they
+stay local and are not committed); the PDF path, which renders through the same `PageColor.apply`; the default-on
+question, which needs the real-photo comparison first; and the separate hypothesis that the paper-colour estimate
+can help the crop guess.
