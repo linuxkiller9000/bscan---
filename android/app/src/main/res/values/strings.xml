@@ -298,4 +298,5 @@
     </plurals>
     <string name="edit_action_cut">Cut</string>
     <string name="edit_action_save">Save</string>
+    <string name="edit_filter_clean">Clean paper</string>
 </resources>

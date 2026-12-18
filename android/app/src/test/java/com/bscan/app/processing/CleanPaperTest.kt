@@ -89,4 +89,18 @@ class CleanPaperTest {
         assertTrue("the shadow side is still dark: ${left.r()}", left.r() >= 250 && left.g() >= 250)
         assertTrue("the lit side is not white: ${right.r()}", right.r() >= 250 && right.g() >= 250)
     }
+
+    @Test
+    fun `a dark background is left alone instead of being blown into colour noise`() {
+        // His photo has the desk and a shadowed gap around the book. Dividing those by their own dark "paper"
+        // turned them into coloured speckle; they must stay as they are.
+        val px = page(120, 160, rgb(246, 240, 205)) { _, _, arr, w ->
+            for (y in 0 until 40) for (x in 0 until 120) arr[y * w + x] = rgb(42, 44, 48)
+        }
+        CleanPaper.apply(px, 120, 160)
+
+        val dark = band(px, 120, 10, 10, 110)
+        assertTrue("the background was altered: ${dark[0].r()},${dark[0].g()},${dark[0].b()}",
+            dark.all { it.r() in 40..44 && it.g() in 42..46 && it.b() in 46..50 })
+    }
 }

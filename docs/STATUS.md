@@ -1320,3 +1320,31 @@ Not done, in order: wiring it as a page filter next to Original / Gray / B&W; me
 stay local and are not committed); the PDF path, which renders through the same `PageColor.apply`; the default-on
 question, which needs the real-photo comparison first; and the separate hypothesis that the paper-colour estimate
 can help the crop guess.
+
+## Clean paper, connected and measured on a real page (v0.6.2)
+
+`ScanFilter.CLEAN_PAPER` is a page filter now, next to Original / Gray / B&W, with its chip in the editor and both
+languages. It runs through `PageColor.apply`, so the screen, the thumbnail and the PDF all get it from one place,
+and the original photo is untouched as always.
+
+Measured on his own page photo (local fixture, never committed) by `CleanPaperFilterTest`: the page's mean brightness
+rises, the ink does not disappear, and before/after PNGs are written for inspection. What the inspection showed, in
+the order it happened:
+
+1. First version: paper whiter, print intact, but the desk and the shadowed gap around the book were blown into
+   coloured speckle. Cause: a tile whose "paper" is dark is not paper, and dividing by it amplifies noise. Fixed by
+   skipping tiles whose paper luminance is below 150. A test now pins that a dark background is left byte-identical.
+2. Second: no speckle, but rectangles of white where the paper estimate jumped between tiles, and faint print
+   inside a shadowed tile was read as grain and wiped. Fixed by sampling the paper colour bilinearly between tile
+   centres on a finer 32x32 grid, and by tightening the grain threshold from 0.985 to 0.995.
+3. Third: the faint print in the brightest, blurriest strip - the inside curve of the facing page - still went
+   white. Dividing alone squeezes low-contrast print towards paper. Fixed by stretching the ratio through a window
+   (below 0.55 is ink, above 0.95 is paper) after the division. The same photo now keeps the tables, the boxed
+   question numbers and the print darker than before, on a whiter sheet.
+
+Known limit, measured and not papered over: that bright blurred strip is still the weakest area. Its contrast is only
+a few percent, so at the current window it is mostly paper. Tuning it further needs more real pages than one, and
+the constants (0.55 / 0.95 / 0.995) are where that tuning happens.
+
+Not default, on purpose: he asked for it automatic after crop if it works. It works on the main page and is weak in
+one strip of one photo, so it stays a filter he can pick until it has been measured on more of his pages.

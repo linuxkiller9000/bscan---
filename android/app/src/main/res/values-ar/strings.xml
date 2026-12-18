@@ -309,4 +309,5 @@
     </plurals>
     <string name="edit_action_cut">قص</string>
     <string name="edit_action_save">حفظ</string>
+    <string name="edit_filter_clean">ورق نظيف</string>
 </resources>

@@ -118,15 +118,16 @@ class BackgroundOcrQueueTest {
     }
 
     @Test
-    fun `a page that does not fit is counted, not forgotten`() {
+    fun `pages that do not fit are counted, not forgotten`() {
+        // The worker takes one page off the channel before it blocks, so the exact number that fits depends on
+        // timing; what must hold is that every refusal is counted and none is silently lost.
         val gate = CompletableDeferred<Unit>()
         val queue = BackgroundOcr(scope, capacity = 2) { _, _ -> gate.await() }
-        queue.enqueue("p", "page-1")
-        queue.enqueue("p", "page-2")
-        val queued = queue.enqueue("p", "page-3")
+        var refused = 0
+        repeat(20) { if (!queue.enqueue("p", "page-$it")) refused++ }
 
-        assertFalse(queued)
-        assertEquals(1, queue.dropped())
+        assertTrue("the queue never filled up", refused > 0)
+        assertEquals(refused, queue.dropped())
         gate.complete(Unit)
     }
 }

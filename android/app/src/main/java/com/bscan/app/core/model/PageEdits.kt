@@ -6,6 +6,12 @@ enum class ScanFilter(val label: String) {
     ORIGINAL("Original"),
     GRAYSCALE("Grayscale"),
     BLACK_WHITE("B&W document"),
+
+    /**
+     * Paper made white, marks kept in their own colours. Not a threshold: a red pen stays red, a yellow highlighter
+     * stays yellow, and faint pencil survives, because nothing is thrown away - the paper colour is divided out.
+     */
+    CLEAN_PAPER("Clean paper"),
 }
 
 /** Non-destructive edit recipe. The original file is never modified; this is applied on render. */

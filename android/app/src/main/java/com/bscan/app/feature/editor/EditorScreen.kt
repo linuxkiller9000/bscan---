@@ -209,6 +209,7 @@ fun EditorScreen(
                         FilterChipFor(ScanFilter.ORIGINAL, R.string.edit_filter_original, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
                         FilterChipFor(ScanFilter.GRAYSCALE, R.string.edit_filter_gray, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
                         FilterChipFor(ScanFilter.BLACK_WHITE, R.string.edit_filter_bw, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
+                        FilterChipFor(ScanFilter.CLEAN_PAPER, R.string.edit_filter_clean, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
                     }
                     Text(stringResource(R.string.edit_brightness), style = MaterialTheme.typography.labelMedium)
                     Slider(value = ui.edits.brightness, onValueChange = { v -> viewModel.edit { it.copy(brightness = v) } }, valueRange = -0.4f..0.4f)

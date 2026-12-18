@@ -202,6 +202,10 @@ object PageColor {
                 PixelOps.applyLut(px, lut)
                 PixelOps.adaptiveBlackWhite(px, w, h)
             }
+            ScanFilter.CLEAN_PAPER -> {
+                PixelOps.applyLut(px, lut)
+                CleanPaper.apply(px, w, h)
+            }
         }
     }
 }

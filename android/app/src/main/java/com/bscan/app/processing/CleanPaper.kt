@@ -16,8 +16,19 @@ import kotlin.math.min
  */
 object CleanPaper {
 
-    /** How far below the tile's paper a pixel must be before it counts as a mark rather than paper grain. */
-    private const val PAPER_FLOOR = 0.985f
+    /** Ratio window: at or below LO a pixel is ink, at or above HI it is paper. */
+    private const val LO = 0.55f
+    private const val HI = 0.95f
+
+    /** A tile darker than this is not paper: the desk, a shadow, the edge of the frame. Left untouched. */
+    private const val MIN_PAPER_LUM = 150
+
+    /**
+     * How close to the paper a pixel must be before it is called paper grain and set pure white. Deliberately
+     * tight: at 0.985 the faint print inside a shadowed patch of a real page was read as grain and wiped to white.
+     * Division already takes true paper to 255 on its own, so this only catches dither noise.
+     */
+    private const val PAPER_FLOOR = 0.995f
 
     /**
      * @param strength 0 leaves the page alone, 1 divides the paper out fully. Below 1 the tint is only reduced.
@@ -28,12 +39,22 @@ object CleanPaper {
         if (s == 0f) return
         val tiles = paperTiles(argb, w, h)
         for (y in 0 until h) {
-            val ty = y * tiles.rows / h
+            val fy = ((y + 0.5f) / h) * tiles.rows - 0.5f
             for (x in 0 until w) {
-                val tx = x * tiles.cols / w
-                val (pr, pg, pb) = tiles.at(tx, ty)
+                val fx = ((x + 0.5f) / w) * tiles.cols - 0.5f
+                // Interpolated, not per tile: a tile-sized constant left visible rectangles of white where the
+                // paper estimate jumped from one tile to the next, and it wiped faint text inside shadowed tiles.
+                val paper = tiles.sample(fx, fy)
+                val pr = paper[0]
+                val pg = paper[1]
+                val pb = paper[2]
                 val i = y * w + x
                 val c = argb[i]
+                // A tile whose "paper" is dark is not paper at all - it is the desk, a shadow under the book, or
+                // the edge of the frame. Dividing those pixels by a dark value blew them up into coloured speckle
+                // on a real photo, so they are left exactly as they are.
+                val paperLum = (pr * 77 + pg * 150 + pb * 29) shr 8
+                if (paperLum < MIN_PAPER_LUM) continue
                 val r = (c ushr 16) and 0xFF
                 val g = (c ushr 8) and 0xFF
                 val b = c and 0xFF
@@ -45,21 +66,43 @@ object CleanPaper {
         }
     }
 
-    /** One pixel: divide out the paper colour, but never darken a pixel that is already lighter than its paper. */
+    /**
+     * One pixel: divide out the paper colour, then stretch what is left.
+     *
+     * The stretch is the part that matters on a real page. Dividing alone takes paper to white, but it also
+     * squeezes faint print in a bright area towards white until it disappears - which is exactly what happened on
+     * his photo, where the inside curve of the facing page caught the light. Mapping the ratio through a window
+     * (below [LO] is ink, above [HI] is paper) restores the contrast that the division flattened.
+     */
     private fun lift(value: Int, paper: Int, strength: Float): Int {
         if (paper <= 0) return value
         val ratio = value.toFloat() / paper
-        val divided = (ratio * 255f).toInt().coerceIn(0, 255)
-        val mixed = value + (divided - value) * strength
-        val out = mixed.toInt().coerceIn(0, 255)
-        // Paper grain: anything within a hair of the paper becomes pure white, so cream paper reads as white.
-        return if (ratio >= PAPER_FLOOR) 255 else out
+        if (ratio >= PAPER_FLOOR) return 255
+        val t = ((ratio - LO) / (HI - LO)).coerceIn(0f, 1f)
+        val stretched = t * 255f
+        val mixed = value + (stretched - value) * strength
+        return mixed.toInt().coerceIn(0, 255)
     }
 
-    private class Tiles(val cols: Int, val rows: Int, private val r: IntArray, private val g: IntArray, private val b: IntArray) {
-        fun at(x: Int, y: Int): Triple<Int, Int, Int> {
-            val i = y.coerceIn(0, rows - 1) * cols + x.coerceIn(0, cols - 1)
-            return Triple(r[i], g[i], b[i])
+    private class Tiles(val cols: Int, val rows: Int, private val r: FloatArray, private val g: FloatArray, private val b: FloatArray) {
+
+        /** Bilinear sample of the paper colour at a fractional tile position, clamped at the edges. */
+        fun sample(fx: Float, fy: Float): IntArray {
+            val x0 = kotlin.math.floor(fx).toInt()
+            val y0 = kotlin.math.floor(fy).toInt()
+            val tx = (fx - x0).coerceIn(0f, 1f)
+            val ty = (fy - y0).coerceIn(0f, 1f)
+            fun at(x: Int, y: Int, arr: FloatArray): Float {
+                val cx = x.coerceIn(0, cols - 1)
+                val cy = y.coerceIn(0, rows - 1)
+                return arr[cy * cols + cx]
+            }
+            fun blend(arr: FloatArray): Int {
+                val top = at(x0, y0, arr) * (1 - tx) + at(x0 + 1, y0, arr) * tx
+                val bottom = at(x0, y0 + 1, arr) * (1 - tx) + at(x0 + 1, y0 + 1, arr) * tx
+                return (top * (1 - ty) + bottom * ty).toInt().coerceIn(1, 255)
+            }
+            return intArrayOf(blend(r), blend(g), blend(b))
         }
     }
 
@@ -68,11 +111,13 @@ object CleanPaper {
      * that is mostly ink still estimates the paper behind it rather than the ink.
      */
     private fun paperTiles(argb: IntArray, w: Int, h: Int): Tiles {
-        val cols = max(1, min(16, w / 24).coerceAtLeast(1))
-        val rows = max(1, min(16, h / 24).coerceAtLeast(1))
-        val r = IntArray(cols * rows)
-        val g = IntArray(cols * rows)
-        val b = IntArray(cols * rows)
+        // 32 tiles across a page: fine enough that a shadow changes gradually within a tile, coarse enough that a
+        // tile still contains paper even when it is mostly covered by print.
+        val cols = max(1, min(32, w / 16).coerceAtLeast(1))
+        val rows = max(1, min(32, h / 16).coerceAtLeast(1))
+        val r = FloatArray(cols * rows)
+        val g = FloatArray(cols * rows)
+        val b = FloatArray(cols * rows)
         val hist = IntArray(256)
         val tileW = w.toFloat() / cols
         val tileH = h.toFloat() / rows
@@ -112,11 +157,11 @@ object CleanPaper {
                 }
                 val i = ty * cols + tx
                 if (n > 0) {
-                    r[i] = (sr / n).toInt().coerceIn(1, 255)
-                    g[i] = (sg / n).toInt().coerceIn(1, 255)
-                    b[i] = (sb / n).toInt().coerceIn(1, 255)
+                    r[i] = (sr.toFloat() / n).coerceIn(1f, 255f)
+                    g[i] = (sg.toFloat() / n).coerceIn(1f, 255f)
+                    b[i] = (sb.toFloat() / n).coerceIn(1f, 255f)
                 } else {
-                    r[i] = 255; g[i] = 255; b[i] = 255
+                    r[i] = 255f; g[i] = 255f; b[i] = 255f
                 }
             }
         }
