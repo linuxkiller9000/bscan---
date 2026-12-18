@@ -1354,3 +1354,25 @@ one strip of one photo, so it stays a filter he can pick until it has been measu
 Adding Clean paper made four filter chips in one `Row`. Four labels - Original, Grayscale, B&W document, Clean paper
 - do not fit a 360dp phone, and a Row would have pushed the last one off the edge: the same class of bug as the
 crushed editor title, one row lower. They are in a `FlowRow` now and wrap.
+
+## The jagged boundary, after his look at the render (same release)
+
+He inspected the side-by-side and found what I had missed: a hard, jagged white-to-grey edge across question 29,
+with question 30 essentially uncleaned. Cause was exactly the dark-tile cutoff - a tile below 150 luminance was
+skipped entirely, so the shadow crossing the page became a staircase of cleaned and untouched tiles.
+
+Three changes, each with the render checked afterwards:
+
+1. The cutoff became a ramp: the effect fades in between paper luminance 110 and 170 instead of switching at 150.
+   A gradient-page test asserts no step larger than 12 levels between neighbouring columns, that the lit side reaches
+   white, and that shadowed paper is still lifted. The jagged edge is gone and question 30 is cleaned.
+2. The ramp exposed the next one: dividing each channel on its own multiplied the camera's colour noise in the
+   shadowed half into coloured speckle. The lift is now applied to luminance and each pixel's own colour offsets are
+   kept, so brightness is corrected without the chroma noise being multiplied with it.
+3. Keeping the offsets kept the paper's tint too, so colour is kept only below the paper level: a pixel at or above
+   its tile's paper goes neutral white, anything below keeps its own colour. Cream paper whitens; red and yellow
+   marks stay themselves.
+
+Still visible and not fixed: colour speckle in the deepest shadow between the pages, where the camera's chroma noise
+is as large as the signal. A desaturation step for near-neutral dark pixels is the obvious next attempt. And this is
+one photo: the constants are tuned to it, so the comparison needs more pages before anything is called default.

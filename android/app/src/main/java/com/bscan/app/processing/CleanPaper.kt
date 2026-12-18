@@ -20,8 +20,11 @@ object CleanPaper {
     private const val LO = 0.55f
     private const val HI = 0.95f
 
-    /** A tile darker than this is not paper: the desk, a shadow, the edge of the frame. Left untouched. */
-    private const val MIN_PAPER_LUM = 150
+    /** Paper this dark or darker is not paper (desk, frame edge): untouched. */
+    private const val PAPER_LUM_FLOOR = 110
+
+    /** Paper this bright or brighter is cleaned fully; between the two the effect fades in. */
+    private const val PAPER_LUM_FULL = 170
 
     /**
      * How close to the paper a pixel must be before it is called paper grain and set pure white. Deliberately
@@ -54,13 +57,27 @@ object CleanPaper {
                 // the edge of the frame. Dividing those pixels by a dark value blew them up into coloured speckle
                 // on a real photo, so they are left exactly as they are.
                 val paperLum = (pr * 77 + pg * 150 + pb * 29) shr 8
-                if (paperLum < MIN_PAPER_LUM) continue
+                // A ramp, not a cutoff. A hard "below 150 leave it alone" left a jagged white-to-grey edge across a
+                // real page where the shadow crossed the tile grid, and the dimmest quarter of that page was not
+                // cleaned at all. Now the effect fades out over 110..170 so shadowed paper is still paper.
+                val ramp = ((paperLum - PAPER_LUM_FLOOR).toFloat() / (PAPER_LUM_FULL - PAPER_LUM_FLOOR))
+                    .coerceIn(0f, 1f)
+                if (ramp <= 0f) continue
+                val local = s * ramp
                 val r = (c ushr 16) and 0xFF
                 val g = (c ushr 8) and 0xFF
                 val b = c and 0xFF
-                val nr = lift(r, pr, s)
-                val ng = lift(g, pg, s)
-                val nb = lift(b, pb, s)
+                // Lift the brightness only, and keep each pixel's own colour offsets. Dividing each channel on
+                // its own amplified the camera's colour noise in the shadowed half of a real page into speckle;
+                // this way a red pen stays red without the noise being multiplied along with it.
+                val lum = (r * 77 + g * 150 + b * 29) shr 8
+                val lifted = lift(lum, paperLum, local)
+                // A pixel that is paper goes neutral white; anything below its paper keeps its own colour, so a
+                // red pen and a yellow highlighter stay themselves while cream paper loses its tint.
+                val keepColour = if (lum.toFloat() / paperLum >= HI) 0f else 1f
+                val nr = (lifted + ((r - lum) * keepColour).toInt()).coerceIn(0, 255)
+                val ng = (lifted + ((g - lum) * keepColour).toInt()).coerceIn(0, 255)
+                val nb = (lifted + ((b - lum) * keepColour).toInt()).coerceIn(0, 255)
                 argb[i] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
             }
         }

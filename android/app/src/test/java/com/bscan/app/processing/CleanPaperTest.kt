@@ -103,4 +103,35 @@ class CleanPaperTest {
         assertTrue("the background was altered: ${dark[0].r()},${dark[0].g()},${dark[0].b()}",
             dark.all { it.r() in 40..44 && it.g() in 42..46 && it.b() in 46..50 })
     }
+
+    @Test
+    fun `the change from cleaned to untouched is gradual, not a jagged edge`() {
+        // His page had a shadow crossing it, and a hard cutoff on how dark paper may be left a jagged white-to-grey
+        // boundary across a question, with the dimmest part of the page not cleaned at all. A gradient page must
+        // come out with no step between neighbouring columns.
+        val w = 200
+        val h = 120
+        val px = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            // Paper brightness ramps from 100 (deep shadow) to 235 (lit) across the page, with a print line in it.
+            val paper = 100 + (135 * x) / (w - 1)
+            px[y * w + x] = rgb(paper, paper - 3, (paper - 12).coerceAtLeast(0))
+            if (y in 60..62) px[y * w + x] = rgb(60, 58, 56)
+        }
+        CleanPaper.apply(px, w, h)
+
+        fun lum(c: Int) = (c.r() * 77 + c.g() * 150 + c.b() * 29) shr 8
+        val row = 20
+        var worstStep = 0
+        for (x in 1 until w) {
+            val step = kotlin.math.abs(lum(px[row * w + x]) - lum(px[row * w + x - 1]))
+            if (step > worstStep) worstStep = step
+        }
+        assertTrue("a hard edge of $worstStep levels between neighbouring columns", worstStep <= 12)
+
+        val lit = px[row * w + (w - 5)]
+        assertTrue("the lit side was not cleaned: ${lit.r()}", lit.r() >= 250)
+        val shadowPaper = px[row * w + 60]
+        assertTrue("the shadowed paper is still as dark as before", lum(shadowPaper) > 140)
+    }
 }
