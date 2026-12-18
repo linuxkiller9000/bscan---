@@ -1348,3 +1348,9 @@ the constants (0.55 / 0.95 / 0.995) are where that tuning happens.
 
 Not default, on purpose: he asked for it automatic after crop if it works. It works on the main page and is weak in
 one strip of one photo, so it stays a filter he can pick until it has been measured on more of his pages.
+
+## The fourth filter chip (same release)
+
+Adding Clean paper made four filter chips in one `Row`. Four labels - Original, Grayscale, B&W document, Clean paper
+- do not fit a 360dp phone, and a Row would have pushed the last one off the edge: the same class of bug as the
+crushed editor title, one row lower. They are in a `FlowRow` now and wrap.

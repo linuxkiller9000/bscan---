@@ -65,7 +65,7 @@ import com.bscan.app.core.ui.icons.BscanIcons
 import com.bscan.app.processing.Quad
 import kotlin.math.hypot
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(
     viewModel: EditorViewModel,
@@ -205,7 +205,8 @@ fun EditorScreen(
                         }
                         Switch(checked = ui.edits.aiDewarp, enabled = !ui.busy, onCheckedChange = viewModel::setDewarp)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Four chips no longer fit one row on a 360dp phone; they wrap instead of running off the edge.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChipFor(ScanFilter.ORIGINAL, R.string.edit_filter_original, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
                         FilterChipFor(ScanFilter.GRAYSCALE, R.string.edit_filter_gray, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
                         FilterChipFor(ScanFilter.BLACK_WHITE, R.string.edit_filter_bw, ui.edits.filter) { f -> viewModel.edit { it.copy(filter = f) } }
