@@ -265,7 +265,7 @@ private fun FilterChipFor(value: ScanFilter, label: Int, current: ScanFilter, on
 
 /** Image with four draggable corner handles. The quad is in normalized image coordinates. */
 @Composable
-private fun CropOverlay(
+internal fun CropOverlay(
     bitmap: android.graphics.Bitmap,
     quad: Quad,
     onQuadChange: (Quad) -> Unit,
@@ -284,7 +284,11 @@ private fun CropOverlay(
                 detectDragGestures(
                     onDragStart = { pos ->
                         current = quad
-                        var best = -1; var bestD = 56f * density
+                        // A finger is not a cursor: 56dp was tight enough that a thumb landing beside the dot did
+                        // nothing at all, which reads as "dragging is broken". 120dp means a touch anywhere in
+                        // the corner's quadrant grabs the nearest corner; the nearest one wins, so overlapping
+                        // reach between two corners is harmless.
+                        var best = -1; var bestD = 120f * density
                         for (i in 0 until 4) {
                             val px = rect.left + current.x(i) * rect.width; val py = rect.top + current.y(i) * rect.height
                             val d = hypot(pos.x - px, pos.y - py)

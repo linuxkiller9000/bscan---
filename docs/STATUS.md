@@ -1275,3 +1275,23 @@ both pages are equally plausible; it is next, ahead of the clean-paper work.
 
 Measured: 248 logic tests and 25 render tests (1 skipped), 0 failed; the two new render tests are the 360dp ones
 above; lintVitalRelease clean.
+
+## Manual crop: the gesture, reproduced on a narrow screen (no release yet)
+
+He called manual cropping unusable, so the first thing to establish was whether the drag itself works. A
+Robolectric compose test now reproduces the one gesture the mode depends on at 360dp: it puts a finger on the
+top-left handle and moves it, and the quad changes. That passes, which means the coordinate mapping (bitmap fitted
+and letterboxed inside the canvas) and the drag maths are sound.
+
+Two attempts at that test failed first, and both failures were the test's fault, not the app's: the first started
+the touch outside the padded canvas, the second used dp for a distance that the harness measures in raw pixels. Worth
+writing down because "the test failed" is not the same as "the feature is broken".
+
+What did come out of it is a real fix: the corner grab radius was 56dp, so a thumb landing beside the dot did
+nothing at all, which reads as dragging being broken. It is 120dp now, the nearest corner wins, and a second test
+drags from about 140px away from the corner and asserts the corner moves - it failed at 56dp and passes now.
+
+Still open on manual crop, in the order I would take it: the visible handles are 10-13dp across, which is small for
+a finger even though the grab area is now large; the fitted image can shrink to a small box on a narrow phone
+because the controls column takes up to 300dp, and dragging on a small box is fiddly; and nobody has yet tried the
+gesture on the device, which is the only place the real finger size and touch slop apply.
