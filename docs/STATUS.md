@@ -1570,3 +1570,18 @@ does not say the bytes are the ones the patch was built from. `UpdateManifest.Pa
 `fromSha256`, the app hashes the installed APK before applying, and a mismatch abandons the delta with
 `BASE_MISMATCH` rather than rebuilding something that will not install. The five patch fields are all-or-nothing in
 the manifest: a half-published patch is refused instead of half-used.
+
+## 0.6.3 published as the bootstrap build (released)
+
+89,715,033 bytes, versionCode 63, signed with the same certificate as every earlier release
+(`e6a064a5…1f3cd0`), `unzip -t` clean, sha256 `f01781b8…96674b`, and the file downloaded back from the release
+matched that hash exactly. `docs/update.json` now points at it.
+
+Before publishing: the Updates block was rendered at 360dp in three states and looked at (an update offered with a
+delta size, a download in progress, a failure); `docs/INSTALLER-HANDOFF.md` records what Android 11 requires and
+what is still unverified; the logic half, both render halves and `lintVitalRelease` all passed on this build.
+
+What this build deliberately does not do: it publishes no patch. The delta path is in the app, but with no patch in
+the manifest every phone updating to 0.6.3 still downloads the whole APK. The first real patch will be generated
+from this exact published file and hosted with the next release, so the pair is a real one rather than a test
+vector. The 0.6.1 -> 0.6.2 patch stays in the test suite as a fixture and is not offered to anyone.
