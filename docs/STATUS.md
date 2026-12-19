@@ -1761,3 +1761,22 @@ Two findings, and the first one matters more than the split:
 The second is the thing to fix, and it is a proposal-quality problem, not a splitting problem. A better default
 outline when nothing scores - the largest bright region's own corners with a small inset, rather than the frame -
 would keep the facing page out of the starting outline without any new guess about where a gutter is.
+
+## The bright-region outline, tried and rejected on the photos (measured)
+
+Main's instruction was to try the largest bright region as a *suggestion only*, compared against hand-marked page
+corners, on the facing-page photo and on a legitimate landscape page. Both were done, and the idea loses on both.
+
+| photo | bright share of frame | proposed outline | hand-marked page | verdict |
+|---|---|---|---|---|
+| `image-b135181b.jpg` (landscape) | 91% | x 0.01..0.99, y 0.01..0.99 | x 0.08..0.90, y 0.10..0.92 | the whole frame; no better than today's fallback |
+| `image-73e40367.jpg` (facing page) | 81% | x 0.32..0.99, y 0.01..0.99 | x 0.09..0.74, y 0.09..0.95 | **the bright facing page**, not the target page, and it runs over the top of the frame |
+
+On the facing-page photo the brightest large region is the facing page and the lit background above the book. A
+suggestion built from brightness therefore proposes cropping to the wrong page, which is the exact failure that was
+to be avoided. On the landscape photo 91% of the frame is bright, so the region is the frame and the suggestion says
+nothing.
+
+So nothing was implemented. The frame fallback stays, the detector's guard stays, and the full original stays. The
+conclusion worth keeping: brightness cannot separate a target page from a bright facing page or a lit background -
+if this is revisited, the cue has to be structure (edges, text lines), not how much light a region receives.
