@@ -1515,3 +1515,22 @@ The plan this implies, for the next session: generate the patch offline with a r
 dependency available), reconstruct the newer APK from the exact published base, and require the result to be
 byte-identical to the published APK by SHA-256 before anything else is built on it. Then port the applier to Kotlin,
 keeping the existing SHA-256 and signer gates after reconstruction, with the full APK still an explicit choice.
+
+## Yank is reusable: the format is documented and the applier is source we can take
+
+Checked `github.com/linuxkiller9000/yank-app` (cloned, read, not modified):
+
+- `app/src/main/java/com/linuxkiller9000/yank/Patcher.kt` (199 lines) applies a delta to the installed APK. The
+  format is bsdiff4's algorithm with the three blocks deflated with zlib instead of bzip2, because Android ships
+  zlib. Magic `YANKP1`, a 38-byte header (new size, then raw and compressed lengths for ctrl/diff/extra), then the
+  three zlib streams; control triples in bsdiff's sign-magnitude 64-bit form. It already refuses truncated or
+  oversized patches, checks every length against the declared sizes, and caps the output at 512 MB.
+- `PatcherTest.kt` exists alongside it, and `DeltaUpdate.kt` holds the download-and-apply flow.
+- `tools/release.sh` is the generator's driver: it calls `python3 /downloads/at/tools/mkpatch.py OLD NEW PATCH`,
+  verifies by applying with `applypatch.py` and comparing sha256 against the new APK, and refuses to publish a patch
+  that does not reproduce it. Those two Python scripts live in the build environment at `/downloads/at/tools`, which
+  does not exist on this machine - so the generator has to be written here, to the format Patcher.kt documents.
+
+So the route is: take Yank's applier (BSD-3-Clause, attributed), write a generator here that emits exactly that
+format, and gate everything on byte-identical reconstruction plus the existing SHA-256 and signer checks. That is
+strictly better than inventing a format, and it is the same format already proven on a real phone in Yank.
