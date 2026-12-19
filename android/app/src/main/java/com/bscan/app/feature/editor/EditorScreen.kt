@@ -286,7 +286,7 @@ internal fun CropOverlay(
         Canvas(
             Modifier.fillMaxSize().pointerInput(quad.pts.toList(), bitmap) {
                 val w = size.width.toFloat(); val h = size.height.toFloat()
-                val rect = fitRect(bitmap.width, bitmap.height, w, h)
+                val rect = fitRect(bitmap.width, bitmap.height, w, h, inset = 20f * density)
                 var current = quad
                 detectDragGestures(
                     onDragStart = { pos ->
@@ -318,7 +318,7 @@ internal fun CropOverlay(
             },
         ) {
             boxSize = size
-            val rect = fitRect(bitmap.width, bitmap.height, size.width, size.height)
+            val rect = fitRect(bitmap.width, bitmap.height, size.width, size.height, inset = 20f * density)
             drawImage(bitmap.asImageBitmap(), dstOffset = androidx.compose.ui.unit.IntOffset(rect.left.toInt(), rect.top.toInt()), dstSize = androidx.compose.ui.unit.IntSize(rect.width.toInt(), rect.height.toInt()))
             val pts = (0 until 4).map { Offset(rect.left + quad.x(it) * rect.width, rect.top + quad.y(it) * rect.height) }
             val path = Path().apply { moveTo(pts[0].x, pts[0].y); for (i in 1..3) lineTo(pts[i].x, pts[i].y); close() }
@@ -336,8 +336,13 @@ internal fun CropOverlay(
 
 private data class FitRect(val left: Float, val top: Float, val width: Float, val height: Float)
 
-private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float): FitRect {
-    val scale = minOf(bw / iw, bh / ih)
+private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float, inset: Float = 0f): FitRect {
+    // The handles are drawn centred on the corners, so without an inset half of each one falls outside the canvas
+    // and is clipped by the screen edge - which is exactly what his screenshot showed. The inset is the handle's
+    // radius, so the whole circle stays inside while the page keeps every pixel it can.
+    val usableW = (bw - inset * 2f).coerceAtLeast(1f)
+    val usableH = (bh - inset * 2f).coerceAtLeast(1f)
+    val scale = minOf(usableW / iw, usableH / ih)
     val w = iw * scale; val h = ih * scale
     return FitRect((bw - w) / 2f, (bh - h) / 2f, w, h)
 }

@@ -1485,3 +1485,13 @@ refused, nonsense refused; digest stability, different certificate, empty signer
 Not in this build, and next: the delta path (this downloads the whole APK, with its size shown first), and a rendered
 screenshot of the Updates block - neither has been done, and the whole update flow has never run against the real
 repository from a phone.
+
+## Handles off the screen edge (same release, proven)
+
+Main spotted it in the crop render: all four handles sat against a horizontal edge and were clipped by it, so half of
+each one was outside the screen. The fitted page rect is now inset by the handle radius (20dp), so the whole circle
+stays inside while the page keeps every pixel it can - the render shows all four handles complete, still large, with
+the page filling the screen.
+
+Still open, and it stays on the list until there is evidence: the guessed crop taking the whole open book instead of
+one page. Nothing has been done to the detector for that yet.
