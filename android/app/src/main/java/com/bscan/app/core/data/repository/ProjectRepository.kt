@@ -571,6 +571,13 @@ class LocalProjectRepository(
 
     override suspend fun deletePage(pageId: String) {
         val page = projectDao.getPage(pageId) ?: return
+        // If this page was one half of a cut, the rollback copy of the whole spread goes to the half that stays:
+        // deleting the half that happens to hold it must not take his whole-page text with it.
+        if (page.splitSnapshot != null) {
+            val sibling = projectDao.getPages(page.projectId)
+                .firstOrNull { it.id != pageId && it.originalFilePath == page.originalFilePath }
+            if (sibling != null) projectDao.setSplitSnapshot(sibling.id, page.splitSnapshot)
+        }
         projectDao.deletePage(pageId)
         // Two halves of a cut share one photo. Deleting one must not take the other's original with it.
         val shared = projectDao.countPagesUsingFile(page.originalFilePath, pageId) > 0
@@ -601,11 +608,14 @@ class LocalProjectRepository(
         val snapshot = SplitSnapshot.decode(left.splitSnapshot) ?: return@withContext null
         val right = projectDao.getPages(left.projectId)
             .firstOrNull { it.id != left.id && it.originalFilePath == left.originalFilePath && it.pageOrder == left.pageOrder + 1 }
-        val blockers = undoBlockers(left, right, snapshot)
+        val blockers = undoBlockers(left, right, snapshot).toMutableList()
+        // A missing right half is its own reason: without it there is nothing to put back together, and the card
+        // must not show an empty sentence where a reason belongs.
+        if (right == null) blockers += "the other half is gone"
         SplitRecovery(
             leftPageId = left.id,
             rightPageId = right?.id,
-            canUndo = blockers.isEmpty() && right != null,
+            canUndo = blockers.isEmpty(),
             blockedReason = blockers.takeIf { it.isNotEmpty() }?.joinToString(", "),
             preCutText = snapshot.editedText ?: snapshot.ocrText,
         )

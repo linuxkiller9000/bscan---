@@ -119,4 +119,54 @@ class PageSplitRecoveryTest {
         open(); seed()
         assertNull(runBlocking { repo.splitRecovery("a") })
     }
+
+    @Test
+    fun aDeletedRightHalfIsSaidOutLoudNotLeftBlank() {
+        RuntimeEnvironment.getApplication().deleteDatabase(dbName)
+        open(); seed()
+        val rightId = split()
+        runBlocking { repo.deletePage(rightId) }
+
+        val recovery = runBlocking { repo.splitRecovery("a") }
+        assertNotNull(recovery)
+        assertFalse("nothing can be put back together without the other half", recovery!!.canUndo)
+        assertTrue(
+            "the reason must not be empty when the undo is blocked, was ${recovery.blockedReason}",
+            !recovery.blockedReason.isNullOrBlank(),
+        )
+        assertEquals("his correction", recovery.preCutText)
+    }
+
+    @Test
+    fun splittingTheLastPageAndThenAHalfAgainKeepsTheOrderSane() {
+        RuntimeEnvironment.getApplication().deleteDatabase(dbName)
+        open(); seed()
+        val rightId = split()
+        // Cut the right half again: a page can be a half and still be cut.
+        val secondId = runBlocking { repo.splitPageInTwo(rightId, 0.5f).getOrThrow() }
+        val pages = runBlocking { db.projectDao().getPages("p1") }
+        assertEquals(3, pages.size)
+        assertEquals(listOf(0, 1, 2), pages.map { it.pageOrder })
+        // Each page keeps a usable crop, and the two from the second cut are crops of the same photo.
+        for (page in pages) {
+            assertNotNull("${page.id} has no usable crop", Quad.parse(page.cropQuad))
+        }
+        assertEquals(pages.first { it.id == rightId }.originalFilePath, pages.first { it.id == secondId }.originalFilePath)
+    }
+
+    @Test
+    fun deletingTheHalfThatHoldsTheBackupHandsItToTheOtherHalf() {
+        RuntimeEnvironment.getApplication().deleteDatabase(dbName)
+        open(); seed()
+        val rightId = split()
+        // The left half is the one holding the rollback copy; deleting it must not lose his whole-page text.
+        runBlocking { repo.deletePage("a") }
+
+        val survivor = runBlocking { db.projectDao().getPage(rightId) }
+        assertNotNull(survivor)
+        val recovery = runBlocking { repo.splitRecovery(rightId) }
+        assertNotNull("the backup went with the deleted half", recovery)
+        assertEquals("his correction", recovery!!.preCutText)
+        assertFalse("there is no other half left to put back", recovery.canUndo)
+    }
 }
