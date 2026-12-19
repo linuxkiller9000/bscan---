@@ -315,11 +315,13 @@
     <string name="settings_update_check">التحقق من التحديثات</string>
     <string name="settings_update_checking">جارٍ التحقق…</string>
     <string name="settings_update_available">الإصدار %1$s متاح، وحجم التنزيل %2$s.</string>
+    <string name="settings_update_patch">تُنزَّل الأجزاء المتغيّرة فقط. التطبيق كاملًا سيكون %1$s.</string>
     <string name="settings_update_download">تنزيل</string>
     <string name="settings_update_progress">جارٍ تنزيل %1$s من %2$s</string>
     <string name="settings_update_ready">تم التنزيل والتحقق. سيسألك أندرويد لتأكيد التثبيت.</string>
     <string name="settings_update_install">تثبيت</string>
     <string name="settings_update_none">أنت على أحدث إصدار.</string>
+    <string name="settings_update_base_mismatch">التحديث الصغير بُني لنسخة مختلفة من التطبيق المثبَّت، لذلك لم يُستخدم. التنزيل التالي سيكون التطبيق كاملًا.</string>
     <string name="settings_update_failed">تعذّر التحقق من التحديث أو تنزيله. لم يُثبَّت شيء.</string>
     <string name="settings_section_updates">التحديثات</string>
 </resources>

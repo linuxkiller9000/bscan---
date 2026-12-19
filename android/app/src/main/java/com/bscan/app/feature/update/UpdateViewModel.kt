@@ -110,7 +110,9 @@ class UpdateViewModel(
                     // installed APK's bytes are not the ones the patch expects, the rebuild cannot be trusted.
                     if (sha256Of(base) != patch.fromSha256) {
                         patchFile.delete()
-                        _state.update { it.copy(patchRejected = true) }
+                        // The delta cannot be used on this build. Drop it from the offer so the next press
+                        // downloads the whole APK, at the full size now shown, rather than failing the same way.
+                        _state.update { it.copy(patchRejected = true, patchBytes = 0) }
                         return@withContext null
                     }
                     val rebuilt = File(dir, "BScan-${manifest.versionName}.apk")

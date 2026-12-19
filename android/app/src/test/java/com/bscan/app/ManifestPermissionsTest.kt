@@ -25,8 +25,14 @@ class ManifestPermissionsTest {
     fun `the app asks for the camera and the network, and nothing else`() {
         // INTERNET exists for one thing: the update check the person presses by hand. Every scanning, OCR, search
         // and export feature stays offline, and nothing else in the app may open a socket.
+        // REQUEST_INSTALL_PACKAGES is not a data permission: it is what lets Android show its own install prompt
+        // for an update the person asked for. Without it the handoff is refused outright from Android 8 on.
         assertEquals(
-            listOf("android.permission.CAMERA", "android.permission.INTERNET"),
+            listOf(
+                "android.permission.CAMERA",
+                "android.permission.INTERNET",
+                "android.permission.REQUEST_INSTALL_PACKAGES",
+            ),
             permissions,
         )
     }

@@ -1534,3 +1534,39 @@ Checked `github.com/linuxkiller9000/yank-app` (cloned, read, not modified):
 So the route is: take Yank's applier (BSD-3-Clause, attributed), write a generator here that emits exactly that
 format, and gate everything on byte-identical reconstruction plus the existing SHA-256 and signer checks. That is
 strictly better than inventing a format, and it is the same format already proven on a real phone in Yank.
+
+## The delta path, proven at full size by the shipped code (unreleased)
+
+The Python generator and verifier are build tools; what ships is `core/update/DeltaPatch.kt`. Main's standard is
+that the shipped code, not the Python, has to be proven against the real published APKs. So `DeltaPatch` was
+rewritten to stream and then run against them.
+
+Streaming, not buffering. The first version read the whole patch into a byte array and copied its three compressed
+blocks into three more arrays, which is roughly 25 MB of heap for an 8 MB patch and would have been far worse for a
+larger one. Now only the 38-byte header and the decompressed control block (a few thousand 24-byte triples) are held
+in memory; the diff and extra blocks are read through bounded region streams straight off the patch file, the old
+APK is read at offsets through `RandomAccessFile`, and the rebuild goes to a `.part` file through a 64 KB buffer.
+
+Measured, running the shipped applier (not Python) on the published files:
+
+| | |
+|---|---|
+| old | `BScan-v0.6.1.apk`, 89,674,169 bytes |
+| patch | 8,311,695 bytes, 9.3% of the old APK |
+| rebuilt | 89,697,261 bytes in 2.2 s |
+| rebuilt sha256 | `3044dd93…b33325`, identical to the published v0.6.2 APK |
+| peak heap | 17 MB of a 494 MB cap, sampled every 5 ms |
+
+That 17 MB includes the test JVM's own overhead, so the applier's working set is below it. The rebuild is byte
+identical at full size in a plain JVM with a 494 MB cap, which is the evidence for the phone; it has not been run on
+the phone.
+
+The harness is `app/src/test/java/com/bscan/app/core/update/DeltaPatchFullSizeTest.kt`, driven by
+`tools/delta-harness.sh OLD.apk PATCH NEW.apk [SHA256]`. It skips itself when the files are not given, so the normal
+test run stays green without a 90 MB fixture.
+
+The installed base is pinned by content, not by a number. A versionCode says which build a phone thinks it has; it
+does not say the bytes are the ones the patch was built from. `UpdateManifest.Patch` therefore carries
+`fromSha256`, the app hashes the installed APK before applying, and a mismatch abandons the delta with
+`BASE_MISMATCH` rather than rebuilding something that will not install. The five patch fields are all-or-nothing in
+the manifest: a half-published patch is refused instead of half-used.

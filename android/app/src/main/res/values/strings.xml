@@ -304,11 +304,13 @@
     <string name="settings_update_check">Check for updates</string>
     <string name="settings_update_checking">Checking…</string>
     <string name="settings_update_available">Version %1$s is available, %2$s to download.</string>
+    <string name="settings_update_patch">Only the changed parts are downloaded. The whole app would be %1$s.</string>
     <string name="settings_update_download">Download</string>
     <string name="settings_update_progress">Downloading %1$s of %2$s</string>
     <string name="settings_update_ready">Downloaded and checked. Android will ask you to confirm the install.</string>
     <string name="settings_update_install">Install</string>
     <string name="settings_update_none">You are on the newest build.</string>
+    <string name="settings_update_base_mismatch">The small update was built for a different copy of the installed app, so it was not used. The next download will be the whole app.</string>
     <string name="settings_update_failed">Could not check or download the update. Nothing was installed.</string>
     <string name="settings_section_updates">Updates</string>
 </resources>

@@ -87,15 +87,25 @@ internal fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onDownload
                 }
 
                 state.available != null -> {
+                    // The number on screen is what the press will download: the delta when this phone can use one,
+                    // the whole APK otherwise. The full size is still shown so the trade is visible.
+                    val delta = state.patchBytes
                     Text(
                         text = stringResource(
                             R.string.settings_update_available,
                             state.available.versionName,
-                            megabytes(state.available.apkBytes),
+                            megabytes(if (delta > 0) delta else state.available.apkBytes),
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (delta > 0) {
+                        Text(
+                            text = stringResource(R.string.settings_update_patch, megabytes(state.available.apkBytes)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     OutlinedButton(
                         onClick = onDownload,
                         shape = MaterialTheme.shapes.small,
@@ -115,7 +125,10 @@ internal fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onDownload
 
             if (state.error != null) {
                 Text(
-                    text = stringResource(R.string.settings_update_failed),
+                    text = stringResource(
+                        if (state.error == "BASE_MISMATCH") R.string.settings_update_base_mismatch
+                        else R.string.settings_update_failed,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )

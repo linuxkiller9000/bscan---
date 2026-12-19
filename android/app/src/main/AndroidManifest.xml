@@ -11,6 +11,13 @@
          search, export and everything else stays on the device and never opens a socket. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+        Needed for one thing only: handing a downloaded APK to Android's own installer. From Android 8
+        the system refuses to show the install prompt to an app without it. The app never installs
+        anything itself; the system asks, and the person decides.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:name=".BscanApplication"
         android:allowBackup="false"
