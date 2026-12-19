@@ -20,6 +20,9 @@ object CleanPaper {
     private const val LO = 0.55f
     private const val HI = 0.95f
 
+    /** How much colour a pixel must have that its paper does not, before the colour is kept. */
+    private const val COLOUR_EXCESS = 12
+
     /** Paper this dark or darker is not paper (desk, frame edge): untouched. */
     private const val PAPER_LUM_FLOOR = 110
 
@@ -67,17 +70,24 @@ object CleanPaper {
                 val r = (c ushr 16) and 0xFF
                 val g = (c ushr 8) and 0xFF
                 val b = c and 0xFF
-                // Lift the brightness only, and keep each pixel's own colour offsets. Dividing each channel on
-                // its own amplified the camera's colour noise in the shadowed half of a real page into speckle;
-                // this way a red pen stays red without the noise being multiplied along with it.
+                // Brightness is lifted through the paper's own level; colour is what is left after the paper's
+                // own tint is subtracted. Paper then has no colour left and goes white, while a yellow highlighter
+                // or a red pen keeps the colour it has that the paper does not - however faint it is.
                 val lum = (r * 77 + g * 150 + b * 29) shr 8
                 val lifted = lift(lum, paperLum, local)
-                // A pixel that is paper goes neutral white; anything below its paper keeps its own colour, so a
-                // red pen and a yellow highlighter stay themselves while cream paper loses its tint.
-                val keepColour = if (lum.toFloat() / paperLum >= HI) 0f else 1f
-                val nr = (lifted + ((r - lum) * keepColour).toInt()).coerceIn(0, 255)
-                val ng = (lifted + ((g - lum) * keepColour).toInt()).coerceIn(0, 255)
-                val nb = (lifted + ((b - lum) * keepColour).toInt()).coerceIn(0, 255)
+                val pLum = (pr * 77 + pg * 150 + pb * 29) shr 8
+                val dr = r - lum
+                val dg = g - lum
+                val db = b - lum
+                val pr2 = pr - pLum
+                val pg2 = pg - pLum
+                val pb2 = pb - pLum
+                val excess = kotlin.math.abs(dr - pr2) + kotlin.math.abs(dg - pg2) + kotlin.math.abs(db - pb2)
+                // Below this the pixel is the paper's own tint; above it, it is a mark with its own colour.
+                val keep = if (excess > COLOUR_EXCESS) 1f else 0f
+                val nr = (lifted + ((dr - pr2) * keep).toInt()).coerceIn(0, 255)
+                val ng = (lifted + ((dg - pg2) * keep).toInt()).coerceIn(0, 255)
+                val nb = (lifted + ((db - pb2) * keep).toInt()).coerceIn(0, 255)
                 argb[i] = (0xFF shl 24) or (nr shl 16) or (ng shl 8) or nb
             }
         }

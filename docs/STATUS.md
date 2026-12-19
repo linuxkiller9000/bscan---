@@ -1376,3 +1376,30 @@ Three changes, each with the render checked afterwards:
 Still visible and not fixed: colour speckle in the deepest shadow between the pages, where the camera's chroma noise
 is as large as the signal. A desaturation step for near-neutral dark pixels is the obvious next attempt. And this is
 one photo: the constants are tuned to it, so the comparison needs more pages before anything is called default.
+
+## Clean paper on a cropped page, and what the pale marks taught (not released)
+
+The earlier comparison was the whole uncropped spread, which is not an input the app renders: the desk and the
+facing page were inside the frame, and the paper estimate was being asked to reason about them. Redone on one page.
+
+Crop: rectangular, not perspective, because Robolectric's Matrix refuses `setPolyToPoly` with "Degenerate crop" even
+on a good quad. So the filter runs on exactly what the app would hand it - a bitmap of one page - and the
+corner-to-corner mapping is the one step that is skipped. Said plainly, not presented as the full pipeline.
+
+On that page: mean brightness 140 -> 215, ink pixels 91,671 -> 91,594 (99.9% kept), print and tables crisp, question
+numbers intact. The ghost texture Main saw is mostly gone once the non-page content is out of the crop; what is left
+at the right edge is the facing page's own print, which was inside my rectangular crop.
+
+Two real defects came out of doing it properly:
+
+1. Faint coloured marks were being erased. A pale highlighter and a faint red pen on that page both came back neutral
+   grey: (245,245,245) and (255,255,255) where the marks had been. Cause: colour was kept only for pixels below the
+   paper level, so a bright pale mark was treated as paper. Now a pixel keeps its colour when it has more colour than
+   its own paper does - the paper's tint is subtracted and whatever is left above a threshold is the mark's colour.
+   The same page now keeps the highlighter at (255,255,99) and the pen at (171,31,33).
+2. The test was drawing nothing at one point: `drawLine` with a stroke paint does not reach the bitmap under
+   Robolectric's native canvas, so the "faint red pen" case was silently testing a blank area. It is a thin filled
+   bar now. A test that draws nothing proves nothing.
+
+Still not default, still not released. One page is not enough to tune the constants on, and the honest next step is
+the same comparison on the other seven photos.
