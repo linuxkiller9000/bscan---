@@ -1445,3 +1445,14 @@ capability and give the person nothing for it, and the README's "declares no INT
 false in the meantime. The permission, the updater UI, the downloader, the signer check and the manifest/README
 updates land together in one release, and `ManifestPermissionsTest` changes in the same commit so it asserts exactly
 that set: CAMERA plus INTERNET, still no storage permission.
+
+## Crop mode on a 360dp phone, rendered from the real screen (commit cca6a8e, proven now)
+
+The 210dp cap on the controls column is proven, not assumed. `EditorCropLayoutTest` builds the app's own container,
+puts a page in the real database, opens the real `EditorScreen` with the real view model in crop mode at 360x720, and
+captures it (`shots/editor-crop-360dp.png`). In that render the page fills most of the screen - roughly 600dp of the
+~640dp between the toolbar and the controls - with the four corner handles fully on screen and the controls (hint,
+Detect edges, Reset corners, Save, Cancel) below them. In his screenshot the page had about half the screen.
+
+The toolbar in the same shot reads "Edit page" in full with Cut and Save beside it, which is the other thing he saw
+crushed.
