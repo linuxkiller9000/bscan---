@@ -1495,3 +1495,23 @@ the page filling the screen.
 
 Still open, and it stays on the list until there is evidence: the guessed crop taking the whole open book instead of
 one page. Nothing has been done to the detector for that yet.
+
+## Delta feasibility, measured between two published APKs
+
+No delta tool exists in this environment: no `bsdiff`, `bspatch`, `xdelta3`, `rdiff`, `zstd`, and no `bsdiff4`
+module. So the delta has to be built rather than called, and the first question is whether there is anything to
+build on. Measured directly between the two published APKs (v0.6.1, 89,674,169 B and v0.6.2, 89,697,261 B):
+
+- 64 KB blocks, aligned: **0 of 1368 identical**. One shifted zip entry breaks every aligned block, so a naive
+  block diff would be useless and would produce a "patch" as big as the APK.
+- 4 KB blocks, aligned: 19,721 of 21,898 identical (90.1%).
+- 1 KB blocks, aligned: 78,886 of 87,594 identical (90.1%).
+
+So the content is overwhelmingly the same and only the alignment moves: about 90% of the bytes are shared at 4 KB.
+That is what a rolling-hash (rsync-style) delta is for, and it means a real patch is plausible at roughly a tenth of
+the APK rather than nothing.
+
+The plan this implies, for the next session: generate the patch offline with a rolling-hash differ written here (no
+dependency available), reconstruct the newer APK from the exact published base, and require the result to be
+byte-identical to the published APK by SHA-256 before anything else is built on it. Then port the applier to Kotlin,
+keeping the existing SHA-256 and signer gates after reconstruction, with the full APK still an explicit choice.
