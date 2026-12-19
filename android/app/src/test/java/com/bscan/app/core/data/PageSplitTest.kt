@@ -8,6 +8,7 @@ import com.bscan.app.core.data.db.ProjectEntity
 import com.bscan.app.core.data.repository.LocalProjectRepository
 import com.bscan.app.core.data.search.SearchText
 import com.bscan.app.core.data.storage.AppFileManager
+import com.bscan.app.core.data.repository.SplitSnapshot
 import com.bscan.app.processing.Quad
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -137,7 +138,9 @@ class PageSplitTest {
             assertTrue("undo failed: ${result.exceptionOrNull()}", result.isSuccess)
             val page = db.projectDao().getPage("a")!!
             assertEquals(Quad.FULL.serialize(), page.cropQuad)
-            assertEquals("whole page, corrected by him", page.ocrText)
+            // The engine text and his correction come back in their own columns, as they were.
+            assertEquals("whole page engine text", page.ocrText)
+            assertEquals("whole page, corrected by him", page.editedText)
             assertNull(db.projectDao().getPage(newId))
             // The page that was pushed down comes back up.
             assertEquals(1, db.projectDao().getPage("b")!!.pageOrder)
@@ -158,6 +161,63 @@ class PageSplitTest {
                 assertNull(page.ocrPreviousText)
                 assertNull(page.searchText)
             }
+        }
+    }
+
+    @Test
+    fun aReReadOfAHalfCannotTakeTheOnlyCopyOfHisWholePageCorrection() {
+        val newId = split()
+        runBlocking {
+            // A re-read of the left half: this is the write that recycles ocr_previous_text.
+            db.projectDao().updateOcr("a", "new engine text for the left half", "ar", 88, null)
+            val left = db.projectDao().getPage("a")!!
+            // ocr_previous_text was null (there was nothing before), which is exactly why the rollback copy
+            // cannot live there: his correction has to still be in the snapshot.
+            val snapshot = SplitSnapshot.decode(left.splitSnapshot)
+            assertNotNull("the rollback snapshot was lost by a re-read", snapshot)
+            assertEquals("whole page, corrected by him", snapshot!!.editedText)
+            assertEquals("whole page engine text", snapshot.ocrText)
+        }
+    }
+
+    @Test
+    fun undoPutsBackHisCorrectionAndHisPerLineEditsNotJustTheEngineText() {
+        // He had corrected the page line by line before cutting it, so the cut has to carry that with it.
+        val lines = "{\"lines\":[{\"text\":\"line one\"}]}"
+        runBlocking { db.projectDao().updateEditedLines("a", lines, "whole page, corrected by him") }
+        val newId = split()
+        runBlocking {
+            assertTrue(repo.undoSplit("a", newId, null).isSuccess)
+            val page = db.projectDao().getPage("a")!!
+            assertEquals("whole page engine text", page.ocrText)
+            assertEquals("whole page, corrected by him", page.editedText)
+            assertEquals(lines, page.editedLines)
+            assertNull(page.splitSnapshot)
+        }
+    }
+
+    @Test
+    fun undoIsRefusedWhenAHalfHasBeenReadSinceTheCut() {
+        val newId = split()
+        runBlocking {
+            db.projectDao().updateOcr(newId, "the right half, read", "en", 90, null)
+            val result = repo.undoSplit("a", newId, null)
+            assertTrue("undo should refuse after a re-read", result.isFailure)
+            // Refused means nothing was thrown away: both halves and the new text are still there.
+            assertNotNull(db.projectDao().getPage(newId))
+            assertEquals("the right half, read", db.projectDao().getPage(newId)!!.ocrText)
+            assertEquals(3, db.projectDao().getPages("p1").size)
+        }
+    }
+
+    @Test
+    fun deletingOneHalfKeepsThePhotoTheOtherHalfStillNeeds() {
+        val file = java.io.File.createTempFile("bscan-split-", ".jpg").apply { writeBytes(ByteArray(32)) }
+        runBlocking {
+            db.projectDao().replaceOriginal("a", file.absolutePath, null, 100, 140, 32, "image/jpeg")
+            val newId = split()
+            repo.deletePage(newId)
+            assertTrue("deleting one half deleted the shared original", file.exists())
         }
     }
 }

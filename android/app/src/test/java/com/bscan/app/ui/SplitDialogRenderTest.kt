@@ -1,6 +1,7 @@
 package com.bscan.app.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -57,6 +58,29 @@ class SplitDialogRenderTest {
         val out = File("/downloads/shots/split-dialog-360dp.png")
         out.parentFile?.mkdirs()
         // The dialog lives in its own window, so the frame has two roots; capture the dialog itself.
+        rule.onNode(isDialog()).captureRoboImage(out.absolutePath)
+        println("wrote " + out.absolutePath)
+    }
+
+    /**
+     * The same dialog over one of his real spread photos, so the cut line is judged on a page rather than on a
+     * synthetic one. Skips unless -Dsplit.photo points at a photo, which stays out of the repository.
+     */
+    @Test
+    fun theCutLineOnARealSpreadPhoto() {
+        val path = System.getProperty("split.photo")
+        org.junit.Assume.assumeTrue("no -Dsplit.photo", path != null && File(path).isFile)
+        val photo = BitmapFactory.decodeFile(path)
+        org.junit.Assume.assumeTrue("photo could not be decoded", photo != null)
+        rule.setContent {
+            BscanTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SplitDialog(cutAt = 0.78f, preview = photo, onCutChange = {}, onConfirm = {}, onDismiss = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+        val out = File("/downloads/shots/split-dialog-real-spread.png")
         rule.onNode(isDialog()).captureRoboImage(out.absolutePath)
         println("wrote " + out.absolutePath)
     }

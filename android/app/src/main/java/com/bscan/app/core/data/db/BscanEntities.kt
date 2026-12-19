@@ -82,6 +82,13 @@ data class PageEntity(
      * The text a search matches against: [editedText] when he corrected the page, otherwise [ocrText], with
      * the Arabic marks and the case stripped. Kept in step by the repository on every write.
      */
+    /**
+     * A rollback snapshot taken when this page was cut in two: the crop and the text it had as a whole page.
+     * Deliberately separate from `ocr_previous_text`, which a re-read recycles - the whole-page correction must
+     * survive a re-read of the halves, or the only copy of it would be gone.
+     */
+    @ColumnInfo(name = "split_snapshot")
+    val splitSnapshot: String? = null,
     @ColumnInfo(name = "search_text")
     val searchText: String? = null,
     /** Mean character confidence of the last OCR run, 0-100. Null when the engine gave none. */

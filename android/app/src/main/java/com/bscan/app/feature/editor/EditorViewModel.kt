@@ -41,6 +41,9 @@ data class EditorUiState(
 
 private const val UNDO_DEPTH = 8
 
+/** Long edge of a library thumbnail: big enough to read the page shape, small enough to load a shelf of them. */
+private const val THUMBNAIL_EDGE = 320
+
 class EditorViewModel(
     private val projectId: String,
     private val pageId: String,
@@ -84,6 +87,22 @@ class EditorViewModel(
             rerender()
         } catch (t: Throwable) {
             _state.update { it.copy(loading = false, message = t.localizedMessage ?: t.toString()) }
+        }
+    }
+
+    /**
+     * Each half of a cut shows its own crop in the library, not the whole photo it came from. The thumbnail is
+     * rendered from the page as it now stands, so the two halves look like the two pages they are.
+     */
+    private suspend fun refreshHalfThumbnails(newPageId: String?) {
+        val ids = listOfNotNull(pageId, newPageId)
+        runCatching {
+            val project = container.projectRepository.observeProject(projectId).first() ?: return
+            for (page in project.pages.filter { it.id in ids }) {
+                val bitmap = container.pageRenderer.render(page.originalFilePath, page.edits, THUMBNAIL_EDGE)
+                val file = container.fileManager.writeThumbnail(page.projectId, page.id, bitmap)
+                container.projectRepository.updatePageThumbnail(page.id, file)
+            }
         }
     }
 
@@ -233,7 +252,10 @@ class EditorViewModel(
                 )
             }
             // Stay where he is and show the half he is now on, so the cut is undoable from here.
-            if (cut) loadPage()
+            if (cut) {
+                loadPage()
+                refreshHalfThumbnails(newPageId = result.getOrNull())
+            }
         }
     }
 

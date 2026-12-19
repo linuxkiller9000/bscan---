@@ -1891,3 +1891,34 @@ after the line fix. The logic half of the suite passes.
 
 Still to do on this feature: each half's *thumbnail* is still the whole photo's until the page is re-rendered. That
 needs the renderer in the split path, and it is the next step here.
+
+## Split and undo, checked against the ways it could lose his work (unreleased)
+
+Main asked four specific questions before any release. Each one turned out to be a real hole, and each is closed.
+
+**A re-read of a half would have destroyed the only copy of his whole-page correction.** `ocr_previous_text` is
+recycled by every re-read (`updateOcr` sets it to the old `ocr_text`), so a half that got read would overwrite the
+correction the split had parked there. The rollback copy now lives in its own column, `split_snapshot`
+(schema v8, `MIGRATION_7_8`), holding the pre-cut crop, engine text, corrected text and per-line edits, each part
+Base64 so any text survives. Tested: after a re-read of a half, the snapshot still decodes to his correction.
+
+**Undo restored the engine text only.** It now restores the engine text, his correction and his per-line edits, each
+into its own column, and clears the snapshot. Tested with a page that had per-line edits before it was cut.
+
+**Deleting one half would have deleted the other half's photo.** Both halves point at the same original file, and
+`deletePage` deleted that path unconditionally. It now checks whether another page still uses the file
+(`countPagesUsingFile`) and leaves it alone when one does. Tested with a real file on disk: delete one half, the
+file is still there.
+
+**Undo could silently discard work done after the cut.** It now refuses when either half has been read or corrected
+since the split, and says so. Tested: after a re-read of the right half, undo fails, both halves remain, and the new
+text is untouched.
+
+Thumbnails: after a cut, each half's thumbnail is rendered from its own crop (`PageRenderer.render` at 320 px) and
+written with the page. This is the one piece with no test - it runs a real bitmap through the renderer, which needs a
+device or an instrumented test - so it is recorded here as implemented but unverified.
+
+Real spread: `split-dialog-real-spread.png` renders the dialog over `image-73e40367.jpg` at 78%. The line lands in the
+gutter, between the target page and the facing page, which is what the feature is for.
+
+Suite: 292 tests, 0 failures, on the logic half.

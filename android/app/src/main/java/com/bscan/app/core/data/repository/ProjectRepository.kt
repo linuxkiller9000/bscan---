@@ -416,6 +416,17 @@ class LocalProjectRepository(
                 editedLines = null,
                 searchText = null,
             )
+            // The rollback copy lives in its own column: ocr_previous_text is recycled by the next re-read, and
+            // that would take the only copy of his whole-page correction with it.
+            projectDao.setSplitSnapshot(
+                pageId,
+                SplitSnapshot(
+                    cropQuad = page.cropQuad,
+                    ocrText = page.ocrText,
+                    editedText = page.editedText,
+                    editedLines = page.editedLines,
+                ).encode(),
+            )
             val newId = java.util.UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
             projectDao.insertPages(
@@ -438,6 +449,13 @@ class LocalProjectRepository(
             runCatching {
                 val left = projectDao.getPage(leftPageId) ?: error("page not found")
                 val right = projectDao.getPage(rightPageId)
+                // Undo is only safe while neither half has been worked on since the cut. Reading or correcting
+                // either half and then undoing would throw that work away without asking.
+                val snapshot = SplitSnapshot.decode(left.splitSnapshot)
+                val leftTouched = left.ocrText != null || left.editedText != null
+                val rightTouched = right != null && (right.ocrText != null || right.editedText != null)
+                if (leftTouched || rightTouched) error("one of the halves has been read or corrected since the cut")
+                if (snapshot == null && previousCropQuad == null) error("nothing to undo")
                 if (right != null) {
                     // Everything after the right-hand page moves back up one, then the page itself goes.
                     projectDao.getPages(left.projectId)
@@ -447,10 +465,21 @@ class LocalProjectRepository(
                 }
                 projectDao.updateEdits(
                     leftPageId, left.rotationDegrees, left.filter, left.brightness, left.contrast,
-                    previousCropQuad ?: Quad.FULL.serialize(), left.aiDewarp,
+                    snapshot?.cropQuad ?: previousCropQuad ?: Quad.FULL.serialize(), left.aiDewarp,
                 )
-                // The text that was set aside for the halves belongs to the whole page again.
-                projectDao.restorePreviousOcr(leftPageId)
+                // The whole-page text comes back exactly as it was, corrections and per-line edits included.
+                projectDao.updateTextColumns(
+                    leftPageId,
+                    ocrText = snapshot?.ocrText,
+                    ocrLanguage = left.ocrLanguage,
+                    ocrConfidence = left.ocrConfidence,
+                    ocrPreviousText = left.ocrPreviousText,
+                    ocrLines = left.ocrLines,
+                    editedText = snapshot?.editedText,
+                    editedLines = snapshot?.editedLines,
+                    searchText = null,
+                )
+                projectDao.setSplitSnapshot(leftPageId, null)
                 refreshSearchText(leftPageId)
                 projectDao.touchProject(left.projectId, System.currentTimeMillis())
             }
@@ -508,7 +537,9 @@ class LocalProjectRepository(
     override suspend fun deletePage(pageId: String) {
         val page = projectDao.getPage(pageId) ?: return
         projectDao.deletePage(pageId)
-        fileManager.deletePageFiles(page.originalFilePath, page.thumbnailFilePath)
+        // Two halves of a cut share one photo. Deleting one must not take the other's original with it.
+        val shared = projectDao.countPagesUsingFile(page.originalFilePath, pageId) > 0
+        fileManager.deletePageFiles(if (shared) null else page.originalFilePath, page.thumbnailFilePath)
         projectDao.reorder(page.projectId, projectDao.getPages(page.projectId).map { it.id }, System.currentTimeMillis())
     }
 

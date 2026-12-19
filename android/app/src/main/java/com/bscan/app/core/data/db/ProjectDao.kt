@@ -126,6 +126,13 @@ interface ProjectDao {
     @Query("UPDATE pages SET edited_lines = :lines, edited_text = :text WHERE id = :pageId")
     suspend fun updateEditedLines(pageId: String, lines: String?, text: String?)
 
+    @Query("UPDATE pages SET split_snapshot = :snapshot WHERE id = :pageId")
+    suspend fun setSplitSnapshot(pageId: String, snapshot: String?)
+
+    /** How many pages still point at this photo: a cut leaves two pages sharing one file. */
+    @Query("SELECT COUNT(*) FROM pages WHERE original_file_path = :path AND id != :exceptPageId")
+    suspend fun countPagesUsingFile(path: String, exceptPageId: String): Int
+
     @Query("UPDATE pages SET thumbnail_file_path = :path WHERE id = :pageId")
     suspend fun updateThumbnail(pageId: String, path: String?)
 
