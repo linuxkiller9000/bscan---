@@ -215,6 +215,17 @@ object BscanIcons {
         }
     }
 
+    val Refresh: ImageVector by lazy {
+        strokeIcon("Refresh") {
+            moveTo(20f, 12f)
+            curveTo(20f, 16.42f, 16.42f, 20f, 12f, 20f)
+            curveTo(7.58f, 20f, 4f, 16.42f, 4f, 12f)
+            curveTo(4f, 7.58f, 7.58f, 4f, 12f, 4f)
+            curveTo(15.0f, 4f, 17.5f, 5.6f, 19f, 7.7f)
+            moveTo(19f, 3.5f); verticalLineTo(8f); horizontalLineTo(14.5f)
+        }
+    }
+
     private fun strokeIcon(
         name: String,
         build: PathBuilder.() -> Unit,

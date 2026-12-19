@@ -299,4 +299,16 @@
     <string name="edit_action_cut">Cut</string>
     <string name="edit_action_save">Save</string>
     <string name="edit_filter_clean">Clean paper</string>
+    <string name="settings_update_note">Check for a new build. The app only goes online for this, when you press it: scanning, reading, search and export never leave the phone.</string>
+    <string name="settings_update_installed">Installed: %1$s</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_available">Version %1$s is available, %2$s to download.</string>
+    <string name="settings_update_download">Download</string>
+    <string name="settings_update_progress">Downloading %1$s of %2$s</string>
+    <string name="settings_update_ready">Downloaded and checked. Android will ask you to confirm the install.</string>
+    <string name="settings_update_install">Install</string>
+    <string name="settings_update_none">You are on the newest build.</string>
+    <string name="settings_update_failed">Could not check or download the update. Nothing was installed.</string>
+    <string name="settings_section_updates">Updates</string>
 </resources>

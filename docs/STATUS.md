@@ -1456,3 +1456,32 @@ Detect edges, Reset corners, Save, Cancel) below them. In his screenshot the pag
 
 The toolbar in the same shot reads "Edit page" in full with Cut and Save beside it, which is the other thing he saw
 crushed.
+
+## The manual updater (v0.6.2)
+
+Main approved the INTERNET permission for a user-initiated update check. It is in, with the app's offline promise
+narrowed honestly rather than quietly: `ManifestPermissionsTest` now asserts exactly CAMERA plus INTERNET and still
+no storage permission, and a second test fails the build if any source file other than `UpdateClient.kt` opens a
+connection - so the permission cannot acquire a second purpose by accident.
+
+How it works, in the order the person sees it:
+1. Settings has an Updates block. Nothing happens until "Check for updates" is pressed.
+2. That fetches `docs/update.json` from the repository (five fields: version code, version name, URL, size, SHA-256).
+   The parser refuses anything malformed, any non-HTTPS URL and any checksum that is not 64 hex characters, and
+   returns null rather than throwing. It reads the fields with patterns instead of `org.json`, which is an Android
+   stub that returns nothing in a JVM unit test.
+3. If the published build is newer, the screen shows its version and its download size before anything is fetched.
+4. "Download" fetches the APK, reporting progress, and checks it against the published SHA-256. A mismatch deletes
+   the file.
+5. The downloaded APK must then pass `ApkSigner.matchesInstalled`: same package name, and a signing certificate
+   identical to the installed app's. A checksum proves the bytes are intact, not that they came from us, so this is
+   a separate gate and it runs before the installer is offered.
+6. Only then does "Install" hand a FileProvider URI to Android's own installer. The app cannot install anything by
+   itself and the system still asks.
+
+Measured: the manifest parser and the signer comparison have unit tests (valid file, HTTP refused, short checksum
+refused, nonsense refused; digest stability, different certificate, empty signer set). `lintVitalRelease` clean.
+
+Not in this build, and next: the delta path (this downloads the whole APK, with its size shown first), and a rendered
+screenshot of the Updates block - neither has been done, and the whole update flow has never run against the real
+repository from a phone.

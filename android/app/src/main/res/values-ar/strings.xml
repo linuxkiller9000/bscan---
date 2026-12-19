@@ -310,4 +310,16 @@
     <string name="edit_action_cut">قص</string>
     <string name="edit_action_save">حفظ</string>
     <string name="edit_filter_clean">ورق نظيف</string>
+    <string name="settings_update_note">يتحقق من وجود إصدار جديد. لا يتصل التطبيق بالشبكة إلا لهذا وعندما تضغطه: التصوير والقراءة والبحث والتصدير لا تخرج من الهاتف أبدًا.</string>
+    <string name="settings_update_installed">المثبَّت: %1$s</string>
+    <string name="settings_update_check">التحقق من التحديثات</string>
+    <string name="settings_update_checking">جارٍ التحقق…</string>
+    <string name="settings_update_available">الإصدار %1$s متاح، وحجم التنزيل %2$s.</string>
+    <string name="settings_update_download">تنزيل</string>
+    <string name="settings_update_progress">جارٍ تنزيل %1$s من %2$s</string>
+    <string name="settings_update_ready">تم التنزيل والتحقق. سيسألك أندرويد لتأكيد التثبيت.</string>
+    <string name="settings_update_install">تثبيت</string>
+    <string name="settings_update_none">أنت على أحدث إصدار.</string>
+    <string name="settings_update_failed">تعذّر التحقق من التحديث أو تنزيله. لم يُثبَّت شيء.</string>
+    <string name="settings_section_updates">التحديثات</string>
 </resources>

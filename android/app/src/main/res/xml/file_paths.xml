@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="exports" path="exports/" />
+    <!-- A downloaded update, handed to Android's installer. Cache, so a failed install leaves nothing behind. -->
+    <cache-path name="updates" path="updates/" />
 </paths>

@@ -22,13 +22,25 @@ class ManifestPermissionsTest {
         Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }.toList()
 
     @Test
-    fun `the app asks for the camera and nothing else`() {
-        assertEquals(listOf("android.permission.CAMERA"), permissions)
+    fun `the app asks for the camera and the network, and nothing else`() {
+        // INTERNET exists for one thing: the update check the person presses by hand. Every scanning, OCR, search
+        // and export feature stays offline, and nothing else in the app may open a socket.
+        assertEquals(
+            listOf("android.permission.CAMERA", "android.permission.INTERNET"),
+            permissions,
+        )
     }
 
     @Test
-    fun `no network permission`() {
-        assertFalse(manifest.contains("android.permission.INTERNET"))
+    fun `the network permission is only there for the update check`() {
+        // A guard against the permission quietly acquiring a second purpose: the only source file allowed to open
+        // a connection is the updater.
+        val offenders = java.io.File("src/main/java").walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.readText().contains("HttpURLConnection") || it.readText().contains("URL(") }
+            .map { it.name }
+            .toList()
+        assertEquals(listOf("UpdateClient.kt"), offenders)
     }
 
     @Test

@@ -377,6 +377,36 @@ fun SettingsScreen(
             }
         }
 
+        item(key = "update_section") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(
+                    title = stringResource(R.string.settings_section_updates),
+                    icon = BscanIcons.Refresh,
+                )
+                val updateVm: com.bscan.app.feature.update.UpdateViewModel =
+                    androidx.lifecycle.viewmodel.compose.viewModel(
+                        factory = object : androidx.lifecycle.ViewModelProvider.Factory {
+                            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                                @Suppress("UNCHECKED_CAST")
+                                return com.bscan.app.feature.update.UpdateViewModel(
+                                    cacheDir = context.cacheDir,
+                                    signerMatches = { apk ->
+                                        com.bscan.app.feature.update.ApkSigner.matchesInstalled(context, apk)
+                                    },
+                                ) as T
+                            }
+                        },
+                    )
+                val updateState by updateVm.state.collectAsStateWithLifecycle()
+                com.bscan.app.feature.update.UpdateSection(
+                    state = updateState,
+                    onCheck = updateVm::check,
+                    onDownload = updateVm::download,
+                    onDismiss = updateVm::dismissError,
+                )
+            }
+        }
+
         // The one thing he needs when something goes wrong: a text he can paste into a chat. Versions, counts,
         // the last crash and the last timings, and nothing personal.
         item(key = "support_section") {
