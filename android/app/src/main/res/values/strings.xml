@@ -298,6 +298,11 @@
         <item quantity="one">%1$d page will be read when you open the text</item>
         <item quantity="other">%1$d pages will be read when you open the text</item>
     </plurals>
+    <string name="split_recovery_title">A page here was cut in two</string>
+    <string name="split_recovery_undo_note">Nothing has changed since the cut, so the two halves can be put back together as one page.</string>
+    <string name="split_recovery_blocked">One of the halves has changed since the cut, so they are left as they are. What changed: %1$s.</string>
+    <string name="split_recovery_undo">Put the page back together</string>
+    <string name="split_recovery_copy">Copy the text from before the cut</string>
     <string name="edit_undo_cut">Undo the cut</string>
     <string name="edit_action_cut">Cut</string>
     <string name="edit_action_save">Save</string>

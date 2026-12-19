@@ -101,6 +101,15 @@ interface ProjectRepository {
     /** Puts a page back together after a cut: deletes the right-hand page and restores the left one. */
     suspend fun undoSplit(leftPageId: String, rightPageId: String, previousCropQuad: String?): Result<Unit>
 
+    /**
+     * Whether a page that was cut in two can still be put back together, and what the pre-cut text was.
+     *
+     * Reachable from outside the editor, so a cut can be undone after the app has been closed and reopened. When
+     * undo is not safe, [blockedReason] says why in words the screen can show, and the text can still be recovered
+     * or copied on its own.
+     */
+    suspend fun splitRecovery(pageId: String): SplitRecovery?
+
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
     suspend fun movePage(projectId: String, pageId: String, delta: Int)
@@ -115,6 +124,18 @@ interface ProjectRepository {
  * (unreadable or cloud-only files, revoked permissions); those must not cost the whole import.
  */
 data class ImportSummary(val imported: Int, val skipped: Int = 0, val projectId: String? = null)
+
+/**
+ * What is left to recover after a page was cut in two: whether the cut can be undone, why not when it cannot, and
+ * the whole-page text either way, so the words are never stranded behind a blocked undo.
+ */
+data class SplitRecovery(
+    val leftPageId: String,
+    val rightPageId: String?,
+    val canUndo: Boolean,
+    val blockedReason: String?,
+    val preCutText: String?,
+)
 
 /** Where a finished capture landed: the project it belongs to and the page itself. */
 data class AddedPage(val projectId: String, val pageId: String)
@@ -463,20 +484,8 @@ class LocalProjectRepository(
                 // Anything he did to either half since the cut makes undo unsafe: a re-read, a correction, a
                 // crop or preset change, or moving a page around. Undo puts the page back together, so it has to
                 // refuse rather than quietly discard that work.
-                val touched = buildList {
-                    if (left.ocrText != null || left.editedText != null) add("read or corrected")
-                    if (right != null && (right.ocrText != null || right.editedText != null)) add("the right half was read or corrected")
-                    if (right != null && right.pageOrder != left.pageOrder + 1) add("the pages were reordered")
-                    val original = Quad.parse(snapshot?.cropQuad)
-                    if (original != null && snapshot != null) {
-                        val (expectedLeft, expectedRight) = original.splitVertically(snapshot.atFraction)
-                        if (!sameQuad(Quad.parse(left.cropQuad), expectedLeft)) {
-                            add("the left half was re-cropped (${left.cropQuad} vs ${expectedLeft.serialize()})")
-                        }
-                        if (right != null && !sameQuad(Quad.parse(right.cropQuad), expectedRight)) add("the right half was re-cropped")
-                    }
-                }
-                if (touched.isNotEmpty()) error("changed since the cut: " + touched.joinToString(", "))
+                val blockers = undoBlockers(left, right, snapshot)
+                if (blockers.isNotEmpty()) error("changed since the cut: " + blockers.joinToString(", "))
                 if (right != null) {
                     // Everything after the right-hand page moves back up one, then the page itself goes.
                     projectDao.getPages(left.projectId)
@@ -562,6 +571,37 @@ class LocalProjectRepository(
         val shared = projectDao.countPagesUsingFile(page.originalFilePath, pageId) > 0
         fileManager.deletePageFiles(if (shared) null else page.originalFilePath, page.thumbnailFilePath)
         projectDao.reorder(page.projectId, projectDao.getPages(page.projectId).map { it.id }, System.currentTimeMillis())
+    }
+
+    /**
+     * Everything that makes an undo unsafe, in words. Shared by the undo itself and by the recovery the screen
+     * offers, so the reason shown and the reason enforced can never drift apart.
+     */
+    private fun undoBlockers(left: PageEntity, right: PageEntity?, snapshot: SplitSnapshot?): List<String> = buildList {
+        if (left.ocrText != null || left.editedText != null) add("this half was read or corrected")
+        if (right != null && (right.ocrText != null || right.editedText != null)) add("the right half was read or corrected")
+        if (right != null && right.pageOrder != left.pageOrder + 1) add("the pages were reordered")
+        val original = Quad.parse(snapshot?.cropQuad)
+        if (original != null && snapshot != null) {
+            val (expectedLeft, expectedRight) = original.splitVertically(snapshot.atFraction)
+            if (!sameQuad(Quad.parse(left.cropQuad), expectedLeft)) add("this half was re-cropped")
+            if (right != null && !sameQuad(Quad.parse(right.cropQuad), expectedRight)) add("the right half was re-cropped")
+        }
+    }
+
+    override suspend fun splitRecovery(pageId: String): SplitRecovery? = withContext(Dispatchers.IO) {
+        val left = projectDao.getPage(pageId) ?: return@withContext null
+        val snapshot = SplitSnapshot.decode(left.splitSnapshot) ?: return@withContext null
+        val right = projectDao.getPages(left.projectId)
+            .firstOrNull { it.id != left.id && it.originalFilePath == left.originalFilePath && it.pageOrder == left.pageOrder + 1 }
+        val blockers = undoBlockers(left, right, snapshot)
+        SplitRecovery(
+            leftPageId = left.id,
+            rightPageId = right?.id,
+            canUndo = blockers.isEmpty() && right != null,
+            blockedReason = blockers.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            preCutText = snapshot.editedText ?: snapshot.ocrText,
+        )
     }
 
     /**

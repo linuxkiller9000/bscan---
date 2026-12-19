@@ -103,6 +103,8 @@ fun ImportedPreviewScreen(
     )
 
     val project = uiState.project
+    // Re-checked whenever the set of pages changes, including on a fresh launch after the app was closed.
+    androidx.compose.runtime.LaunchedEffect(project?.pages?.map { it.id }) { viewModel.refreshSplitRecovery() }
     val currentPage: ScanPage? = project?.pages?.getOrNull(uiState.selectedPageIndex)
 
     moveTarget?.let { page ->
@@ -300,6 +302,21 @@ fun ImportedPreviewScreen(
                                 }
                             }
                         }
+                    }
+
+                    // A page that was cut in two can be put back from here, long after the editor was closed.
+                    uiState.splitRecovery?.let { recovery ->
+                        SplitRecoveryCard(
+                            recovery = recovery,
+                            onUndo = { viewModel.undoSplit() },
+                            onCopyText = {
+                                val text = viewModel.preCutText()
+                                if (!text.isNullOrBlank()) {
+                                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("BScan", text))
+                                }
+                            },
+                        )
                     }
 
                     BscanCard(modifier = Modifier.fillMaxWidth()) {
@@ -596,5 +613,53 @@ private fun RenderedPageImage(
             modifier = modifier,
         )
         else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) }
+    }
+}
+
+/**
+ * The way back from a cut once the editor is gone.
+ *
+ * When nothing has changed since the cut, it offers the full undo. When something has, it says what changed and
+ * offers only the text - the two halves are left exactly as they are.
+ */
+@Composable
+internal fun SplitRecoveryCard(
+    recovery: com.bscan.app.core.data.repository.SplitRecovery,
+    onUndo: () -> Unit,
+    onCopyText: () -> Unit,
+) {
+    BscanCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.split_recovery_title),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = if (recovery.canUndo) {
+                    stringResource(R.string.split_recovery_undo_note)
+                } else {
+                    stringResource(R.string.split_recovery_blocked, recovery.blockedReason.orEmpty())
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Stacked, not side by side: at 360dp the two long labels side by side squeezed the second one into
+            // a column one word wide.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (recovery.canUndo) {
+                    OutlinedButton(onClick = onUndo, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.split_recovery_undo))
+                    }
+                }
+                if (!recovery.preCutText.isNullOrBlank()) {
+                    OutlinedButton(onClick = onCopyText, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.split_recovery_copy))
+                    }
+                }
+            }
+        }
     }
 }

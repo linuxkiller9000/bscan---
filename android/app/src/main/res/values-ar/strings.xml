@@ -309,6 +309,11 @@
         <item quantity="many">ستُقرأ %1$d صفحة عند فتح النص</item>
         <item quantity="other">ستُقرأ %1$d صفحة عند فتح النص</item>
     </plurals>
+    <string name="split_recovery_title">هناك صفحة قُطعت إلى صفحتين</string>
+    <string name="split_recovery_undo_note">لم يتغيّر شيء بعد القطع، لذا يمكن إعادة النصفين صفحةً واحدة.</string>
+    <string name="split_recovery_blocked">تغيّر أحد النصفين بعد القطع، لذا يُتركان كما هما. ما تغيّر: %1$s.</string>
+    <string name="split_recovery_undo">أعد الصفحة كما كانت</string>
+    <string name="split_recovery_copy">انسخ النص قبل القطع</string>
     <string name="edit_undo_cut">تراجع عن القطع</string>
     <string name="edit_action_cut">قص</string>
     <string name="edit_action_save">حفظ</string>

@@ -15,6 +15,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** The slower-moving parts of the screen state, gathered so the flow type is explicit. */
+private data class ImportExtras(
+    val skipped: Int,
+    val done: Int,
+    val total: Int,
+    val recovery: com.bscan.app.core.data.repository.SplitRecovery?,
+)
+
 data class ImportedPreviewUiState(
     val project: ScanProject? = null,
     val selectedPageIndex: Int = 0,
@@ -22,6 +30,8 @@ data class ImportedPreviewUiState(
     val isLoading: Boolean = true,
     val isAddingPages: Boolean = false,
     val errorMessage: String? = null,
+    /** A page that was cut in two and can still be put back, or whose pre-cut text can still be copied. */
+    val splitRecovery: com.bscan.app.core.data.repository.SplitRecovery? = null,
     /** Selected images that could not be read; the rest of the selection still imported. */
     val skippedImages: Int = 0,
     /** Images handled so far and the total, while pages are being added. */
@@ -38,6 +48,7 @@ class ImportedPreviewViewModel(
     private val selectedPageIndex = MutableStateFlow(0)
     private val isAddingPages = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val splitRecovery = MutableStateFlow<com.bscan.app.core.data.repository.SplitRecovery?>(null)
     private val skippedImages = MutableStateFlow(0)
     private val importProgress = MutableStateFlow(0 to 0)
 
@@ -66,11 +77,39 @@ class ImportedPreviewViewModel(
         combine(skippedImages, importProgress) { skipped, progress -> skipped to progress },
     ) { base, extra ->
         base.copy(skippedImages = extra.first, importDone = extra.second.first, importTotal = extra.second.second)
+    }.combine(splitRecovery) { base, recovery ->
+        base.copy(splitRecovery = recovery)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ImportedPreviewUiState(isLoading = true),
     )
+
+    /**
+     * Looks for a page in this project that was cut in two and can still be put back. Called when the screen
+     * opens and after any change, so the recovery is offered after the app has been closed and reopened too.
+     */
+    fun refreshSplitRecovery() {
+        viewModelScope.launch {
+            val pages = uiState.value.project?.pages ?: return@launch
+            splitRecovery.value = pages.firstNotNullOfOrNull { projectRepository.splitRecovery(it.id) }
+        }
+    }
+
+    /** Puts the cut page back together. Only offered when nothing has been changed since the cut. */
+    fun undoSplit() {
+        val recovery = splitRecovery.value ?: return
+        val rightId = recovery.rightPageId ?: return
+        if (!recovery.canUndo) return
+        viewModelScope.launch {
+            projectRepository.undoSplit(recovery.leftPageId, rightId, null)
+            splitRecovery.value = null
+            refreshSplitRecovery()
+        }
+    }
+
+    /** The words the page had before it was cut, for copying out even when the undo is blocked. */
+    fun preCutText(): String? = splitRecovery.value?.preCutText
 
     fun selectPage(index: Int) {
         selectedPageIndex.value = index.coerceAtLeast(0)

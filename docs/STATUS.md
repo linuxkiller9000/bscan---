@@ -1976,3 +1976,33 @@ Two bugs found while doing that:
 - Both halves were called the same thing. The right half is now named "<left name> (right)".
 
 Suite: 301 tests, 0 failures, logic half.
+
+## Recovery after the editor is gone: two paths, both tested through a database reopen (unreleased)
+
+A cut could only be undone from the editor, so closing the app made it unreachable even though the backup was safe in
+the database. The page screen now offers the way back itself.
+
+`splitRecovery(pageId)` returns whether the cut can be undone, why not when it cannot, and the pre-cut text either
+way. The guard is one function (`undoBlockers`) shared by the undo and by the card, so the reason shown and the
+reason enforced cannot drift apart. The card sits above the page list and is refreshed whenever the set of pages
+changes, which includes a fresh launch.
+
+| state | what it offers |
+|---|---|
+| nothing changed since the cut | "Put the page back together", which restores the crop, the engine text, his correction and his per-line edits |
+| either half read, corrected, re-cropped or reordered | the reason in words, and "Copy the text from before the cut" - the two halves are left exactly as they are |
+
+Tested (`PageSplitRecoveryTest`, on a file-backed database that is closed and opened again between the cut and the
+recovery):
+- after a reopen, the cut is offered and the undo restores crop and correction;
+- after a reopen and a re-read of the right half, the undo is blocked, the reason names the right half, the pre-cut
+  text is still returned, and the refused undo leaves both halves and the new text untouched;
+- a page that was not cut offers no recovery.
+
+Rendered and looked at: `split-recovery-undoable.png` and `split-recovery-blocked.png`. The first version put the two
+long labels side by side and squeezed the second into a one-word column; they are stacked and full width now.
+
+Suite: 304 tests, 0 failures, logic half. `lintVitalRelease` passes.
+
+Not done, and the last honest gap in this feature: none of this has run on a phone. The card, the undo and the copy
+are all exercised in Robolectric and in the database, not on his device.
