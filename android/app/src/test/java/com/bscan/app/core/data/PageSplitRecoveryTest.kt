@@ -169,4 +169,22 @@ class PageSplitRecoveryTest {
         assertEquals("his correction", recovery!!.preCutText)
         assertFalse("there is no other half left to put back", recovery.canUndo)
     }
+
+    @Test
+    fun aHalfCutAgainDoesNotHandItsBackupToTheFarHalf() {
+        RuntimeEnvironment.getApplication().deleteDatabase(dbName)
+        open(); seed()
+        val rightId = split()
+        // Cut the left half again, then delete its right part. The far half of the first cut shares the same photo
+        // path, so a lookup by path alone would put this backup on the wrong page.
+        val innerRight = runBlocking { repo.splitPageInTwo("a", 0.5f).getOrThrow() }
+        runBlocking { repo.deletePage(innerRight) }
+
+        assertNull("the far half of the first cut must not inherit this backup", runBlocking { repo.splitRecovery(rightId) })
+        val farHalf = runBlocking { db.projectDao().getPage(rightId) }!!
+        assertNull(farHalf.splitSnapshot)
+        // The half that was left after the second cut keeps the backup it was given by that cut.
+        val survivor = runBlocking { repo.splitRecovery("a") }
+        assertNotNull(survivor)
+    }
 }

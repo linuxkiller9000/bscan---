@@ -426,6 +426,10 @@ class LocalProjectRepository(
                 editedText = null,
                 editedLines = null,
                 searchText = null,
+                // Cutting a half again: this page's own rollback copy belongs to the cut being replaced, and the
+                // right half below is a copy of this row - without this it would be born holding a backup for a cut
+                // it is not part of, and a later delete would hand that stale backup to the wrong page.
+                splitSnapshot = null,
             )
             projectDao.updateEdits(
                 pageId, cleared.rotationDegrees, cleared.filter, cleared.brightness, cleared.contrast,
@@ -574,8 +578,16 @@ class LocalProjectRepository(
         // If this page was one half of a cut, the rollback copy of the whole spread goes to the half that stays:
         // deleting the half that happens to hold it must not take his whole-page text with it.
         if (page.splitSnapshot != null) {
-            val sibling = projectDao.getPages(page.projectId)
-                .firstOrNull { it.id != pageId && it.originalFilePath == page.originalFilePath }
+            // The other half is the neighbouring page cut from the same photo, exactly as splitRecovery finds it -
+            // not just any page that shares the photo, since a half that was itself cut again, or a re-import of the
+            // same picture, shares the path without being this cut's other half.
+            val pages = projectDao.getPages(page.projectId)
+            val sibling = listOf(page.pageOrder + 1, page.pageOrder - 1)
+                .firstNotNullOfOrNull { order ->
+                    pages.firstOrNull {
+                        it.id != pageId && it.originalFilePath == page.originalFilePath && it.pageOrder == order
+                    }
+                }
             if (sibling != null) projectDao.setSplitSnapshot(sibling.id, page.splitSnapshot)
         }
         projectDao.deletePage(pageId)
