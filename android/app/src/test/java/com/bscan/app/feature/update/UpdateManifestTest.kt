@@ -68,4 +68,46 @@ class UpdateManifestTest {
         assertNull(UpdateManifest.parse("{}"))
         assertNull(UpdateManifest.parse("""{"versionCode":0,"versionName":"","apkUrl":"","apkBytes":0,"sha256":""}"""))
     }
+
+    private val twoBases = good.trimEnd().removeSuffix("}") + """
+        ,"patches":[
+           {"fromVersionCode":61,"fromSha256":"${"b".repeat(64)}",
+            "url":"https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.2/BScan-v0.6.1-to-v0.6.2.patch",
+            "bytes":8311695,"sha256":"${"c".repeat(64)}"},
+           {"fromVersionCode":60,"fromSha256":"${"d".repeat(64)}",
+            "url":"https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.2/BScan-v0.6.0-to-v0.6.2.patch",
+            "bytes":9000001,"sha256":"${"e".repeat(64)}"}
+         ]}
+    """.trimIndent()
+
+    @Test
+    fun `each published base gets its own patch`() {
+        val m = UpdateManifest.parse(twoBases)!!
+        assertEquals(2, m.allPatches.size)
+        assertEquals(8_311_695L, m.patchFor(61)!!.bytes)
+        assertEquals("d".repeat(64), m.patchFor(60)!!.fromSha256)
+        assertEquals(9_000_001L, m.patchFor(60)!!.bytes)
+        // A phone on a build with no patch still has to take the whole APK, and the app's own fields are the
+        // app's own even though a patch entry carries bytes and sha256 of its own.
+        assertNull(m.patchFor(59))
+        assertEquals(89_674_169L, m.apkBytes)
+        assertEquals("a".repeat(64), m.sha256)
+        assertEquals(62, m.versionCode)
+    }
+
+    @Test
+    fun `a broken entry is dropped and the rest still work`() {
+        val broken = twoBases.replace("\"bytes\":9000001", "\"bytes\":0")
+        val m = UpdateManifest.parse(broken)!!
+        assertEquals(1, m.allPatches.size)
+        assertEquals(61, m.patchFor(61)!!.fromVersionCode)
+        assertNull(m.patchFor(60))
+    }
+
+    @Test
+    fun `the older single-patch shape and the array agree`() {
+        val single = UpdateManifest.parse(patched)!!
+        assertEquals(1, single.allPatches.size)
+        assertEquals(61, single.allPatches.single().fromVersionCode)
+    }
 }
