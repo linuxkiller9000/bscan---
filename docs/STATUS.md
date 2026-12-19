@@ -1585,3 +1585,21 @@ What this build deliberately does not do: it publishes no patch. The delta path 
 the manifest every phone updating to 0.6.3 still downloads the whole APK. The first real patch will be generated
 from this exact published file and hosted with the next release, so the pair is a real one rather than a test
 vector. The 0.6.1 -> 0.6.2 patch stays in the test suite as a fixture and is not offered to anyone.
+
+## 0.6.4: the first real delta, from the published bootstrap (released)
+
+| | |
+|---|---|
+| installed base | published `BScan-v0.6.3.apk`, 89,715,033 B, sha256 `f01781b8…96674b` |
+| new build | `BScan-v0.6.4.apk`, 89,715,745 B, versionCode 64, sha256 `f056aaad…b04e17` |
+| patch | `BScan-v0.6.3-to-v0.6.4.patch`, 8,170,541 B (9.1% of the APK), sha256 `a262d75f…d13e07` |
+
+Both files were downloaded back from the release and hashed: all three match what is written here and what
+`docs/update.json` publishes. Then the applier that ships (`DeltaPatch`, the same code in the APK) rebuilt the
+published 0.6.4 from the published 0.6.3 and the published patch: 2.1 s, byte identical, 17 MB peak heap of a
+494 MB cap. That is the pair the app will actually use: `patchFromVersionCode` 63 with `patchFromSha256` pinning the
+installed bytes.
+
+0.6.4 also closes the handoff gap 0.6.3 documented: pressing Install when Android has not allowed installing from
+BScan opens the unknown-apps page for this app, and the block says why. `UpdateInstallTest` covers both intents and
+that the permission is declared. Still not verified on a phone: the prompt, the switch, and an in-place update.

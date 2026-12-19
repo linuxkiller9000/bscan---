@@ -1,7 +1,6 @@
 package com.bscan.app.feature.update
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.bscan.app.BuildConfig
 import com.bscan.app.R
 import com.bscan.app.core.ui.components.BscanCard
@@ -78,8 +76,18 @@ internal fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onDownload
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (!context.packageManager.canRequestPackageInstalls()) {
+                        Text(
+                            text = stringResource(R.string.settings_update_allow_install),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     OutlinedButton(
-                        onClick = { install(context, state.readyToInstall) },
+                        onClick = {
+                            val canInstall = context.packageManager.canRequestPackageInstalls()
+                            context.startActivity(UpdateInstall.intent(context, state.readyToInstall, canInstall))
+                        },
                         shape = MaterialTheme.shapes.small,
                         border = BorderStroke(1.dp, extended.borderStrong),
                         modifier = Modifier.fillMaxWidth(),
@@ -160,14 +168,3 @@ internal fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onDownload
 }
 
 private fun megabytes(bytes: Long): String = "%.1f MB".format(bytes / (1024.0 * 1024.0))
-
-/** Hands the checked APK to Android's own installer. The system asks; the app cannot install anything itself. */
-private fun install(context: Context, file: File) {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, "application/vnd.android.package-archive")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    context.startActivity(intent)
-}

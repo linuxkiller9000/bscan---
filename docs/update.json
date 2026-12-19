@@ -1,7 +1,12 @@
 {
-  "versionCode": 63,
-  "versionName": "0.6.3",
-  "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.3/BScan-v0.6.3.apk",
-  "apkBytes": 89715033,
-  "sha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b"
+  "versionCode": 64,
+  "versionName": "0.6.4",
+  "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.4/BScan-v0.6.4.apk",
+  "apkBytes": 89715745,
+  "sha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
+  "patchFromVersionCode": 63,
+  "patchFromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
+  "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.4/BScan-v0.6.3-to-v0.6.4.patch",
+  "patchBytes": 8170541,
+  "patchSha256": "a262d75f413252c09b5800883483b1d239073b1fe287fdb40514a9bf04d13e07"
 }

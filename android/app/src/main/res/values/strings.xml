@@ -308,6 +308,7 @@
     <string name="settings_update_download">Download</string>
     <string name="settings_update_progress">Downloading %1$s of %2$s</string>
     <string name="settings_update_ready">Downloaded and checked. Android will ask you to confirm the install.</string>
+    <string name="settings_update_allow_install">Android needs your permission once. The Install button opens the switch that allows it, then press Install again.</string>
     <string name="settings_update_install">Install</string>
     <string name="settings_update_none">You are on the newest build.</string>
     <string name="settings_update_base_mismatch">The small update was built for a different copy of the installed app, so it was not used. The next download will be the whole app.</string>
