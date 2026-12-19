@@ -1661,19 +1661,30 @@ it is the thing worth testing here.
 Three candidates, measured on his seven paper photos (`image-96fa831b.jpg` is a photo of a phone screen and is
 excluded; the two are not comparable), with `tools/clean-paper-lab`:
 
-| method | mottle in flat paper (std) | paper turned white | faint marks kept | colour kept |
+| method | mottle in flat paper (high-pass std) | paper turned white | faint marks kept | colour kept |
 |---|---|---|---|---|
-| shipped (LO 0.55, HI 0.95) | 3.21 | 98.3% | 57.7% | 43.6% |
-| gentler curve, dead zone 0.99 | **0.80** | 100.0% | 44.0% | 41.5% |
-| per-pixel classifier, unsure pixels left alone | 10.68 | 93.4% | **86.4%** | **52.5%** |
-| confident paper white + shipped lift elsewhere | 3.62 | 98.3% | 56.1% | 39.2% |
+| shipped (LO 0.55, HI 0.95) | 0.87 | 98.3% | 57.7% | 43.6% |
+| gentler curve, dead zone 0.99 | **0.20** | 100.0% | 44.0% | 41.5% |
+| per-pixel classifier, unsure pixels left alone | 6.64 | 93.4% | **86.4%** | **52.5%** |
+| confident paper white + shipped lift elsewhere | 1.12 | 98.3% | 56.1% | 39.2% |
+| smooth confidence damping the lift (T0 0.015 / 0.02 / 0.03) | 11.08 / 8.24 / 5.13 | 62.8 / 72.4 / 88.5% | 92.8 / 88.8 / 81.2% | 50.9 / 48.8 / 46.5% |
+
+The mottle column was first computed as the plain standard deviation of the output in flat-paper areas, which
+counts a page's gentle shading as noise and pushed every "preserve" variant the wrong way. It is a high-pass
+residual now: only the speckle counts.
 
 The classifier is the best of the four at keeping faint marks (86.4% against 57.7%) and colour, which is exactly
 what the idea promises. It is also, visually, the worst: in `clean-paper-faithful-vs-clean.png` (original |
 shipped | classifier) the page comes out covered in grey speckle. A hard two-state mask does that - a pixel either
 goes to 255 or keeps the camera's noisy value, and the boundary between them is the texture of the paper itself.
 The shipped pass does not have this problem because its whitening is smooth (bilinear between tiles); the mottle
-number, 3.21 against 10.68, says the same thing the picture says.
+number, 0.87 against 6.64, says the same thing the picture says.
+
+The smooth-confidence variants, which were the sensible next try, came out worse on noise than the shipped pass
+(5.13 at best against 0.87) while keeping more faint marks. That is the real finding here: preserving the input
+where confidence is thin also preserves the camera's noise. On the scroll data the input is a high-signal CT
+volume, so leaving it alone costs little; on a JPEG of paper, leaving it alone means leaving the grain and the
+compression artefacts on the page, which is what "preserve" looks like in the comparison.
 
 So nothing changed in the app. Clean paper stays as it is: optional, default off. What the numbers do establish:
 
