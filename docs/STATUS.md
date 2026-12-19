@@ -1780,3 +1780,38 @@ nothing.
 So nothing was implemented. The frame fallback stays, the detector's guard stays, and the full original stays. The
 conclusion worth keeping: brightness cannot separate a target page from a bright facing page or a lit background -
 if this is revisited, the cue has to be structure (edges, text lines), not how much light a region receives.
+
+## Structure experiment: the gutter cue fires harder where there is no gutter (bounded, abstained)
+
+The experiment Main authorised: a cue built on structure rather than brightness, compared against the frame
+fallback, and abstaining if it cannot keep the target content reliably.
+
+The cue: horizontal gradient energy per column (text strokes are vertical edges), averaged over the middle 70% of
+the frame height; a gutter is a narrow band with almost no energy flanked by bands with plenty. No brightness
+anywhere in it. `tools/clean-paper-lab/structure.py`.
+
+| photo | what it is | band found at | band / flank energy | share of rows empty in the band |
+|---|---|---|---|---|
+| image-73e40367 | spread, target page left | **0.776** | 0.68 | 0.88 |
+| image-8e3c7598 | single surface (book cover) | 0.598 | **0.14** | 0.96 |
+| image-e236a9b6 | single page, sideways | 0.395 | **0.20** | 0.88 |
+| image-b135181b | single page, sideways | 0.746 | 0.42 | 0.78 |
+| image-219b4af8 | single page, sideways | 0.559 | 0.59 | 0.66 |
+| image-4bcf5c6f | spread, target page left | 0.265 | 0.88 | 0.60 |
+| image-85eae986 | single page | 0.650 | 0.93 | 0.58 |
+
+It finds the real gutter on the one photo that has one, at the right place (0.776, where the facing page starts).
+It also finds a *stronger* empty band on the book cover (0.14 against 0.68) and on a single page (0.20), because a
+printed cover and a column gap are as empty as a gutter is. So the cue cannot, by itself, tell a gutter from the
+middle of a page: it would crop a single page in half while looking more confident than it does on the real spread.
+
+**Abstained.** No detector change, no suggestion, no release, no manifest change. The frame fallback and the
+existing guard stay, and the editor remains the place a crop is corrected.
+
+Two limits on this evidence, stated rather than papered over:
+- The hand-marked corners used earlier were wrong: on `image-73e40367.jpg` the green outline ran through the last
+  question and left content outside it. Relabelling against the physical page edge puts the gutter at about 0.78,
+  not 0.74, which is what the cue found. Main's correction was right.
+- His photos contain no true single landscape sheet and no low-contrast single page, so those two negatives are
+  still missing. What stands in for them are a printed cover and sideways pages, which are single surfaces but not
+  the same test. A reliable verdict needs the real ones.
