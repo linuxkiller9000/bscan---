@@ -1603,3 +1603,49 @@ installed bytes.
 0.6.4 also closes the handoff gap 0.6.3 documented: pressing Install when Android has not allowed installing from
 BScan opens the unknown-apps page for this app, and the block says why. `UpdateInstallTest` covers both intents and
 that the permission is declared. Still not verified on a phone: the prompt, the switch, and an in-place update.
+
+## The published manifest is frozen at 0.6.4 (standing rule)
+
+`docs/update.json` must not move past 0.6.4 while the user is away, for a specific reason: it advertises one base
+build, and the delta that base gets is `patchFromVersionCode` 63 with `patchFromSha256` pinning the published 0.6.3
+bytes. Advancing the manifest would replace that patch, and the 0.6.3 -> 0.6.4 route he is meant to try would stop
+being offered.
+
+It may advance when either of these is true:
+
+- he has run the 0.6.3 -> 0.6.4 update on the phone and it worked, or
+- the new manifest still offers a verified delta from 0.6.3, the actual handoff build, not only from the build that
+  came after it. With one patch field that means generating the new patch against the published 0.6.3 file, not
+  against 0.6.4.
+
+The second option is the one to build if the freeze lasts: either generate every patch against the handoff build, or
+let the manifest carry more than one base so both a 0.6.3 install and a 0.6.4 install are served. Until then, later
+builds can be made and tested locally but are not published to the manifest.
+
+## Clean Paper: a gentler curve cuts the ghosting, and washes the colour out (measured, not shipped)
+
+The recorded defect was grey ghosting: paper pixels that end up mid-grey instead of white, and ink counts rising
+1.2-1.95x. A Python replica of the shipped algorithm (`tools/clean-paper-lab/proto.py`, same tile estimate, same
+ratio window) measures it on his eight photos: **5.44% of paper pixels end between 96 and 240**, and on the worst
+photo (`image-96fa831b.jpg`) **21.82%**. That is the ghosting, in a number.
+
+A gentler curve was tried: a smoothstep over a wider window (LO 0.45, HI 0.90) plus a dead zone that sends anything
+within 0.99 of the paper level straight to white.
+
+| variant | paper left grey | faint mid-tones whitened | ink delta |
+|---|---|---|---|
+| shipped (LO 0.55, HI 0.95) | 5.44% | 36.10% | +3.35 |
+| smoothstep, dead zone 0.99, HI 0.90 | **0.10%** | 47.89% | +1.80 |
+
+The ghosting falls by more than fifty times. But two things stop it being a win:
+
+1. It whitens more mid-tones (47.89% against 36.10%). The proxy for "faint marks" here is any pixel between 96 and
+   170 in the original, which cannot tell faint pencil from paper shading, so this number alone is not decisive.
+2. Looking at the crops settles it: in `clean-paper-v2-96fa831b.png` (original | shipped | variant) the pale yellow
+   and green bars come out nearly white under the variant while the shipped pass keeps them. The dead zone forces
+   anything near the paper level to 255 before the colour test runs, so pale colour - a highlighter, a printed
+   coloured rule - is exactly what it throws away. That is the opposite of the goal.
+
+So it is not shipped. Clean paper stays as it is: optional, default off. The next measurement has to be labelled
+crops (a known highlighter stroke, known faint pencil, known blank paper) rather than a whole-photo proxy, because
+the two numbers above move in opposite directions and the proxy cannot arbitrate between them.
