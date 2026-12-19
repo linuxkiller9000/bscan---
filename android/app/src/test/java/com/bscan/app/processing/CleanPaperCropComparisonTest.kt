@@ -150,4 +150,31 @@ class CleanPaperCropComparisonTest {
         assertTrue("the highlighter lost its yellow: ${r(yellow)},${g(yellow)},${b(yellow)}", b(yellow) < r(yellow) - 25)
         assertTrue("the red pen lost its red: ${r(red)},${g(red)},${b(red)}", r(red) - g(red) > 20)
     }
+
+    @Test
+    fun `every one of his pages gets brighter and keeps its ink`() {
+        val rows = StringBuilder()
+        var checked = 0
+        for (file in pagePhotos()) {
+            val cropped = croppedPage(file) ?: continue
+            val cleaned = clean(cropped)
+            val before = IntArray(cropped.width * cropped.height).also {
+                cropped.getPixels(it, 0, cropped.width, 0, 0, cropped.width, cropped.height)
+            }
+            val after = IntArray(cleaned.width * cleaned.height).also {
+                cleaned.getPixels(it, 0, cleaned.width, 0, 0, cleaned.width, cleaned.height)
+            }
+            val beforeMean = before.map { lum(it) }.average()
+            val afterMean = after.map { lum(it) }.average()
+            val inkBefore = before.count { lum(it) < 100 }
+            val inkAfter = after.count { lum(it) < 100 }
+            val kept = if (inkBefore == 0) 1.0 else inkAfter.toDouble() / inkBefore
+            rows.append("%s  mean %.0f -> %.0f  ink %d -> %d (%.2f)\n".format(file.name, beforeMean, afterMean, inkBefore, inkAfter, kept))
+            assertTrue("${file.name} got darker", afterMean > beforeMean)
+            assertTrue("${file.name} lost most of its ink: $inkBefore -> $inkAfter", kept > 0.5)
+            checked++
+        }
+        println(rows)
+        assertTrue("no page photos were available to compare", checked > 0)
+    }
 }

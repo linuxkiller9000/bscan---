@@ -163,7 +163,12 @@ fun EditorScreen(
                 }
             }
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                // In crop mode the controls are few, and every dp they take is a dp the page does not get: on a
+                // 360dp phone the page was shrinking into a small box, which is what makes a corner hard to drag.
+                Modifier.fillMaxWidth()
+                    .heightIn(max = if (ui.mode == EditorMode.CROP) 210.dp else 300.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 (ui.messageRes?.let { stringResource(it) } ?: ui.message)?.let {

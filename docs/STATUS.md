@@ -1403,3 +1403,28 @@ Two real defects came out of doing it properly:
 
 Still not default, still not released. One page is not enough to tune the constants on, and the honest next step is
 the same comparison on the other seven photos.
+
+## Correction from Main's second look, and the numbers behind it
+
+Main looked again and was right: the cropped output still shows grey ghosting across questions 29-30 and a large
+part of the facing page inside the frame, and it must not be described as a clean single-page export. My wording was
+too generous.
+
+The eight-photo sweep backs him up. On his photos, counting pixels darker than 100 after cleaning:
+
+    image-4bcf5c6f  140 -> 215   ink 91,671 -> 91,594  (1.00)
+    image-73e40367  173 -> 210   ink 148,815 -> 180,715 (1.21)
+    image-85eae986  196 -> 218   ink 62,392 -> 121,777  (1.95)
+    image-8e3c7598  146 -> 180   ink 302,280 -> 333,057 (1.10)
+    image-96fa831b  194 -> 217   ink 57,924 -> 110,491  (1.91)
+    image-b135181b  143 -> 224   ink 63,111 -> 70,217   (1.11)
+    image-e236a9b6  148 -> 221   ink 43,584 -> 73,447   (1.69)
+    image-219b4af8  182 -> 219   ink 76,637 -> 124,449  (1.62)
+
+Ink going *up* by 1.2 to 1.95x is not ink being found - it is the contrast stretch pushing texture and camera noise
+below the ink threshold. That is the ghosting, quantified. The filter whitens paper well and keeps real print, but it
+darkens texture it should have left alone.
+
+So: tuning stops here, the filter stays optional, the default stays off, and the next work is the manual crop layout
+and the updater. What would make this worth another pass is a texture-aware step (a local flatness test, so a
+low-contrast region with no edges is treated as paper rather than amplified), not more constant-fiddling.
