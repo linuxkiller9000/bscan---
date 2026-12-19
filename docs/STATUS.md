@@ -1649,3 +1649,40 @@ The ghosting falls by more than fifty times. But two things stop it being a win:
 So it is not shipped. Clean paper stays as it is: optional, default off. The next measurement has to be labelled
 crops (a known highlighter stroke, known faint pencil, known blank paper) rather than a whole-photo proxy, because
 the two numbers above move in opposite directions and the proxy cannot arbitrate between them.
+
+## Clean Paper: the scroll-prize idea, tried three ways, and what it actually costs (not shipped)
+
+His question, as Main relayed it: ink detection picks ink out of carbonized ancient material, so can it pick ink out
+of ordinary paper? The transferable idea, from the scroll prize's own ink-detection tutorial, is not a filter. The
+model looks at a small local patch and predicts, per pixel, the probability that there is ink, and where the
+evidence is thin the input is preserved rather than pushed. That is the opposite of a stronger contrast curve, and
+it is the thing worth testing here.
+
+Three candidates, measured on his seven paper photos (`image-96fa831b.jpg` is a photo of a phone screen and is
+excluded; the two are not comparable), with `tools/clean-paper-lab`:
+
+| method | mottle in flat paper (std) | paper turned white | faint marks kept | colour kept |
+|---|---|---|---|---|
+| shipped (LO 0.55, HI 0.95) | 3.21 | 98.3% | 57.7% | 43.6% |
+| gentler curve, dead zone 0.99 | **0.80** | 100.0% | 44.0% | 41.5% |
+| per-pixel classifier, unsure pixels left alone | 10.68 | 93.4% | **86.4%** | **52.5%** |
+| confident paper white + shipped lift elsewhere | 3.62 | 98.3% | 56.1% | 39.2% |
+
+The classifier is the best of the four at keeping faint marks (86.4% against 57.7%) and colour, which is exactly
+what the idea promises. It is also, visually, the worst: in `clean-paper-faithful-vs-clean.png` (original |
+shipped | classifier) the page comes out covered in grey speckle. A hard two-state mask does that - a pixel either
+goes to 255 or keeps the camera's noisy value, and the boundary between them is the texture of the paper itself.
+The shipped pass does not have this problem because its whitening is smooth (bilinear between tiles); the mottle
+number, 3.21 against 10.68, says the same thing the picture says.
+
+So nothing changed in the app. Clean paper stays as it is: optional, default off. What the numbers do establish:
+
+- The defect is mottling, not paper tint. A metric that counts "paper not white" was measuring the wrong thing; the
+  one that matters is how much grey noise appears inside areas that were flat paper.
+- The idea is worth another try, but only as a smooth confidence field multiplying the existing lift, never as a
+  hard mask.
+- The dead-zone curve is still the only variant that beats the shipped one on mottle, and it is still unusable
+  because it takes pale colour with it.
+
+Next measurement: labelled crops for the three things that decide this - blank paper, real pale marks, and
+reverse-side bleed-through, which none of these numbers has separated yet.
