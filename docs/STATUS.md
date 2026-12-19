@@ -1724,9 +1724,40 @@ after): strong text 132 -> 57 against paper 222 -> 254, contrast 90 -> 197; colo
 class gains contrast against its own paper. The dots are not being wiped; they are being kept at a constant
 distance from a paper that moved up.
 
-So the earlier entry's "grey ghosting and ink counts rising 1.2-1.95x" was over-read: with 98.3% of flat paper going
-pure white and a high-pass residual of 0.87, what rises is contrast, not damage. Whether he likes that look is a
-question for him, not something a metric can settle, and it is not a question to put to him while he is away.
+Correction to the correction, from Main's look at the same crops: the red border comes out much darker than it was,
+and labelled crops of a few regions cannot overturn the broad artefacts visible on the earlier full-page example.
+The honest claim is narrower than the one written above: the shipped pass did best among the variants tested, on the
+axes measured. The full-page artefacts are not disproved, colour fidelity is not settled, and bleed-through is not
+settled either. Tuning is parked until better labelled evidence exists.
 
 What is still genuinely open: reverse-side bleed-through, which none of these photos shows clearly enough to label,
 so it remains unmeasured rather than assumed either way.
+
+## The facing-page crop guess: what the real detector does with his photos (measured, not fixed)
+
+`tools/gutter-harness.sh` runs the shipped `QuadDetector.detectAll` over the photos themselves (converted to raw
+grey first; the photos stay out of the repository). Result on his seven paper photos:
+
+| photo | pages found | proposal only | what it returned |
+|---|---|---|---|
+| image-4bcf5c6f | 0 | yes | nothing |
+| image-73e40367 | 1 | yes | x 0.10..1.00, the whole frame |
+| image-85eae986 | 1 | yes | x 0.02..1.00 |
+| image-8e3c7598 | 1 | yes | x 0.00..1.00 |
+| image-b135181b | 0 | yes | nothing |
+| image-e236a9b6 | 1 | yes | x 0.00..1.00 |
+| image-219b4af8 | 0 | yes | nothing |
+
+Two findings, and the first one matters more than the split:
+
+1. **No photo is split.** The spread guard (a shadowed gutter, body aspect 1.15..3.6, the gutter running at least
+   half the height) held on all seven, including the two landscape ones. So the specific failure of cutting a
+   landscape page in half did not reproduce here.
+2. **Nothing was accepted either.** Six of seven came back as proposals, and three came back with no page at all.
+   A proposal that spans x 0.00..1.00 is the frame, so the corners the person is offered cover the whole photo,
+   facing page included. That is the reported symptom seen from the other side: not a wrong split, but no page
+   found, so the default outline is everything in frame.
+
+The second is the thing to fix, and it is a proposal-quality problem, not a splitting problem. A better default
+outline when nothing scores - the largest bright region's own corners with a small inset, rather than the frame -
+would keep the facing page out of the starting outline without any new guess about where a gutter is.
