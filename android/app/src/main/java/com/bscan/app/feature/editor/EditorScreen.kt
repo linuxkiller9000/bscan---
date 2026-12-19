@@ -93,6 +93,8 @@ fun EditorScreen(
                 canAct = !ui.busy && ui.page != null && ui.mode == EditorMode.PREVIEW,
                 onBack = onBack,
                 onUndo = { viewModel.undo() },
+                canUndoSplit = ui.splitUndoAvailable && !ui.busy,
+                onUndoSplit = { viewModel.undoSplit() },
                 onSplit = { confirmSplit = true },
                 onApply = { viewModel.save(onBack) },
             )
@@ -106,6 +108,7 @@ fun EditorScreen(
             var cutAt by remember { mutableFloatStateOf(0.5f) }
             SplitDialog(
                 cutAt = cutAt,
+                preview = ui.base,
                 onCutChange = { cutAt = it },
                 onConfirm = {
                     confirmSplit = false
@@ -356,9 +359,11 @@ private fun fitRect(iw: Int, ih: Int, bw: Float, bh: Float, inset: Float = 0f): 
 @Composable
 internal fun EditorTopBar(
     canUndo: Boolean,
+    canUndoSplit: Boolean,
     canAct: Boolean,
     onBack: () -> Unit,
     onUndo: () -> Unit,
+    onUndoSplit: () -> Unit,
     onSplit: () -> Unit,
     onApply: () -> Unit,
 ) {
@@ -376,7 +381,7 @@ internal fun EditorTopBar(
             }
         },
         actions = {
-            EditorTopBarActions(canUndo = canUndo, canAct = canAct, onUndo = onUndo, onSplit = onSplit, onApply = onApply)
+            EditorTopBarActions(canUndo = canUndo, canUndoSplit = canUndoSplit, canAct = canAct, onUndo = onUndo, onUndoSplit = onUndoSplit, onSplit = onSplit, onApply = onApply)
         },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.background,
@@ -392,14 +397,20 @@ internal fun EditorTopBar(
 @Composable
 internal fun EditorTopBarActions(
     canUndo: Boolean,
+    canUndoSplit: Boolean,
     canAct: Boolean,
     onUndo: () -> Unit,
+    onUndoSplit: () -> Unit,
     onSplit: () -> Unit,
     onApply: () -> Unit,
 ) {
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         if (canUndo) {
             TextButton(onClick = onUndo) { Text(stringResource(R.string.edit_undo)) }
+        }
+        // Right after a cut: one press puts the page back together, without hunting through the menu.
+        if (canUndoSplit) {
+            TextButton(onClick = onUndoSplit) { Text(stringResource(R.string.edit_undo_cut)) }
         }
         // Short labels on purpose: on a 360dp phone the three actions plus the back arrow left the title two
         // letters wide. The long wording lives in the dialog, where there is room for it.
@@ -421,6 +432,7 @@ internal fun SplitConfirmText() {
 @Composable
 internal fun SplitDialog(
     cutAt: Float,
+    preview: android.graphics.Bitmap? = null,
     onCutChange: (Float) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -431,6 +443,32 @@ internal fun SplitDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SplitConfirmText()
+                if (preview != null) {
+                    // The line is drawn on the page itself, so he can see where the cut lands instead of
+                    // guessing from a percentage.
+                    Box(modifier = Modifier.fillMaxWidth().height(180.dp)) {
+                        androidx.compose.foundation.Image(
+                            bitmap = preview.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                            // The page is letterboxed inside this box, so the line has to be placed on the drawn
+                            // image, not on the box: at 78% of the box it sat in the margin beside the page.
+                            val scale = minOf(size.width / preview.width, size.height / preview.height)
+                            val drawnW = preview.width * scale
+                            val left = (size.width - drawnW) / 2f
+                            val x = left + drawnW * cutAt
+                            drawLine(
+                                color = androidx.compose.ui.graphics.Color(0xFFFF5252),
+                                start = androidx.compose.ui.geometry.Offset(x, 0f),
+                                end = androidx.compose.ui.geometry.Offset(x, size.height),
+                                strokeWidth = 3.dp.toPx(),
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = stringResource(R.string.edit_split_where, (cutAt * 100).roundToInt()),
                     style = MaterialTheme.typography.labelMedium,

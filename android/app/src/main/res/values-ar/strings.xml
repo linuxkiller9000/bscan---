@@ -150,6 +150,7 @@
     <string name="editor_read_done">تمت قراءة نص هذه الصفحة من جديد.</string>
     <string name="editor_read_failed">تعذّرت قراءة هذه الصفحة.</string>
     <string name="editor_split_done">تم القطع إلى صفحتين</string>
+    <string name="editor_split_undone">تم التراجع عن القطع، والصفحة كما كانت.</string>
     <string name="editor_split_failed">تعذّر قطع الصفحة</string>
     <string name="edit_auto_detect">اكتشاف الحواف</string>
     <string name="edit_crop_guess">لا توجد حدود واضحة للصفحة، لذا هذه الزوايا تخمين. اسحبها لتناسب الصفحة.</string>
@@ -308,6 +309,7 @@
         <item quantity="many">ستُقرأ %1$d صفحة عند فتح النص</item>
         <item quantity="other">ستُقرأ %1$d صفحة عند فتح النص</item>
     </plurals>
+    <string name="edit_undo_cut">تراجع عن القطع</string>
     <string name="edit_action_cut">قص</string>
     <string name="edit_action_save">حفظ</string>
     <string name="edit_filter_clean">ورق نظيف</string>

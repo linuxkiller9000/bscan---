@@ -32,6 +32,8 @@ data class EditorUiState(
     val messageRes: Int? = null,          // app-authored message, resolved from string resources
     val saved: Boolean = false,
     val canUndo: Boolean = false,
+    /** True after a cut, while it can still be put back from here. */
+    val splitUndoAvailable: Boolean = false,
     /** The pages either side of this one, so a chapter can be corrected without going back to the list. */
     val previousPageId: String? = null,
     val nextPageId: String? = null,
@@ -58,27 +60,30 @@ class EditorViewModel(
     private var geometryBitmap: Bitmap? = null
 
     init {
-        viewModelScope.launch {
-            try {
-                val project = container.projectRepository.observeProject(projectId).first()
-                val page = project?.pages?.firstOrNull { it.id == pageId }
-                if (page == null) {
-                    _state.update { it.copy(loading = false, messageRes = com.bscan.app.R.string.editor_page_missing) }
-                    return@launch
-                }
-                val base = container.pageRenderer.decodeOriented(page.originalFilePath, EDIT_EDGE)
-                val neighbours = com.bscan.app.core.model.PageNeighbours.of(project.pages, pageId)
-                _state.update {
-                    it.copy(
-                        loading = false, page = page, edits = page.edits, base = base,
-                        cropDraft = page.edits.crop ?: Quad.FULL,
-                        previousPageId = neighbours.previousPageId, nextPageId = neighbours.nextPageId,
-                    )
-                }
-                rerender()
-            } catch (t: Throwable) {
-                _state.update { it.copy(loading = false, message = t.localizedMessage ?: t.toString()) }
+        viewModelScope.launch { loadPage() }
+    }
+
+    /** Loads the page, its edits and its bitmap. Called on open, and again after a cut or an undo of one. */
+    private suspend fun loadPage() {
+        try {
+            val project = container.projectRepository.observeProject(projectId).first()
+            val page = project?.pages?.firstOrNull { it.id == pageId }
+            if (page == null) {
+                _state.update { it.copy(loading = false, messageRes = com.bscan.app.R.string.editor_page_missing) }
+                return
             }
+            val base = container.pageRenderer.decodeOriented(page.originalFilePath, EDIT_EDGE)
+            val neighbours = com.bscan.app.core.model.PageNeighbours.of(project.pages, pageId)
+            _state.update {
+                it.copy(
+                    loading = false, page = page, edits = page.edits, base = base,
+                    cropDraft = page.edits.crop ?: Quad.FULL,
+                    previousPageId = neighbours.previousPageId, nextPageId = neighbours.nextPageId,
+                )
+            }
+            rerender()
+        } catch (t: Throwable) {
+            _state.update { it.copy(loading = false, message = t.localizedMessage ?: t.toString()) }
         }
     }
 
@@ -182,19 +187,53 @@ class EditorViewModel(
         }
     }
 
+    /** What the last cut did, so it can be undone while he is still on this page. */
+    data class SplitRecord(val newPageId: String, val previousCrop: Quad?, val atFraction: Float)
+
+    private var lastSplit: SplitRecord? = null
+
+    /** True while the cut he just made can still be put back. */
+    val canUndoSplit: Boolean get() = lastSplit != null
+
+    /** Puts the page back together: the right-hand half goes, the crop and the text come back. */
+    fun undoSplit() {
+        val record = lastSplit ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, message = null, messageRes = null) }
+        viewModelScope.launch {
+            val result = container.projectRepository.undoSplit(pageId, record.newPageId, record.previousCrop?.serialize())
+            lastSplit = null
+            _state.update {
+                it.copy(
+                    busy = false,
+                    splitUndoAvailable = false,
+                    messageRes = if (result.isSuccess) com.bscan.app.R.string.editor_split_undone
+                    else com.bscan.app.R.string.editor_split_failed,
+                )
+            }
+            if (result.isSuccess) loadPage()
+        }
+    }
+
     /** Cut this page into two: an open book shot as one page becomes two pages. */
     fun splitInTwo(onDone: () -> Unit, atFraction: Float = 0.5f) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null, messageRes = null) }
         viewModelScope.launch {
             val result = container.projectRepository.splitPageInTwo(pageId, atFraction)
+            result.getOrNull()?.let { newPageId ->
+                lastSplit = SplitRecord(newPageId, _state.value.edits.crop, atFraction)
+            }
+            val cut = result.isSuccess
             _state.update {
                 it.copy(
                     busy = false,
-                    messageRes = if (result.isSuccess) com.bscan.app.R.string.editor_split_done else com.bscan.app.R.string.editor_split_failed,
+                    messageRes = if (cut) com.bscan.app.R.string.editor_split_done else com.bscan.app.R.string.editor_split_failed,
+                    splitUndoAvailable = cut,
                 )
             }
-            if (result.isSuccess) onDone()
+            // Stay where he is and show the half he is now on, so the cut is undoable from here.
+            if (cut) loadPage()
         }
     }
 

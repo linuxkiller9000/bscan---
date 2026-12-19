@@ -94,6 +94,28 @@ interface ProjectDao {
     @Query("UPDATE pages SET ocr_text = ocr_previous_text, ocr_previous_text = ocr_text WHERE id = :pageId AND ocr_previous_text IS NOT NULL")
     suspend fun restorePreviousOcr(pageId: String)
 
+    /**
+     * Clears a page's text in one write, keeping the old engine text (or the user's correction) in
+     * `ocr_previous_text` where "restore previous OCR" can bring it back. Used when a page is cut in two: the
+     * whole-photo text describes neither half.
+     */
+    @Query(
+        "UPDATE pages SET ocr_text = :ocrText, ocr_language = :ocrLanguage, ocr_confidence = :ocrConfidence, " +
+            "ocr_previous_text = :ocrPreviousText, ocr_lines = :ocrLines, edited_text = :editedText, " +
+            "edited_lines = :editedLines, search_text = :searchText WHERE id = :pageId",
+    )
+    suspend fun updateTextColumns(
+        pageId: String,
+        ocrText: String?,
+        ocrLanguage: String?,
+        ocrConfidence: Int?,
+        ocrPreviousText: String?,
+        ocrLines: String?,
+        editedText: String?,
+        editedLines: String?,
+        searchText: String?,
+    )
+
     @Query("UPDATE pages SET edited_text = :text, edited_lines = NULL WHERE id = :pageId")
     suspend fun updateEditedText(pageId: String, text: String?)
 

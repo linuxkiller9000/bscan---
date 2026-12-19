@@ -88,7 +88,18 @@ interface ProjectRepository {
      * Cuts one page into two down the middle (an open book photographed as one page). The original photo is
      * kept and used by both halves; the right half becomes a new page straight after this one.
      */
-    suspend fun splitPageInTwo(pageId: String, atFraction: Float = 0.5f): Result<Unit>
+    /**
+     * Cuts one page into two along a vertical line at [atFraction] of its current crop.
+     *
+     * The photo itself is never touched: the two halves are two crops of the same original file. The whole-photo
+     * text does not describe either half, so it is moved aside into `ocr_previous_text` on both halves - recoverable
+     * through "restore previous OCR" - and both halves are left with no text, which is what puts them in the
+     * re-read queue. Returns the new page's id.
+     */
+    suspend fun splitPageInTwo(pageId: String, atFraction: Float = 0.5f): Result<String>
+
+    /** Puts a page back together after a cut: deletes the right-hand page and restores the left one. */
+    suspend fun undoSplit(leftPageId: String, rightPageId: String, previousCropQuad: String?): Result<Unit>
 
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
@@ -366,7 +377,7 @@ class LocalProjectRepository(
         }
     }
 
-    override suspend fun splitPageInTwo(pageId: String, atFraction: Float): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun splitPageInTwo(pageId: String, atFraction: Float): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val page = projectDao.getPage(pageId) ?: error("page not found")
             val crop = Quad.parse(page.cropQuad) ?: Quad.FULL
@@ -377,33 +388,73 @@ class LocalProjectRepository(
             pages.filter { it.pageOrder > page.pageOrder }.forEach { later ->
                 projectDao.setPageOrder(later.id, later.pageOrder + 1)
             }
-            projectDao.updateEdits(
-                pageId, page.rotationDegrees, page.filter, page.brightness, page.contrast, left.serialize(), page.aiDewarp,
+            // The text on this page describes the whole photo, so it describes neither half. It is kept in
+            // ocr_previous_text on both halves - restorable, not silently dropped - and both halves start unread.
+            val wholePhotoText = page.editedText ?: page.ocrText
+            val cleared = page.copy(
+                ocrText = null,
+                ocrLanguage = null,
+                ocrConfidence = null,
+                ocrPreviousText = wholePhotoText ?: page.ocrPreviousText,
+                ocrLines = null,
+                editedText = null,
+                editedLines = null,
+                searchText = null,
             )
+            projectDao.updateEdits(
+                pageId, cleared.rotationDegrees, cleared.filter, cleared.brightness, cleared.contrast,
+                left.serialize(), cleared.aiDewarp,
+            )
+            projectDao.updateTextColumns(
+                pageId,
+                ocrText = null,
+                ocrLanguage = null,
+                ocrConfidence = null,
+                ocrPreviousText = cleared.ocrPreviousText,
+                ocrLines = null,
+                editedText = null,
+                editedLines = null,
+                searchText = null,
+            )
+            val newId = java.util.UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
             projectDao.insertPages(
                 listOf(
-                    page.copy(
-                        id = java.util.UUID.randomUUID().toString(),
+                    cleared.copy(
+                        id = newId,
                         pageOrder = page.pageOrder + 1,
-                        displayName = page.displayName,
                         cropQuad = right.serialize(),
                         createdAtEpochMs = now,
-                        // A new page has not been read yet: its text belongs to the whole photo, not to half of it.
-                        ocrText = null,
-                        ocrLanguage = null,
-                        ocrConfidence = null,
-                        ocrPreviousText = null,
-                        ocrLines = null,
-                        editedText = null,
-                        editedLines = null,
-                        searchText = null,
                     ),
                 ),
             )
             projectDao.touchProject(page.projectId, now)
+            newId
         }
     }
+
+    override suspend fun undoSplit(leftPageId: String, rightPageId: String, previousCropQuad: String?): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val left = projectDao.getPage(leftPageId) ?: error("page not found")
+                val right = projectDao.getPage(rightPageId)
+                if (right != null) {
+                    // Everything after the right-hand page moves back up one, then the page itself goes.
+                    projectDao.getPages(left.projectId)
+                        .filter { it.pageOrder > right.pageOrder }
+                        .forEach { projectDao.setPageOrder(it.id, it.pageOrder - 1) }
+                    projectDao.deletePage(rightPageId)
+                }
+                projectDao.updateEdits(
+                    leftPageId, left.rotationDegrees, left.filter, left.brightness, left.contrast,
+                    previousCropQuad ?: Quad.FULL.serialize(), left.aiDewarp,
+                )
+                // The text that was set aside for the halves belongs to the whole page again.
+                projectDao.restorePreviousOcr(leftPageId)
+                refreshSearchText(leftPageId)
+                projectDao.touchProject(left.projectId, System.currentTimeMillis())
+            }
+        }
 
     override suspend fun restorePreviousOcr(pageId: String) {
         textWrites.withLock {

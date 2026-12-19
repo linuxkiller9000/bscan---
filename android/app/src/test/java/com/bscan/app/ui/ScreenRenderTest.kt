@@ -148,9 +148,11 @@ class ScreenRenderTest {
                 Surface(Modifier.fillMaxSize()) {
                     com.bscan.app.feature.editor.EditorTopBar(
                         canUndo = true,
+                        canUndoSplit = false,
                         canAct = true,
                         onBack = {},
                         onUndo = {},
+                        onUndoSplit = {},
                         onSplit = {},
                         onApply = {},
                     )
@@ -286,7 +288,7 @@ class ScreenRenderTest {
             BscanTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
-                        EditorTopBarActions(canUndo = true, canAct = true, onUndo = {}, onSplit = {}, onApply = {})
+                        EditorTopBarActions(canUndo = true, canUndoSplit = false, canAct = true, onUndo = {}, onUndoSplit = {}, onSplit = {}, onApply = {})
                         HorizontalDivider()
                         // The dialog body, drawn outside a Dialog window: the documented workaround, because
                         // the real AlertDialog never reports idle under Robolectric.

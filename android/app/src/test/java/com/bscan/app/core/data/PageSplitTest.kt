@@ -1,0 +1,163 @@
+package com.bscan.app.core.data
+
+import androidx.room.Room
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.bscan.app.core.data.db.BscanDatabase
+import com.bscan.app.core.data.db.PageEntity
+import com.bscan.app.core.data.db.ProjectEntity
+import com.bscan.app.core.data.repository.LocalProjectRepository
+import com.bscan.app.core.data.search.SearchText
+import com.bscan.app.core.data.storage.AppFileManager
+import com.bscan.app.processing.Quad
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * Cutting a page in two, on a page he has already corrected.
+ *
+ * The whole-photo text does not describe either half, so the rule is: it is kept where "restore previous OCR"
+ * can bring it back, neither half presents it as its own, and both halves are left unread so they join the
+ * re-read queue. The photo itself is never touched.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class PageSplitTest {
+
+    private lateinit var db: BscanDatabase
+    private lateinit var repo: LocalProjectRepository
+
+    @Before
+    fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), BscanDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repo = LocalProjectRepository(db.projectDao(), AppFileManager(RuntimeEnvironment.getApplication()))
+        runBlocking {
+            db.projectDao().insertProject(
+                ProjectEntity(id = "p1", name = "Chemistry", createdAtEpochMs = 0, updatedAtEpochMs = 0),
+            )
+            db.projectDao().insertPages(
+                listOf(
+                    PageEntity(
+                        id = "a", projectId = "p1", pageOrder = 0, displayName = "Page 1",
+                        originalFilePath = "/tmp/a.jpg", thumbnailFilePath = null, widthPx = 100, heightPx = 140,
+                        fileSizeBytes = 1, mimeType = "image/jpeg", createdAtEpochMs = 0,
+                        cropQuad = Quad.FULL.serialize(),
+                        ocrText = "whole page engine text",
+                        editedText = "whole page, corrected by him",
+                        searchText = SearchText.searchable("whole page, corrected by him"),
+                    ),
+                    PageEntity(
+                        id = "b", projectId = "p1", pageOrder = 1, displayName = "Page 2",
+                        originalFilePath = "/tmp/b.jpg", thumbnailFilePath = null, widthPx = 100, heightPx = 140,
+                        fileSizeBytes = 1, mimeType = "image/jpeg", createdAtEpochMs = 0,
+                    ),
+                ),
+            )
+        }
+    }
+
+    @After
+    fun tearDown() = db.close()
+
+    private fun split(at: Float = 0.78f): String = runBlocking {
+        val result = repo.splitPageInTwo("a", at)
+        assertTrue("split failed: ${result.exceptionOrNull()}", result.isSuccess)
+        result.getOrThrow()
+    }
+
+    @Test
+    fun bothHalvesAreCropsOfTheSamePhotoAndThePhotoIsUntouched() {
+        val newId = split()
+        runBlocking {
+            val left = db.projectDao().getPage("a")!!
+            val right = db.projectDao().getPage(newId)!!
+            val leftCrop = Quad.parse(left.cropQuad)!!
+            val rightCrop = Quad.parse(right.cropQuad)!!
+            // The cut sits where the gutter is, 78% across, on both edges.
+            assertEquals(0.78f, leftCrop.x(1), 0.01f)
+            assertEquals(0.78f, rightCrop.x(0), 0.01f)
+            assertTrue(leftCrop.isValid() && rightCrop.isValid())
+            // One photo, two pages: the file is the same one.
+            assertEquals(left.originalFilePath, right.originalFilePath)
+            // The page after the split moved down to make room.
+            assertEquals(1, right.pageOrder)
+            assertEquals(2, db.projectDao().getPage("b")!!.pageOrder)
+        }
+    }
+
+    @Test
+    fun neitherHalfPresentsTheWholePhotoTextAsItsOwnButItIsStillRecoverable() {
+        val newId = split()
+        runBlocking {
+            for (id in listOf("a", newId)) {
+                val page = db.projectDao().getPage(id)!!
+                assertNull("$id still shows text", page.ocrText)
+                assertNull("$id still shows a correction", page.editedText)
+                assertNull("$id is still searchable by the whole page's words", page.searchText)
+                assertEquals("$id lost the text instead of keeping it", "whole page, corrected by him", page.ocrPreviousText)
+            }
+            // The words he corrected on the whole page no longer find either half.
+            assertTrue(repo.searchPages("corrected").isEmpty())
+        }
+    }
+
+    @Test
+    fun bothHalvesOpenAgainAsRealPages() {
+        val newId = split()
+        runBlocking {
+            val ids = listOf("a", newId)
+            for (id in ids) {
+                val page = db.projectDao().getPage(id)
+                assertNotNull("$id did not come back", page)
+                assertNotNull("$id has no usable crop", Quad.parse(page!!.cropQuad))
+                assertTrue(page.widthPx > 0 && page.heightPx > 0)
+            }
+            // Reopening means reading them back through the same query the editor uses.
+            val pages = db.projectDao().getPages("p1")
+            assertEquals(3, pages.size)
+            assertEquals(listOf(0, 1, 2), pages.map { it.pageOrder })
+        }
+    }
+
+    @Test
+    fun theCutCanBeUndoneAndThePageComesBackWholeWithItsText() {
+        val newId = split()
+        runBlocking {
+            val result = repo.undoSplit("a", newId, Quad.FULL.serialize())
+            assertTrue("undo failed: ${result.exceptionOrNull()}", result.isSuccess)
+            val page = db.projectDao().getPage("a")!!
+            assertEquals(Quad.FULL.serialize(), page.cropQuad)
+            assertEquals("whole page, corrected by him", page.ocrText)
+            assertNull(db.projectDao().getPage(newId))
+            // The page that was pushed down comes back up.
+            assertEquals(1, db.projectDao().getPage("b")!!.pageOrder)
+        }
+    }
+
+    @Test
+    fun aPageWithNoTextSplitsWithoutInventingAny() {
+        val newId = runBlocking {
+            val result = repo.splitPageInTwo("b", 0.5f)
+            assertTrue(result.isSuccess)
+            result.getOrThrow()
+        }
+        runBlocking {
+            for (id in listOf("b", newId)) {
+                val page = db.projectDao().getPage(id)!!
+                assertNull(page.ocrText)
+                assertNull(page.ocrPreviousText)
+                assertNull(page.searchText)
+            }
+        }
+    }
+}

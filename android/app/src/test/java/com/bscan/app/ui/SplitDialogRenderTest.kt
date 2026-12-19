@@ -1,5 +1,9 @@
 package com.bscan.app.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,7 +33,23 @@ class SplitDialogRenderTest {
         rule.setContent {
             BscanTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    SplitDialog(cutAt = 0.78f, onCutChange = {}, onConfirm = {}, onDismiss = {})
+                    SplitDialog(
+                        cutAt = 0.78f,
+                        // A stand-in page: two columns of "text" so the cut line can be seen crossing the page.
+                        preview = Bitmap.createBitmap(240, 320, Bitmap.Config.ARGB_8888).apply {
+                            val paint = Paint().apply { color = Color.rgb(250, 250, 245) }
+                            Canvas(this).drawRect(0f, 0f, 240f, 320f, paint)
+                            paint.color = Color.rgb(40, 40, 40)
+                            for (row in 0 until 9) {
+                                val y = 20f + row * 30f
+                                Canvas(this).drawRect(18f, y, 130f, y + 6f, paint)
+                                Canvas(this).drawRect(150f, y, 220f, y + 6f, paint)
+                            }
+                        },
+                        onCutChange = {},
+                        onConfirm = {},
+                        onDismiss = {},
+                    )
                 }
             }
         }

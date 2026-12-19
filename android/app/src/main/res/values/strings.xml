@@ -147,6 +147,7 @@
     <string name="editor_read_done">Text read again for this page.</string>
     <string name="editor_read_failed">Could not read this page.</string>
     <string name="editor_split_done">Cut into two pages</string>
+    <string name="editor_split_undone">The cut is undone; the page is whole again.</string>
     <string name="editor_split_failed">Could not cut the page</string>
     <string name="edit_auto_detect">Detect edges</string>
     <string name="edit_crop_guess">No clear page edge here, so these corners are a guess. Drag them to fit.</string>
@@ -297,6 +298,7 @@
         <item quantity="one">%1$d page will be read when you open the text</item>
         <item quantity="other">%1$d pages will be read when you open the text</item>
     </plurals>
+    <string name="edit_undo_cut">Undo the cut</string>
     <string name="edit_action_cut">Cut</string>
     <string name="edit_action_save">Save</string>
     <string name="edit_filter_clean">Clean paper</string>

@@ -1859,3 +1859,35 @@ Neither is new with the slider; both are the older 50/50 cut's behaviour and are
 Not published: `docs/update.json` stays at 0.6.4 with the 0.6.3 base until that route is proven on the phone. When
 a release does go out it will carry a patch generated from the published 0.6.3 file, so the delivered route keeps
 working.
+
+## The cut is on the page now, it can be undone, and neither half inherits the whole photo's text (unreleased)
+
+Three things Main asked for before any release, done in source.
+
+**The cut line is drawn on the page.** The dialog shows the page itself with a red line where the cut will land, and
+the line follows the slider. The first version drew the line at 78% of the dialog's width, which put it in the
+margin beside a letterboxed page - caught by looking at the render, fixed by mapping the fraction onto the drawn
+image rect instead of the box.
+
+**It can be undone from where he is.** After a cut the editor stays open on the half he is now on, shows "Cut into
+two pages", and offers "Undo the cut" in the toolbar for as long as he stays on the page. Undo deletes the
+right-hand page, pulls the pages after it back up, restores the previous crop and puts the text back.
+
+**Neither half presents the whole photo's text as its own, and nothing is thrown away.** The whole-photo text (his
+correction if he made one, otherwise the engine text) moves into `ocr_previous_text` on both halves, which is what
+"restore previous OCR" reads. Both halves are left with no text and no search copy, which is what puts them in the
+re-read queue. Before this, the left half kept the whole photo's text and both halves shared its thumbnail.
+
+Tested (`PageSplitTest`, 5 cases, in-memory Room):
+- both halves are crops of the same original file, cut at 78% on both edges, and the page after them shifts down;
+- neither half shows the text or the correction, neither is found by searching the whole page's words, and both keep
+  it in `ocr_previous_text`;
+- both halves read back as real pages with valid crops and ordered positions;
+- undo restores the crop, brings the text back and removes the new page;
+- a page with no text splits without inventing any.
+
+Also `QuadSplitTest` (gutter position, clamp, slanted page) and `SplitDialogRenderTest`, whose render was inspected
+after the line fix. The logic half of the suite passes.
+
+Still to do on this feature: each half's *thumbnail* is still the whole photo's until the page is re-rendered. That
+needs the renderer in the split path, and it is the next step here.
