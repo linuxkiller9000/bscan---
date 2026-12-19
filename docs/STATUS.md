@@ -2039,3 +2039,20 @@ with the default set so nothing changes for him.
 0.6.5 rebuilt after the removal: 89,735,025 bytes, sha256 `5fad16ec…37acff`, patch from the published 0.6.3
 8,334,259 bytes (sha256 `0172da05…7cb4ef`), rebuilt byte-identically by the shipped applier in 2.2 s. 308 tests,
 lint clean.
+
+## A cut's rollback copy follows the half that survives (unreleased, in 0.6.5)
+
+The pre-cut snapshot lived only on the left half. That made one delete path lose his whole-page text: delete the left
+half and the right half stays, but with no copy of the spread's text and no card to reach it. The copy is now handed
+to the surviving half before the page is removed (`ProjectRepository.deletePage`), so the text stays reachable from
+whichever half he keeps, and undo correctly reports itself unavailable because there is no other half left to put
+back. The blocked card also says "the other half is gone" now instead of leaving the reason line empty.
+
+Three tests cover it: `aDeletedRightHalfIsSaidOutLoudNotLeftBlank` and `splittingTheLastPageAndThenAHalfAgainKeepsTheOrderSane`
+(previous pass), and `deletingTheHalfThatHoldsTheBackupHandsItToTheOtherHalf`, which deletes the left half, asserts
+the right half still carries the snapshot, that the recovery card still offers his corrected text, and that undo is
+off. Without the handoff that test fails on the null snapshot.
+
+0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `5b914287…a291b`, patch from the published 0.6.3 8,335,386
+bytes (sha256 `30610335…40f8bc`), and the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and that patch
+byte for byte. Logic suite green, all 14 render classes green, lint clean.
