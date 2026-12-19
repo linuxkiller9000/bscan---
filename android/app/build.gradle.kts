@@ -87,6 +87,10 @@ android {
             all { test ->
                 // Screenshot tests write PNGs to look at; without this Roborazzi only compares.
                 test.systemProperty("roborazzi.test.record", "true")
+                // The full-size delta harness reads its inputs from the command line; forward them to the test JVM.
+                listOf("delta.old", "delta.patch", "delta.new", "delta.sha256", "delta.report").forEach { key ->
+                    System.getProperty(key)?.let { test.systemProperty(key, it) }
+                }
                 // Compose and Robolectric keep process-wide state, and a render test that ran after a dozen
                 // others once failed inside Compose's own layout with "unmeasured layout modifier" - green alone,
                 // green on the next full run, red on one run in three. A suite that has to be re-run until it

@@ -12,7 +12,26 @@ data class UpdateManifest(
     val apkUrl: String,
     val apkBytes: Long,
     val sha256: String,
+    /** A patch from one specific published build, when there is one. Absent means: download the whole APK. */
+    val patch: Patch? = null,
 ) {
+    /**
+     * A delta from exactly [fromVersionCode] to this build. Only useful to a phone running that exact build, and
+     * [fromSha256] pins the exact APK the patch was built against: a versionCode alone would accept a different
+     * build of the same number, which would rebuild the wrong bytes.
+     */
+    data class Patch(
+        val fromVersionCode: Int,
+        val fromSha256: String,
+        val url: String,
+        val bytes: Long,
+        val sha256: String,
+    )
+
+    /** The patch this phone can use, or null when it has to take the whole APK. */
+    fun patchFor(installedVersionCode: Int): Patch? =
+        patch?.takeIf { it.fromVersionCode == installedVersionCode }
+
     /** True when [installedVersionCode] is older than this build. */
     fun isNewerThan(installedVersionCode: Int): Boolean = versionCode > installedVersionCode
 
@@ -40,12 +59,31 @@ data class UpdateManifest(
             val apkUrl = field("apkUrl") ?: return null
             val apkBytes = number("apkBytes") ?: return null
             val sha256 = field("sha256") ?: return null
+            // The patch fields are all-or-nothing: a half-published patch is a bug in the publishing step, and
+            // treating it as "no patch" is safer than downloading something that cannot be applied.
+            val patchFrom = number("patchFromVersionCode")
+            val patchFromSha = field("patchFromSha256")
+            val patchUrl = field("patchUrl")
+            val patchBytes = number("patchBytes")
+            val patchSha = field("patchSha256")
+            val fields = listOf(patchFrom, patchFromSha, patchUrl, patchBytes, patchSha)
+            val present = fields.count { it != null }
+            val patch = when {
+                present == 0 -> null
+                present == fields.size -> {
+                    if (patchFrom!! <= 0 || !patchUrl!!.startsWith("https://")) return null
+                    if (patchBytes!! <= 0 || patchSha!!.length != 64) return null
+                    if (patchFromSha!!.length != 64) return null
+                    Patch(patchFrom.toInt(), patchFromSha.lowercase(), patchUrl, patchBytes, patchSha.lowercase())
+                }
+                else -> return null
+            }
             if (versionCode <= 0 || versionCode > Int.MAX_VALUE) return null
             if (versionName.isBlank()) return null
             if (!apkUrl.startsWith("https://")) return null
             if (apkBytes <= 0) return null
             if (sha256.length != 64) return null
-            return UpdateManifest(versionCode.toInt(), versionName, apkUrl, apkBytes, sha256.lowercase())
+            return UpdateManifest(versionCode.toInt(), versionName, apkUrl, apkBytes, sha256.lowercase(), patch)
         }
     }
 }

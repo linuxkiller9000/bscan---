@@ -35,6 +35,33 @@ class UpdateManifestTest {
         assertNull(UpdateManifest.parse(good.replace("a".repeat(64), "abc")))
     }
 
+    private val patched = good.trimEnd().removeSuffix("}") + """
+        ,"patchFromVersionCode":61,
+         "patchFromSha256":"${"b".repeat(64)}",
+         "patchUrl":"https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.2/BScan-v0.6.2.patch",
+         "patchBytes":8311695,
+         "patchSha256":"${"c".repeat(64)}"}
+    """.trimIndent()
+
+    @Test
+    fun `a published patch is read and pins the exact installed build`() {
+        val m = UpdateManifest.parse(patched)!!
+        val patch = m.patchFor(61)!!
+        assertEquals(61, patch.fromVersionCode)
+        assertEquals("b".repeat(64), patch.fromSha256)
+        assertEquals(8_311_695L, patch.bytes)
+        // Only the exact base build gets the delta; anything else takes the whole APK.
+        assertNull(m.patchFor(60))
+        assertNull(m.patchFor(62))
+        assertNull(UpdateManifest.parse(good)!!.patchFor(61))
+    }
+
+    @Test
+    fun `a patch without its base checksum is refused`() {
+        assertNull(UpdateManifest.parse(patched.replace("\"patchFromSha256\":\"${"b".repeat(64)}\",", "")))
+        assertNull(UpdateManifest.parse(patched.replace("b".repeat(64), "abc")))
+    }
+
     @Test
     fun `a nonsense file is refused instead of crashing`() {
         assertNull(UpdateManifest.parse("not json at all"))

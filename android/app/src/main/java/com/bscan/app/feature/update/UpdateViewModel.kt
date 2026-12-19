@@ -3,6 +3,7 @@ package com.bscan.app.feature.update
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bscan.app.BuildConfig
+import com.bscan.app.core.update.DeltaPatch
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +27,10 @@ data class UpdateUiState(
     /** Set only once a download has been checked against its published SHA-256. */
     val readyToInstall: File? = null,
     val error: String? = null,
+    /** Size of the delta this phone can use, or 0 when the whole APK has to be downloaded. */
+    val patchBytes: Long = 0,
+    /** True when the installed APK was not the one the patch was built from, so the whole APK is the only way. */
+    val patchRejected: Boolean = false,
 )
 
 /**
@@ -42,6 +47,8 @@ class UpdateViewModel(
      * because a checksum proves the download is intact, not that it came from us.
      */
     private val signerMatches: (File) -> Boolean = { true },
+    /** The APK file of the app that is installed right now; the base a patch is applied to. */
+    private val installedApk: () -> File? = { null },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(UpdateUiState())
@@ -55,7 +62,11 @@ class UpdateViewModel(
             _state.update {
                 when {
                     manifest == null -> it.copy(checking = false, error = "NO_MANIFEST")
-                    manifest.isNewerThan(installedVersionCode) -> it.copy(checking = false, available = manifest)
+                    manifest.isNewerThan(installedVersionCode) -> it.copy(
+                        checking = false,
+                        available = manifest,
+                        patchBytes = manifest.patchFor(installedVersionCode)?.bytes ?: 0L,
+                    )
                     else -> it.copy(checking = false, upToDate = true)
                 }
             }
@@ -66,25 +77,90 @@ class UpdateViewModel(
     fun download() {
         val manifest = _state.value.available ?: return
         if (_state.value.downloading) return
-        _state.update { it.copy(downloading = true, downloadedBytes = 0, totalBytes = manifest.apkBytes, error = null) }
+        val patch = manifest.patchFor(installedVersionCode)
+        val expectedBytes = patch?.bytes ?: manifest.apkBytes
+        _state.update {
+            it.copy(downloading = true, downloadedBytes = 0, totalBytes = expectedBytes, error = null)
+        }
         viewModelScope.launch {
             val dir = File(cacheDir, "updates").apply { mkdirs() }
-            val target = File(dir, "BScan-${manifest.versionName}.apk")
-            if (target.exists()) target.delete()
             val file = withContext(Dispatchers.IO) {
-                client.download(manifest, target) { done, total ->
-                    _state.update { s -> s.copy(downloadedBytes = done, totalBytes = if (total > 0) total else s.totalBytes) }
+                if (patch != null) {
+                    // Delta: download the patch, apply it to the installed APK, and keep the result only if it is
+                    // exactly the published file.
+                    val patchFile = File(dir, "BScan-${manifest.versionName}.patch")
+                    if (patchFile.exists()) patchFile.delete()
+                    val downloaded = client.download(
+                        UpdateManifest(
+                            versionCode = manifest.versionCode,
+                            versionName = manifest.versionName,
+                            apkUrl = patch.url,
+                            apkBytes = patch.bytes,
+                            sha256 = patch.sha256,
+                        ),
+                        patchFile,
+                    ) { done, total -> _state.update { s -> s.copy(downloadedBytes = done, totalBytes = if (total > 0) total else s.totalBytes) } }
+                    if (downloaded == null) return@withContext null
+                    val base = installedApk()
+                    if (base == null || !base.isFile) {
+                        patchFile.delete()
+                        return@withContext null
+                    }
+                    // The patch was built against one exact file. A matching versionCode is not enough: if the
+                    // installed APK's bytes are not the ones the patch expects, the rebuild cannot be trusted.
+                    if (sha256Of(base) != patch.fromSha256) {
+                        patchFile.delete()
+                        _state.update { it.copy(patchRejected = true) }
+                        return@withContext null
+                    }
+                    val rebuilt = File(dir, "BScan-${manifest.versionName}.apk")
+                    if (rebuilt.exists()) rebuilt.delete()
+                    val applied = runCatching { DeltaPatch.apply(base, patchFile, rebuilt) }.isSuccess
+                    patchFile.delete()
+                    if (!applied) return@withContext null
+                    // The reconstruction must be the published file, byte for byte.
+                    if (sha256Of(rebuilt) != manifest.sha256) {
+                        rebuilt.delete()
+                        return@withContext null
+                    }
+                    rebuilt
+                } else {
+                    val target = File(dir, "BScan-${manifest.versionName}.apk")
+                    if (target.exists()) target.delete()
+                    client.download(manifest, target) { done, total ->
+                        _state.update { s -> s.copy(downloadedBytes = done, totalBytes = if (total > 0) total else s.totalBytes) }
+                    }
                 }
             }
             val signed = file != null && withContext(Dispatchers.IO) { signerMatches(file) }
             _state.update {
                 when {
-                    file == null -> it.copy(downloading = false, error = "DOWNLOAD_FAILED")
+                    file == null -> it.copy(
+                        downloading = false,
+                        error = when {
+                            it.patchRejected -> "BASE_MISMATCH"
+                            patch != null -> "PATCH_FAILED"
+                            else -> "DOWNLOAD_FAILED"
+                        },
+                    )
                     !signed -> it.copy(downloading = false, error = "SIGNER_MISMATCH")
                     else -> it.copy(downloading = false, readyToInstall = file)
                 }
             }
         }
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     fun dismissError() = _state.update { it.copy(error = null) }
