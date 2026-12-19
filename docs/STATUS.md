@@ -1697,3 +1697,36 @@ So nothing changed in the app. Clean paper stays as it is: optional, default off
 
 Next measurement: labelled crops for the three things that decide this - blank paper, real pale marks, and
 reverse-side bleed-through, which none of these numbers has separated yet.
+
+## Clean Paper: measured properly, the shipped pass wins, and the earlier "defect" was overstated
+
+Two things were wrong with the earlier measurements. "Mottle" was a plain standard deviation, which counts a page's
+gentle shading as noise. And "faint marks kept" counted absolute darkness, which penalises whitening for doing its
+job: a pencil dot at 216 against paper at 237 has a contrast of 21, and the same dot at 230 against paper at 255 has
+24. The number that matters is contrast against the local paper, and a high-pass residual for noise.
+
+Five methods, seven paper photos, measured on those two axes plus how much of the paper actually goes white:
+
+| method | contrast out (in: 123.9) | paper turned white | mottle (high-pass) |
+|---|---|---|---|
+| **shipped (LO 0.55, HI 0.95)** | **198.9** | **98.3%** | **0.87** |
+| gentler curve, dead zone 0.99 | 188.7 | 100.0% | 0.20 |
+| per-pixel confidence classifier | 170.3 | 93.4% | 6.64 |
+| never lighten a mark (hard) | 198.6 | 93.4% | 5.61 |
+| never lighten a coherent mark (3x3 median) | 198.7 | 93.5% | 5.54 |
+
+The shipped pass is the best of the five on contrast and on whitening, and second only to the dead-zone curve on
+noise, which is the one that loses pale colour. Nothing here justifies changing it, so nothing changed.
+
+Labelled crops, per class, on `image-85eae986.jpg` (`clean-paper-labelled-crops.png` shows each region before and
+after): strong text 132 -> 57 against paper 222 -> 254, contrast 90 -> 197; coloured fill 150 -> 72 against paper
+235 -> 255, contrast 85 -> 183; pale printed dots 216 -> 230 against paper 237 -> 255, contrast 21 -> 25. Every
+class gains contrast against its own paper. The dots are not being wiped; they are being kept at a constant
+distance from a paper that moved up.
+
+So the earlier entry's "grey ghosting and ink counts rising 1.2-1.95x" was over-read: with 98.3% of flat paper going
+pure white and a high-pass residual of 0.87, what rises is contrast, not damage. Whether he likes that look is a
+question for him, not something a metric can settle, and it is not a question to put to him while he is away.
+
+What is still genuinely open: reverse-side bleed-through, which none of these photos shows clearly enough to label,
+so it remains unmeasured rather than assumed either way.
