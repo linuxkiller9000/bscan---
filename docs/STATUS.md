@@ -2056,3 +2056,26 @@ off. Without the handoff that test fails on the null snapshot.
 0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `5b914287…a291b`, patch from the published 0.6.3 8,335,386
 bytes (sha256 `30610335…40f8bc`), and the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and that patch
 byte for byte. Logic suite green, all 14 render classes green, lint clean.
+
+## The manifest can carry a patch per base (unreleased, in 0.6.5)
+
+One patch field can only serve one installed build, so a second phone on a different build was facing the whole 90 MB.
+`UpdateManifest` now also reads an optional `patches` array: each entry is pinned to its own base by versionCode and by
+the exact base APK's SHA-256, `patchFor` picks the entry matching what is installed, and anything else still falls
+back to the whole APK. The old single fields are read unchanged, so a build that predates the array keeps working -
+which matters, because 0.6.3 and 0.6.4 are already out and cannot be changed.
+
+A malformed entry is dropped instead of taking the manifest down with it: the applier checks the base SHA itself, so a
+dropped entry can cost a phone the small download and nothing else. Top-level fields are read from the text before the
+array, so a patch entry's own `bytes` and `sha256` can never be mistaken for the app's.
+
+Both patches are built and proven: 0.6.3→0.6.5 is 8,336,693 B (sha256 `22f99346…115debc`) and 0.6.4→0.6.5 is
+8,336,695 B (sha256 `5e74a7ec…6ea15cc`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
+`PreparedManifestEntryTest` parses the exact entry `docs/RELEASE-0.6.5.md` says will be published and asserts both
+bases find their patch, so the file is proven readable before it is applied rather than after.
+
+The choice the release still has to make: the single fields can name only one base, and 0.6.3/0.6.4 phones read only
+those. The prepared entry names 0.6.4.
+
+0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `a466cfc5…235a12`, versionCode 65, same signing key, `unzip -t`
+clean.

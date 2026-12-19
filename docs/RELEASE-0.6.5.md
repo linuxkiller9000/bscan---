@@ -5,11 +5,12 @@ base, so the route he is testing keeps working until Main picks the moment.
 
 | | |
 |---|---|
-| APK | `BScan-v0.6.5.apk`, 89,735,025 bytes, versionCode 65, sha256 `5b914287…a291b` |
+| APK | `BScan-v0.6.5.apk`, 89,735,025 bytes, versionCode 65, sha256 `a466cfc5…235a12` |
 | signer | `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`, same key as every release |
 | `unzip -t` | clean |
-| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,335,386 bytes (9.3%), sha256 `30610335…40f8bc` |
-| patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and that patch, byte identical, 2.2 s, 16 MB peak heap |
+| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,336,693 bytes (9.3%), sha256 `22f99346…115debc` |
+| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,336,695 bytes (9.3%), sha256 `5e74a7ec…6ea15cc` |
+| patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and from the published 0.6.4 APK, each with its own patch, both byte identical to the build |
 
 ## Release notes, as they would go out
 
@@ -45,14 +46,28 @@ that keeps his projects, and the cut screens on a real display. Nothing in this 
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
   "apkBytes": 89735025,
-  "sha256": "5b91428774fffa6ec539b25451b83366e5c166b4fed31b8e68672491f01a291b",
-  "patchFromVersionCode": 63,
-  "patchFromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
-  "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-  "patchBytes": 8335386,
-  "patchSha256": "30610335872c2d2ba20844aa013460c64d048804a05e5f5bb23f73c89540f8bc"
+  "sha256": "a466cfc5cd858903eccc397d09cafc1b7fa391b0e5e9d368e8ec5b7028235a12",
+  "patchFromVersionCode": 64,
+  "patchFromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
+  "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
+  "patchBytes": 8336695,
+  "patchSha256": "5e74a7ecc237eefb9993f94cd259bde4b561208628df36c3e0593eb986ea15cc",
+  "patches": [
+    {"fromVersionCode": 64, "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
+     "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
+     "bytes": 8336695, "sha256": "5e74a7ecc237eefb9993f94cd259bde4b561208628df36c3e0593eb986ea15cc"},
+    {"fromVersionCode": 63, "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
+     "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
+     "bytes": 8336693, "sha256": "22f99346366bff99178d6dbb72490bfd45a89e77edf7e38593b928ae8115debc"}
+  ]
 }
 ```
 
-The patch is built against 0.6.3 - the build he has - so a phone on 0.6.3 gets the small update. A phone on 0.6.4
-would take the whole APK, which is the honest consequence of the manifest carrying one base.
+Both patches are built and each was proven by rebuilding 0.6.5 from that exact published APK.
+
+Which base the **single** fields name is a choice only the release can make, because a phone on 0.6.3 or 0.6.4 reads
+only those fields - the array is invisible to it. The entry above names 0.6.4, on the reading that his phone is on
+0.6.4 since that is what the live manifest has been offering. If he is on 0.6.3, swap the two blocks: point the single
+fields at the 63 entry and the array keeps both. The cost of naming 64 is that a 0.6.3 phone downloads the whole APK;
+the cost of naming 63 is the same for a 0.6.4 phone. From 0.6.5 onward every build reads the array, so both bases are
+served automatically and this stops being a choice.
