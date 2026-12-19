@@ -438,7 +438,7 @@ dialog itself renders correctly.
   reading order (right-to-left across columns of sideways text) is a heuristic: vertical boxes are read
   as one block before the upright ones.
 - **Spread splitting** only triggers on a dark gutter. Flat-lit spreads are not split automatically
-  (deliberate, see above); the manual cut action is missing.
+  (deliberate, see above); the manual "Cut in two" action exists and now takes a position (see below).
 - **The template grid** is now one shared grid and unit-tested, but nobody has looked at it on the phone
   or in a PDF viewer. The report from the owner was text floating between rules; the cause was two
   different line-height computations plus font padding, both fixed.
@@ -809,10 +809,9 @@ exactly a page he would search.
 Tests: the snippet lands on the match rather than the top of the page, and it finds a marked word from an
 unmarked query. Both in `SearchRowTest`, which also renders the row for the screenshot.
 
-Known gap, next: the database match itself still compares the normalised query against the raw stored text, so
-a page whose text carries harakat is not found at all by an unmarked query. The honest fix is a normalised
-text column written alongside `ocr_text` and `edited_text`, with a real Room migration and a backfill of the
-existing pages. That is a schema change and it gets its own step, not a rushed one.
+That gap is closed (later than this entry was written): `search_text` is a real column, `MIGRATION_6_7`
+backfills it for pages that already exist, `ProjectDao.searchPages` matches against it with `ESCAPE '\'`, and
+`refreshSearchText` keeps it in step on every write. A page that prints harakat is found by an unmarked query.
 
 ## The Arabic heading now measures equal to the Latin one (v0.5.24)
 
@@ -1830,3 +1829,33 @@ is no further detector work that would not be guessing. Standing arrangement:
 - No scheduled research runs until there is new phone evidence or Main asks. No request to the user for more photos.
 - The facing-page item stays open, with the two missing negatives named: a true single landscape sheet and a
   low-contrast single page.
+
+## "Cut in two" now cuts where the gutter actually is (unreleased, source only)
+
+The manual cut was fixed at the middle. On his own photos the gutter sits at about 78% of the page, so a cut at
+50% slices the target page and leaves the facing page's edge in the right-hand half - the exact thing the cut is
+meant to fix. The position is now his to choose.
+
+- `Quad.splitVertically(at)` cuts both the top and the bottom edge at the same fraction, so a page photographed at
+  an angle splits into two page-shaped quads rather than wedges, and the fraction is clamped to 0.05..0.95 so a
+  half is never a sliver.
+- `splitPageInTwo(pageId, atFraction)` clamps to 0.15..0.85 before cutting, so a stray value cannot produce a
+  one-pixel page.
+- The dialog has a slider, 15% to 85%, starting at the middle, with the position written out ("Cut at 78% across
+  the page"). Both languages.
+
+Tested: `QuadSplitTest` gained the gutter-position case (0.78, both edges), the clamp case, and the slanted-page
+case that checks the top and bottom fractions agree. `SplitDialogRenderTest` renders the dialog at 360dp and it was
+looked at: the slider thumb is reachable and the copy fits. The logic half of the suite passes with the new
+signature.
+
+Two things this does not fix, recorded rather than glossed:
+- The left-hand page keeps the OCR text of the whole photo, because the text belongs to the page record that was
+  split. Re-reading the half is the way to correct it. Clearing it automatically would throw away his edits.
+- Both halves share the original page's thumbnail, which is a thumbnail of the whole photo.
+
+Neither is new with the slider; both are the older 50/50 cut's behaviour and are the next thing to fix here.
+
+Not published: `docs/update.json` stays at 0.6.4 with the 0.6.3 base until that route is proven on the phone. When
+a release does go out it will carry a patch generated from the published 0.6.3 file, so the delivered route keeps
+working.

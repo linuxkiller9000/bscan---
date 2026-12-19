@@ -183,11 +183,11 @@ class EditorViewModel(
     }
 
     /** Cut this page into two: an open book shot as one page becomes two pages. */
-    fun splitInTwo(onDone: () -> Unit) {
+    fun splitInTwo(onDone: () -> Unit, atFraction: Float = 0.5f) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null, messageRes = null) }
         viewModelScope.launch {
-            val result = container.projectRepository.splitPageInTwo(pageId)
+            val result = container.projectRepository.splitPageInTwo(pageId, atFraction)
             _state.update {
                 it.copy(
                     busy = false,

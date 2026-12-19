@@ -144,7 +144,8 @@
 %1$s</string>
     <string name="settings_crash_test_note">لنسخ التطوير فقط. الضغط هنا يُغلق التطبيق عمدًا لتتأكد أن التشغيل التالي يعرض السبب.</string>
     <string name="settings_crash_test_action">أغلق التطبيق عمدًا</string>
-    <string name="edit_split_confirm">هل تريد قطع هذه الصفحة إلى صفحتين من المنتصف؟ الكتاب المفتوح في صورة واحدة يصبح صفحتين، وكل نصف يحتفظ بالصورة الأصلية.</string>
+    <string name="edit_split_confirm">الكتاب المفتوح في صورة واحدة يصبح صفحتين، وكل نصف يحتفظ بالصورة الأصلية.</string>
+    <string name="edit_split_where">القطع عند %1$d%% من عرض الصفحة</string>
     <string name="editor_read_again">اقرأ هذه الصفحة</string>
     <string name="editor_read_done">تمت قراءة نص هذه الصفحة من جديد.</string>
     <string name="editor_read_failed">تعذّرت قراءة هذه الصفحة.</string>

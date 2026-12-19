@@ -49,4 +49,43 @@ class QuadSplitTest {
         assertEquals((tilted.y(0) + tilted.y(1)) / 2f, left.y(1), 0.0001f)
         assertTrue(left.area() > 0.2f && right.area() > 0.2f)
     }
+
+    @Test
+    fun theCutCanSitWhereTheGutterActuallyIs() {
+        // His own photos put the gutter at about 78% of the page, not at the middle: a cut at the middle would
+        // slice the target page in half and leave the facing page's edge in the right-hand half.
+        val page = Quad(floatArrayOf(0.1f, 0.1f, 0.9f, 0.1f, 0.9f, 0.9f, 0.1f, 0.9f))
+        val (left, right) = page.splitVertically(0.78f)
+        assertEquals(0.724f, left.x(1), 0.001f)   // 0.1 + 0.8 * 0.78
+        assertEquals(0.724f, right.x(0), 0.001f)
+        assertEquals(0.724f, left.x(2), 0.001f)
+        assertEquals(0.1f, left.x(0), 0.001f)
+        assertEquals(0.9f, right.x(1), 0.001f)
+        assertTrue(left.isValid())
+        assertTrue(right.isValid())
+        assertEquals(page.area(), left.area() + right.area(), 0.005f)
+    }
+
+    @Test
+    fun aCutAtTheEdgeIsPulledBackSoNeitherHalfIsASliver() {
+        val page = Quad.FULL
+        val (left, right) = page.splitVertically(0f)
+        assertEquals(0.05f, left.x(1), 0.001f)
+        val (left2, right2) = page.splitVertically(1f)
+        assertEquals(0.95f, left2.x(1), 0.001f)
+        assertEquals(0.95f, right2.x(0), 0.001f)
+    }
+
+    @Test
+    fun aSlantedPageIsCutAtTheSameFractionOnBothEdges() {
+        // A photo taken at an angle: the top edge is shorter than the bottom one. The cut follows both edges at
+        // the same fraction, so the two halves stay page-shaped instead of becoming wedges.
+        val page = Quad(floatArrayOf(0.20f, 0.10f, 0.80f, 0.14f, 0.92f, 0.90f, 0.08f, 0.86f))
+        val (left, right) = page.splitVertically(0.6f)
+        val topFrac = (left.x(1) - page.x(0)) / (page.x(1) - page.x(0))
+        val bottomFrac = (left.x(2) - page.x(3)) / (page.x(2) - page.x(3))
+        assertEquals(0.6f, topFrac, 0.001f)
+        assertEquals(0.6f, bottomFrac, 0.001f)
+        assertTrue(left.isValid() && right.isValid())
+    }
 }

@@ -41,7 +41,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bscan.app.R
 import com.bscan.app.core.model.ScanFilter
@@ -99,19 +103,15 @@ fun EditorScreen(
             return@Scaffold
         }
         if (confirmSplit) {
-            AlertDialog(
-                onDismissRequest = { confirmSplit = false },
-                title = { Text(stringResource(R.string.edit_split_two)) },
-                text = { SplitConfirmText() },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmSplit = false
-                        viewModel.splitInTwo(onBack)
-                    }) { Text(stringResource(R.string.edit_split_two)) }
+            var cutAt by remember { mutableFloatStateOf(0.5f) }
+            SplitDialog(
+                cutAt = cutAt,
+                onCutChange = { cutAt = it },
+                onConfirm = {
+                    confirmSplit = false
+                    viewModel.splitInTwo(onBack, cutAt)
                 },
-                dismissButton = {
-                    TextButton(onClick = { confirmSplit = false }) { Text(stringResource(R.string.action_cancel)) }
-                },
+                onDismiss = { confirmSplit = false },
             )
         }
         val base = ui.base
@@ -412,4 +412,33 @@ internal fun EditorTopBarActions(
 @Composable
 internal fun SplitConfirmText() {
     Text(stringResource(R.string.edit_split_confirm))
+}
+
+/**
+ * The cut, and where it goes. The gutter of a real book is rarely in the middle - on the owner's own photos it
+ * sits at about 78% of the page - so the position is his to set, with the middle as the starting point.
+ */
+@Composable
+internal fun SplitDialog(
+    cutAt: Float,
+    onCutChange: (Float) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.edit_split_two)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SplitConfirmText()
+                Text(
+                    text = stringResource(R.string.edit_split_where, (cutAt * 100).roundToInt()),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+                Slider(value = cutAt, onValueChange = onCutChange, valueRange = 0.15f..0.85f, steps = 13)
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.edit_split_two)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }

@@ -49,7 +49,7 @@ class FakeProjectRepository(
     override fun beginOcrRead(pageId: String): Long = 0L
     override suspend fun saveEditedText(pageId: String, text: String?) = Unit
     override suspend fun saveEditedLines(pageId: String, lines: List<OcrLine>, flowText: String) = Unit
-    override suspend fun splitPageInTwo(pageId: String): Result<Unit> = Result.failure(UnsupportedOperationException())
+    override suspend fun splitPageInTwo(pageId: String, atFraction: Float): Result<Unit> = Result.failure(UnsupportedOperationException())
     override suspend fun restorePreviousOcr(pageId: String) = Unit
     override suspend fun movePageTo(projectId: String, pageId: String, position: Int) = Unit
     override suspend fun movePage(projectId: String, pageId: String, delta: Int) = Unit

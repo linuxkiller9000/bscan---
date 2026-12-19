@@ -49,9 +49,17 @@ data class Quad(val pts: FloatArray) {
      * bottom edge midpoint. Left half first. Corners are TL, TR, BR, BL, so the cut keeps both halves
      * ordered the same way.
      */
-    fun splitVertically(): Pair<Quad, Quad> {
-        val midTopX = (x(0) + x(1)) / 2f; val midTopY = (y(0) + y(1)) / 2f
-        val midBottomX = (x(3) + x(2)) / 2f; val midBottomY = (y(3) + y(2)) / 2f
+    /**
+     * Cut this page into two along a line that runs from the top edge to the bottom edge.
+     *
+     * [at] is how far along those edges the cut sits: 0.5 is the middle, 0.78 is where the gutter of a book
+     * usually is in a photo taken with the target page on the left. Both edges are cut at the same fraction, so
+     * a page photographed at an angle still splits into two quads rather than a wedge.
+     */
+    fun splitVertically(at: Float = 0.5f): Pair<Quad, Quad> {
+        val t = at.coerceIn(0.05f, 0.95f)
+        val midTopX = x(0) + (x(1) - x(0)) * t; val midTopY = y(0) + (y(1) - y(0)) * t
+        val midBottomX = x(3) + (x(2) - x(3)) * t; val midBottomY = y(3) + (y(2) - y(3)) * t
         val left = Quad(floatArrayOf(x(0), y(0), midTopX, midTopY, midBottomX, midBottomY, x(3), y(3)))
         val right = Quad(floatArrayOf(midTopX, midTopY, x(1), y(1), x(2), y(2), midBottomX, midBottomY))
         return left to right

@@ -88,7 +88,7 @@ interface ProjectRepository {
      * Cuts one page into two down the middle (an open book photographed as one page). The original photo is
      * kept and used by both halves; the right half becomes a new page straight after this one.
      */
-    suspend fun splitPageInTwo(pageId: String): Result<Unit>
+    suspend fun splitPageInTwo(pageId: String, atFraction: Float = 0.5f): Result<Unit>
 
     /** Swaps the engine text back to what it was before the last run. */
     suspend fun restorePreviousOcr(pageId: String)
@@ -366,11 +366,12 @@ class LocalProjectRepository(
         }
     }
 
-    override suspend fun splitPageInTwo(pageId: String): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun splitPageInTwo(pageId: String, atFraction: Float): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val page = projectDao.getPage(pageId) ?: error("page not found")
             val crop = Quad.parse(page.cropQuad) ?: Quad.FULL
-            val (left, right) = crop.splitVertically()
+            // Never so close to an edge that a half is a sliver: the smallest half here is 15% of the page.
+            val (left, right) = crop.splitVertically(atFraction.coerceIn(0.15f, 0.85f))
             val pages = projectDao.getPages(page.projectId).sortedBy { it.pageOrder }
             // Make room: everything after this page moves down one.
             pages.filter { it.pageOrder > page.pageOrder }.forEach { later ->
