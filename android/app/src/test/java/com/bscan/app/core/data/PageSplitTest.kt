@@ -105,8 +105,14 @@ class PageSplitTest {
                 assertNull("$id still shows text", page.ocrText)
                 assertNull("$id still shows a correction", page.editedText)
                 assertNull("$id is still searchable by the whole page's words", page.searchText)
-                assertEquals("$id lost the text instead of keeping it", "whole page, corrected by him", page.ocrPreviousText)
+                // The spread's text is kept in the rollback snapshot, not in this half's own OCR history.
+                assertNull("$id put the whole spread into its own history", page.ocrPreviousText)
             }
+            // The rollback copy sits on the page that keeps the id, which is the one an undo restores.
+            val snapshot = SplitSnapshot.decode(db.projectDao().getPage("a")!!.splitSnapshot)
+            assertNotNull("the rollback copy is gone", snapshot)
+            assertEquals("whole page, corrected by him", snapshot!!.editedText)
+            assertEquals("whole page engine text", snapshot.ocrText)
             // The words he corrected on the whole page no longer find either half.
             assertTrue(repo.searchPages("corrected").isEmpty())
         }
@@ -235,21 +241,37 @@ class PageSplitTest {
     }
 
     @Test
-    fun theWholePageBackupIsStillRecoverableAfterTheEditorIsGone() {
-        // "Restore previous OCR" is the path that survives leaving the editor: it has to bring back the whole-page
-        // text, his correction and his per-line edits, not just the engine text.
+    fun normalOcrHistoryDoesNotReachIntoTheWholeSpreadBackup() {
+        // "Restore previous OCR" is this half's own history. Pulling the whole-spread text back through it would
+        // bring back text and line coordinates that belong to the spread, not to this half.
         val lines = "{\"lines\":[{\"text\":\"line one\"}]}"
         runBlocking { db.projectDao().updateEditedLines("a", lines, "whole page, corrected by him") }
         split()
         runBlocking {
-            // A re-read of the half replaces the engine text; the backup must still be there.
             db.projectDao().updateOcr("a", "left half read", "ar", 80, null)
             repo.restorePreviousOcr("a")
             val page = db.projectDao().getPage("a")!!
-            assertEquals("whole page engine text", page.ocrText)
-            assertEquals("whole page, corrected by him", page.editedText)
-            assertEquals(lines, page.editedLines)
-            assertNull(page.splitSnapshot)
+            // There was no earlier engine text on this half, so its own history has nothing to swap back and the
+            // half keeps the text it just got. What matters is that the spread did not leak in.
+            assertEquals("left half read", page.ocrText)
+            assertNull("the whole-spread text leaked into this half", page.editedText)
+            assertNotNull("the backup was consumed by a normal restore", page.splitSnapshot)
+            assertNull("the spread leaked into the half's own history", page.ocrPreviousText)
+        }
+    }
+
+    @Test
+    fun theSpreadComesBackOnlyThroughTheFullUndo() {
+        split()
+        runBlocking {
+            val left = db.projectDao().getPage("a")!!
+            val snapshot = SplitSnapshot.decode(left.splitSnapshot)!!
+            assertEquals("whole page, corrected by him", snapshot.editedText)
+            // The full undo is the one path that puts the spread back, crop and text together.
+            assertTrue(repo.undoSplit("a", db.projectDao().getPages("p1").first { it.pageOrder == 1 }.id, null).isSuccess)
+            val restored = db.projectDao().getPage("a")!!
+            assertEquals("whole page, corrected by him", restored.editedText)
+            assertEquals(Quad.FULL.serialize(), restored.cropQuad)
         }
     }
 

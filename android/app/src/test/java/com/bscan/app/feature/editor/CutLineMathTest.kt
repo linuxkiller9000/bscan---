@@ -2,50 +2,63 @@ package com.bscan.app.feature.editor
 
 import com.bscan.app.processing.Quad
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The line on the preview and the cut that is actually made have to agree, including when the page is letterboxed
- * inside the preview box or the crop is not the full frame. The first version drew the line at a fraction of the
- * box, which put it in the margin beside the page.
+ * The line on the preview has to be the cut that is actually made, in screen coordinates.
+ *
+ * A vertical line at a percentage is not that cut: the split takes the point a fraction along the top edge and the
+ * point the same fraction along the bottom edge, and on a page photographed at an angle those points are not above
+ * one another. These tests compare the drawn segment with the corners the split produces, through the same
+ * letterboxing the image gets.
  */
 class CutLineMathTest {
 
-    private fun fractionOf(x: Float, boxWidth: Float, boxHeight: Float, w: Int, h: Int): Float {
+    private fun drawnRect(boxWidth: Float, boxHeight: Float, w: Int, h: Int): FloatArray {
         val scale = minOf(boxWidth / w, boxHeight / h)
-        val drawn = w * scale
-        val left = (boxWidth - drawn) / 2f
-        return (x - left) / drawn
+        val drawnW = w * scale
+        val drawnH = h * scale
+        return floatArrayOf((boxWidth - drawnW) / 2f, (boxHeight - drawnH) / 2f, drawnW, drawnH)
     }
 
     @Test
-    fun theLineSitsOnTheDrawnPageWhenItIsLetterboxed() {
-        // A tall photo in a wide box: the page is centred with margins on both sides.
-        val x = cutLineX(boxWidth = 900f, boxHeight = 400f, imageWidth = 300, imageHeight = 400, cutAt = 0.78f)
-        assertEquals(0.78f, fractionOf(x, 900f, 400f, 300, 400), 0.0005f)
+    fun aFullPageCutsWithAVerticalLine() {
+        val seg = cutSegment(900f, 400f, 300, 400, Quad.FULL, 0.78f)
+        assertEquals("the cut should be vertical on a square-on page", seg[0], seg[2], 0.0005f)
+        val rect = drawnRect(900f, 400f, 300, 400)
+        assertEquals(rect[0] + rect[2] * 0.78f, seg[0], 0.0005f)
     }
 
     @Test
-    fun theLineFollowsTheSliderAcrossItsWholeRange() {
-        for (cut in listOf(0.15f, 0.3f, 0.5f, 0.78f, 0.85f)) {
-            val x = cutLineX(600f, 600f, 480, 640, cut)
-            assertEquals(cut, fractionOf(x, 600f, 600f, 480, 640), 0.0005f)
-        }
-    }
-
-    @Test
-    fun theLineAndTheSplitAgreeOnASkewedPage() {
-        // A page photographed at an angle, cropped to something that is not the full frame.
+    fun aSkewedCropCutsOnASlantedSegmentAndTheEndsMatchTheCrop() {
+        // The page is photographed at an angle, so the top edge is shorter and shifted from the bottom one.
         val crop = Quad(floatArrayOf(0.18f, 0.09f, 0.82f, 0.13f, 0.90f, 0.88f, 0.10f, 0.85f))
         val cut = 0.78f
-        val (left, right) = crop.splitVertically(cut)
-        // The cut point on each edge is the same fraction along that edge as the line's fraction across the preview.
-        val topFraction = (left.x(1) - crop.x(0)) / (crop.x(1) - crop.x(0))
-        val bottomFraction = (left.x(2) - crop.x(3)) / (crop.x(2) - crop.x(3))
-        assertEquals(cut, topFraction, 0.0005f)
-        assertEquals(cut, bottomFraction, 0.0005f)
-        // And both halves start exactly where the other ends, so no column of the page is lost or doubled.
-        assertEquals(left.x(1), right.x(0), 0.00001f)
-        assertEquals(left.x(2), right.x(3), 0.00001f)
+        val seg = cutSegment(600f, 800f, 480, 640, crop, cut)
+        val rect = drawnRect(600f, 800f, 480, 640)
+        val (leftHalf, _) = crop.splitVertically(cut)
+        // The drawn start is the split's top corner, in screen coordinates; the drawn end is its bottom corner.
+        assertEquals(rect[0] + rect[2] * leftHalf.x(1), seg[0], 0.0005f)
+        assertEquals(rect[1] + rect[3] * leftHalf.y(1), seg[1], 0.0005f)
+        assertEquals(rect[0] + rect[2] * leftHalf.x(2), seg[2], 0.0005f)
+        assertEquals(rect[1] + rect[3] * leftHalf.y(2), seg[3], 0.0005f)
+        // And it really is slanted, which is the whole point.
+        assertTrue("the segment should not be vertical on a skewed crop", kotlin.math.abs(seg[0] - seg[2]) > 2f)
+    }
+
+    @Test
+    fun theSegmentFollowsTheSliderAndStaysInsideTheDrawnPage() {
+        val crop = Quad(floatArrayOf(0.12f, 0.07f, 0.88f, 0.10f, 0.91f, 0.92f, 0.09f, 0.90f))
+        val rect = drawnRect(500f, 700f, 400, 600)
+        for (cut in listOf(0.15f, 0.3f, 0.5f, 0.78f, 0.85f)) {
+            val seg = cutSegment(500f, 700f, 400, 600, crop, cut)
+            for (i in listOf(0, 2)) {
+                assertTrue("the cut left the page at $cut", seg[i] >= rect[0] - 0.5f && seg[i] <= rect[0] + rect[2] + 0.5f)
+            }
+            for (i in listOf(1, 3)) {
+                assertTrue("the cut left the page at $cut", seg[i] >= rect[1] - 0.5f && seg[i] <= rect[1] + rect[3] + 0.5f)
+            }
+        }
     }
 }

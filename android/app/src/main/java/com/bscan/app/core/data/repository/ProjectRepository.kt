@@ -395,7 +395,8 @@ class LocalProjectRepository(
                 ocrText = null,
                 ocrLanguage = null,
                 ocrConfidence = null,
-                ocrPreviousText = wholePhotoText ?: page.ocrPreviousText,
+                // The half's own history starts empty; the spread lives in split_snapshot only.
+                ocrPreviousText = null,
                 ocrLines = null,
                 editedText = null,
                 editedLines = null,
@@ -410,7 +411,9 @@ class LocalProjectRepository(
                 ocrText = null,
                 ocrLanguage = null,
                 ocrConfidence = null,
-                ocrPreviousText = cleared.ocrPreviousText,
+                // The half's own history starts empty. The spread's text lives only in split_snapshot: leaving it
+                // here would let a plain "restore previous OCR" pull the whole spread onto one half.
+                ocrPreviousText = null,
                 ocrLines = null,
                 editedText = null,
                 editedLines = null,
@@ -430,10 +433,13 @@ class LocalProjectRepository(
             )
             val newId = java.util.UUID.randomUUID().toString()
             val now = System.currentTimeMillis()
+            // Both halves keep the photo, but not the same name: two pages called "Page 1" is a library bug.
+            val rightHalfName = rightHalfNameFor(page.displayName)
             projectDao.insertPages(
                 listOf(
                     cleared.copy(
                         id = newId,
+                        displayName = rightHalfName,
                         pageOrder = page.pageOrder + 1,
                         cropQuad = right.serialize(),
                         createdAtEpochMs = now,
@@ -502,27 +508,7 @@ class LocalProjectRepository(
 
     override suspend fun restorePreviousOcr(pageId: String) {
         textWrites.withLock {
-            val page = projectDao.getPage(pageId) ?: return@withLock
-            val snapshot = SplitSnapshot.decode(page.splitSnapshot)
-            if (snapshot != null) {
-                // A page that was cut in two keeps its whole-page backup here, so "restore previous OCR" still
-                // brings back everything - the engine text, his correction and his per-line edits - long after
-                // the editor that made the cut is gone.
-                projectDao.updateTextColumns(
-                    pageId,
-                    ocrText = snapshot.ocrText,
-                    ocrLanguage = page.ocrLanguage,
-                    ocrConfidence = page.ocrConfidence,
-                    ocrPreviousText = page.ocrPreviousText,
-                    ocrLines = page.ocrLines,
-                    editedText = snapshot.editedText,
-                    editedLines = snapshot.editedLines,
-                    searchText = null,
-                )
-                projectDao.setSplitSnapshot(pageId, null)
-            } else {
-                projectDao.restorePreviousOcr(pageId)
-            }
+            projectDao.restorePreviousOcr(pageId)
             refreshSearchText(pageId)
         }
     }
@@ -577,6 +563,12 @@ class LocalProjectRepository(
         fileManager.deletePageFiles(if (shared) null else page.originalFilePath, page.thumbnailFilePath)
         projectDao.reorder(page.projectId, projectDao.getPages(page.projectId).map { it.id }, System.currentTimeMillis())
     }
+
+    /**
+     * What the right-hand half is called. Kept out of the repository's constructor so the name can be resolved from
+     * resources by the caller; this is the fallback that always works.
+     */
+    private fun rightHalfNameFor(leftName: String): String = "$leftName (right)"
 
     /** Two crops are the same when every corner agrees to within a thousandth of the page. */
     private fun sameQuad(a: Quad?, b: Quad?): Boolean {

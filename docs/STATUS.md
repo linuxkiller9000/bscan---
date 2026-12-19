@@ -1951,3 +1951,28 @@ images, written to `split-thumb-left.png` and `split-thumb-right.png` and inspec
 crop, not the view-model call that stores them; that path still needs a device.
 
 Suite: 300 tests, 0 failures, logic half.
+
+## The spread backup is its own thing, and the cut line is the real segment (unreleased)
+
+Two corrections from Main's read of the last change, plus two bugs the tests then found.
+
+**"Restore previous OCR" no longer reaches into the whole-spread backup.** That entry point is a half's own OCR
+history, and using it to bring the whole spread back would put stale whole-spread words into that half's search and
+its line boxes would no longer match the half's crop. The split now leaves `ocr_previous_text` empty on both halves,
+and the spread lives only in `split_snapshot`. The only path back is the full undo, which restores crop and text
+together. Tested: a re-read of a half followed by a normal restore leaves the snapshot alone and does not pull the
+spread in; the full undo is what brings it back.
+
+**The preview line is the segment the split actually makes.** A vertical line at a percentage is not the cut: the
+split takes the point a fraction along the top edge and the point the same fraction along the bottom edge, and on a
+page photographed at an angle those are not above one another. The dialog now draws the segment between exactly those
+two points, mapped through the same letterboxing as the image. `CutLineMathTest` checks the drawn endpoints against
+the split's corners in screen coordinates on a skewed crop, checks the line is genuinely slanted there, and checks it
+stays inside the page across the slider's range. `split-dialog-360dp.png` shows the slanted line.
+
+Two bugs found while doing that:
+- The whole-spread text was still being written into the left half's `ocr_previous_text`, which is exactly the leak
+  above; caught by the test that asserts a half's own history is empty after a cut.
+- Both halves were called the same thing. The right half is now named "<left name> (right)".
+
+Suite: 301 tests, 0 failures, logic half.

@@ -109,6 +109,7 @@ fun EditorScreen(
             SplitDialog(
                 cutAt = cutAt,
                 preview = ui.base,
+                crop = ui.cropDraft,
                 onCutChange = { cutAt = it },
                 onConfirm = {
                     confirmSplit = false
@@ -430,24 +431,46 @@ internal fun SplitConfirmText() {
  * sits at about 78% of the page - so the position is his to set, with the middle as the starting point.
  */
 /**
- * Where the cut line is drawn, in the coordinates of the preview box.
+ * Where the cut segment is drawn, in the coordinates of the preview box: the two points the split will actually
+ * cut between.
  *
- * The page is letterboxed inside that box, so the line has to be placed on the drawn image, not on the box: at
- * 78% of the box it sat in the margin beside the page. This is the arithmetic, kept separate so it can be tested
- * against the crop the split actually produces.
+ * A vertical line at a percentage is not the cut. The split takes the point a fraction along the top edge and the
+ * point the same fraction along the bottom edge, and on a page photographed at an angle those two points are not
+ * above one another - the cut is a slanted segment, and the crop is rectified afterwards. So the line is drawn
+ * between the same two points the split uses, mapped through the same letterboxing as the image.
  */
-internal fun cutLineX(boxWidth: Float, boxHeight: Float, imageWidth: Int, imageHeight: Int, cutAt: Float): Float {
-    if (imageWidth <= 0 || imageHeight <= 0) return boxWidth * cutAt
+internal fun cutSegment(
+    boxWidth: Float,
+    boxHeight: Float,
+    imageWidth: Int,
+    imageHeight: Int,
+    crop: Quad?,
+    cutAt: Float,
+): FloatArray {
+    val f = cutAt.coerceIn(0f, 1f)
+    val (leftHalf, _) = (crop ?: Quad.FULL).splitVertically(f)
+    // Top point is the cut's top corner, bottom point its bottom corner, both in photo coordinates.
+    val topX = leftHalf.x(1); val topY = leftHalf.y(1)
+    val bottomX = leftHalf.x(2); val bottomY = leftHalf.y(2)
+    if (imageWidth <= 0 || imageHeight <= 0) {
+        return floatArrayOf(boxWidth * topX, boxHeight * topY, boxWidth * bottomX, boxHeight * bottomY)
+    }
     val scale = minOf(boxWidth / imageWidth, boxHeight / imageHeight)
-    val drawnWidth = imageWidth * scale
-    val left = (boxWidth - drawnWidth) / 2f
-    return left + drawnWidth * cutAt.coerceIn(0f, 1f)
+    val drawnW = imageWidth * scale
+    val drawnH = imageHeight * scale
+    val left = (boxWidth - drawnW) / 2f
+    val top = (boxHeight - drawnH) / 2f
+    return floatArrayOf(
+        left + topX * drawnW, top + topY * drawnH,
+        left + bottomX * drawnW, top + bottomY * drawnH,
+    )
 }
 
 @Composable
 internal fun SplitDialog(
     cutAt: Float,
     preview: android.graphics.Bitmap? = null,
+    crop: Quad? = null,
     onCutChange: (Float) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -469,11 +492,11 @@ internal fun SplitDialog(
                             modifier = Modifier.fillMaxSize(),
                         )
                         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                            val x = cutLineX(size.width, size.height, preview.width, preview.height, cutAt)
+                            val seg = cutSegment(size.width, size.height, preview.width, preview.height, crop, cutAt)
                             drawLine(
                                 color = androidx.compose.ui.graphics.Color(0xFFFF5252),
-                                start = androidx.compose.ui.geometry.Offset(x, 0f),
-                                end = androidx.compose.ui.geometry.Offset(x, size.height),
+                                start = androidx.compose.ui.geometry.Offset(seg[0], seg[1]),
+                                end = androidx.compose.ui.geometry.Offset(seg[2], seg[3]),
                                 strokeWidth = 3.dp.toPx(),
                             )
                         }

@@ -36,6 +36,10 @@ class SplitDialogRenderTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     SplitDialog(
                         cutAt = 0.78f,
+                        // A page photographed at an angle: the cut has to follow the crop, not the box.
+                        crop = com.bscan.app.processing.Quad(
+                            floatArrayOf(0.12f, 0.06f, 0.86f, 0.12f, 0.94f, 0.90f, 0.06f, 0.84f),
+                        ),
                         // A stand-in page: two columns of "text" so the cut line can be seen crossing the page.
                         preview = Bitmap.createBitmap(240, 320, Bitmap.Config.ARGB_8888).apply {
                             val paint = Paint().apply { color = Color.rgb(250, 250, 245) }
