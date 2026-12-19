@@ -108,8 +108,10 @@ fun EditorScreen(
             var cutAt by remember { mutableFloatStateOf(0.5f) }
             SplitDialog(
                 cutAt = cutAt,
-                preview = ui.base,
+                // The preview he is looking at, rotation and all, so the line is on the page as he sees it.
+                preview = ui.preview ?: ui.base,
                 crop = ui.cropDraft,
+                rotationDegrees = ui.edits.rotationDegrees,
                 onCutChange = { cutAt = it },
                 onConfirm = {
                     confirmSplit = false
@@ -446,12 +448,27 @@ internal fun cutSegment(
     imageHeight: Int,
     crop: Quad?,
     cutAt: Float,
+    rotationDegrees: Int = 0,
 ): FloatArray {
     val f = cutAt.coerceIn(0f, 1f)
-    val (leftHalf, _) = (crop ?: Quad.FULL).splitVertically(f)
-    // Top point is the cut's top corner, bottom point its bottom corner, both in photo coordinates.
-    val topX = leftHalf.x(1); val topY = leftHalf.y(1)
-    val bottomX = leftHalf.x(2); val bottomY = leftHalf.y(2)
+    val base = crop ?: Quad.FULL
+    // A page he has turned a quarter turn is cut across its crop, so the cut looks left/right on screen.
+    val quarterTurn = ((rotationDegrees % 360) + 360) % 360 % 180 != 0
+    val (firstHalf, _) = if (quarterTurn) base.splitHorizontally(f) else base.splitVertically(f)
+    val ax = if (quarterTurn) firstHalf.x(3) else firstHalf.x(1)
+    val ay = if (quarterTurn) firstHalf.y(3) else firstHalf.y(1)
+    val bx = if (quarterTurn) firstHalf.x(2) else firstHalf.x(2)
+    val by = if (quarterTurn) firstHalf.y(2) else firstHalf.y(2)
+    // Crop coordinates are before the rotation; the preview shows the page after it, so the two points turn too.
+    val rot = ((rotationDegrees % 360) + 360) % 360
+    fun turn(x: Float, y: Float): Pair<Float, Float> = when (rot) {
+        90 -> (1f - y) to x
+        180 -> (1f - x) to (1f - y)
+        270 -> y to (1f - x)
+        else -> x to y
+    }
+    val (topX, topY) = turn(ax, ay)
+    val (bottomX, bottomY) = turn(bx, by)
     if (imageWidth <= 0 || imageHeight <= 0) {
         return floatArrayOf(boxWidth * topX, boxHeight * topY, boxWidth * bottomX, boxHeight * bottomY)
     }
@@ -471,6 +488,7 @@ internal fun SplitDialog(
     cutAt: Float,
     preview: android.graphics.Bitmap? = null,
     crop: Quad? = null,
+    rotationDegrees: Int = 0,
     onCutChange: (Float) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -492,7 +510,9 @@ internal fun SplitDialog(
                             modifier = Modifier.fillMaxSize(),
                         )
                         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                            val seg = cutSegment(size.width, size.height, preview.width, preview.height, crop, cutAt)
+                            val seg = cutSegment(
+                                size.width, size.height, preview.width, preview.height, crop, cutAt, rotationDegrees,
+                            )
                             drawLine(
                                 color = androidx.compose.ui.graphics.Color(0xFFFF5252),
                                 start = androidx.compose.ui.geometry.Offset(seg[0], seg[1]),

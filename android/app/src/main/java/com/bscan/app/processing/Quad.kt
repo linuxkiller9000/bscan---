@@ -65,6 +65,21 @@ data class Quad(val pts: FloatArray) {
         return left to right
     }
 
+    /**
+     * Cut this page into two along a line that runs from the left edge to the right edge.
+     *
+     * Needed for a page he has turned a quarter turn: the crop is expressed before the rotation, so a cut that has
+     * to look left/right on screen is a cut across the crop.
+     */
+    fun splitHorizontally(at: Float = 0.5f): Pair<Quad, Quad> {
+        val t = at.coerceIn(0.05f, 0.95f)
+        val midLeftX = x(0) + (x(3) - x(0)) * t; val midLeftY = y(0) + (y(3) - y(0)) * t
+        val midRightX = x(1) + (x(2) - x(1)) * t; val midRightY = y(1) + (y(2) - y(1)) * t
+        val top = Quad(floatArrayOf(x(0), y(0), x(1), y(1), midRightX, midRightY, midLeftX, midLeftY))
+        val bottom = Quad(floatArrayOf(midLeftX, midLeftY, midRightX, midRightY, x(2), y(2), x(3), y(3)))
+        return top to bottom
+    }
+
     override fun equals(other: Any?) = other is Quad && pts.contentEquals(other.pts)
     override fun hashCode() = pts.contentHashCode()
 

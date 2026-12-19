@@ -403,7 +403,11 @@ class LocalProjectRepository(
             val page = projectDao.getPage(pageId) ?: error("page not found")
             val crop = Quad.parse(page.cropQuad) ?: Quad.FULL
             // Never so close to an edge that a half is a sliver: the smallest half here is 15% of the page.
-            val (left, right) = crop.splitVertically(atFraction.coerceIn(0.15f, 0.85f))
+            // The crop is applied before the rotation, so a page he has turned a quarter turn has to be cut across
+            // the crop for the cut to land beside the text on screen rather than through it.
+            val acrossCrop = page.rotationDegrees % 180 != 0
+            val fraction = atFraction.coerceIn(0.15f, 0.85f)
+            val (left, right) = if (acrossCrop) crop.splitHorizontally(fraction) else crop.splitVertically(fraction)
             val pages = projectDao.getPages(page.projectId).sortedBy { it.pageOrder }
             // Make room: everything after this page moves down one.
             pages.filter { it.pageOrder > page.pageOrder }.forEach { later ->
@@ -449,7 +453,8 @@ class LocalProjectRepository(
                     ocrText = page.ocrText,
                     editedText = page.editedText,
                     editedLines = page.editedLines,
-                    atFraction = atFraction.coerceIn(0.15f, 0.85f),
+                    atFraction = fraction,
+                    acrossCrop = acrossCrop,
                 ).encode(),
             )
             val newId = java.util.UUID.randomUUID().toString()
@@ -583,7 +588,9 @@ class LocalProjectRepository(
         if (right != null && right.pageOrder != left.pageOrder + 1) add("the pages were reordered")
         val original = Quad.parse(snapshot?.cropQuad)
         if (original != null && snapshot != null) {
-            val (expectedLeft, expectedRight) = original.splitVertically(snapshot.atFraction)
+            val (expectedLeft, expectedRight) =
+                if (snapshot.acrossCrop) original.splitHorizontally(snapshot.atFraction)
+                else original.splitVertically(snapshot.atFraction)
             if (!sameQuad(Quad.parse(left.cropQuad), expectedLeft)) add("this half was re-cropped")
             if (right != null && !sameQuad(Quad.parse(right.cropQuad), expectedRight)) add("the right half was re-cropped")
         }
