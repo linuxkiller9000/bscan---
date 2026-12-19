@@ -1428,3 +1428,20 @@ darkens texture it should have left alone.
 So: tuning stops here, the filter stays optional, the default stays off, and the next work is the manual crop layout
 and the updater. What would make this worth another pass is a texture-aware step (a local flatness test, so a
 low-contrast region with no edges is treated as paper rather than amplified), not more constant-fiddling.
+
+## The updater: approved scope, and why the permission is not in yet
+
+Main approved the INTERNET permission for a manual, user-initiated update check and download. Recorded here so the
+next session does not re-ask:
+
+- Manual only. A button the person presses. No automatic checks, no analytics, nothing on a schedule.
+- Every scanning, OCR, search and export feature stays offline. Nothing else in the app may open a socket.
+- Show the download size before downloading, and ask before falling back to a full APK. Never switch silently.
+- Verify the installed base, the reconstructed APK and the signer before handing anything to Android's installer.
+- The installed v0.6.0/v0.6.1 have no updater, so gaining it needs one more full APK install.
+
+Why the permission is not added on its own: an APK with INTERNET and no updater in it would claim a network
+capability and give the person nothing for it, and the README's "declares no INTERNET permission" promise would be
+false in the meantime. The permission, the updater UI, the downloader, the signer check and the manifest/README
+updates land together in one release, and `ManifestPermissionsTest` changes in the same commit so it asserts exactly
+that set: CAMERA plus INTERNET, still no storage permission.
