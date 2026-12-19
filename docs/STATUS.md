@@ -2006,3 +2006,19 @@ Suite: 304 tests, 0 failures, logic half. `lintVitalRelease` passes.
 
 Not done, and the last honest gap in this feature: none of this has run on a phone. The card, the undo and the copy
 are all exercised in Robolectric and in the database, not on his device.
+
+## The junk filter cannot be measured here, and the halves' export can (unreleased)
+
+Main asked for the junk filter measured against his eight real pages. It cannot be done on this machine, and the
+reason is concrete rather than a lack of effort: `OcrLineFilter.keep` takes a recognised text and the recogniser's
+confidence, so it needs real engine output. The engine is Paddle via ONNX Runtime for Android, and the models are
+bundled inside the APK as assets - there is no loose model file here and no Android runtime to load `onnxruntime-android`
+in a JVM test. Running the eight pages therefore needs his phone (or an instrumented test on a device). Until then the
+filter's known risk stays exactly as recorded: a one- or two-character reading is kept only when the recogniser is at
+least 65% confident, so a small but real page number can be dropped.
+
+What was measured instead, on the feature that is actually new: **the two halves export as their own crops.**
+`CutHalvesExportTest` builds a project whose two pages are the 78/22 halves of `image-73e40367.jpg`, exports the PDF
+through the real `PdfExporter` and `PageRenderer`, and checks the embedded page images: two images, and the first more
+than twice the width of the second. Both PDF pages are A4 by design, so the page box is not the evidence - the images
+are. Had both halves exported the whole photo, this test would fail.
