@@ -2022,3 +2022,20 @@ What was measured instead, on the feature that is actually new: **the two halves
 through the real `PdfExporter` and `PageRenderer`, and checks the embedded page images: two images, and the first more
 than twice the width of the second. Both PDF pages are A4 by design, so the page box is not the evidence - the images
 are. Had both halves exported the whole photo, this test would fail.
+
+## The dead switch is gone (unreleased, in 0.6.5)
+
+"Sequential single-page processing" was a switch nothing read: stored, shown, toggled, and no code consulted it in
+either position. Removed from the preference model, the store, the view model, the settings screen and both string
+files. The release note says one line about it, as asked: a setting that never did anything was removed.
+
+Two defaults are now pinned by `SettingsDefaultsTest` so a future change cannot quietly move them: auto capture on,
+preview quality Balanced, OCR speed Fast, and a page's filter starts at ORIGINAL - which is what keeps Clean Paper off
+unless he picks it for that page.
+
+If OCR memory or speed ever turns out to be a real problem on his phone, a real serial option earns its place then,
+with the default set so nothing changes for him.
+
+0.6.5 rebuilt after the removal: 89,735,025 bytes, sha256 `5fad16ec…37acff`, patch from the published 0.6.3
+8,334,259 bytes (sha256 `0172da05…7cb4ef`), rebuilt byte-identically by the shipped applier in 2.2 s. 308 tests,
+lint clean.

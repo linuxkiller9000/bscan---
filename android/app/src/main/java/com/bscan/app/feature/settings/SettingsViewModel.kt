@@ -73,10 +73,6 @@ class SettingsViewModel(
         preferencesStore.setAutoCapture(enabled)
     }
 
-    fun setSequentialSinglePageProcessing(enabled: Boolean) {
-        preferencesStore.setSequentialSinglePageProcessing(enabled)
-    }
-
     fun setOcrSpeed(speed: com.bscan.app.core.model.OcrSpeed) {
         preferencesStore.setOcrSpeed(speed)
     }

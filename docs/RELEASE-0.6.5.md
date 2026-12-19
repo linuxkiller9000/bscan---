@@ -5,11 +5,11 @@ base, so the route he is testing keeps working until Main picks the moment.
 
 | | |
 |---|---|
-| APK | `BScan-v0.6.5.apk`, 89,736,193 bytes, versionCode 65, sha256 `b463076e…189cb5` |
+| APK | `BScan-v0.6.5.apk`, 89,735,025 bytes, versionCode 65, sha256 `5fad16ec…37acff` |
 | signer | `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`, same key as every release |
 | `unzip -t` | clean |
-| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,336,614 bytes (9.3%), sha256 `10b0d607…f7bf61` |
-| patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and that patch, byte identical, 1.2 s, 16 MB peak heap |
+| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,334,259 bytes (9.3%), sha256 `0172da05…7cb4ef` |
+| patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and that patch, byte identical, 2.2 s, 16 MB peak heap |
 
 ## Release notes, as they would go out
 
@@ -23,6 +23,10 @@ base, so the route he is testing keeps working until Main picks the moment.
   neither half has been read, corrected, re-cropped or moved since. When it cannot be undone, the screen says what
   changed and offers the text the page had before the cut, without touching either half.
 - A page that has been turned a quarter turn is cut beside the text, not through it.
+
+**One setting removed**
+
+- A setting that never did anything was removed.
 
 **What was tested here**: 304 unit tests including the database migration from the previous schema, the cut on a
 real spread photo, both halves rendering and exporting as their own crops, the undo and its refusals, and the
@@ -38,13 +42,13 @@ that keeps his projects, and the cut screens on a real display. Nothing in this 
   "versionCode": 65,
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
-  "apkBytes": 89736193,
-  "sha256": "b463076e211b061aba532f78d309c23b350c7079ab58872697855066a7189cb5",
+  "apkBytes": 89735025,
+  "sha256": "5fad16eca484cc9aa1b7ed68093b0dcbbbc929ce16734356b17c15dce237acff",
   "patchFromVersionCode": 63,
   "patchFromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
   "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-  "patchBytes": 8336614,
-  "patchSha256": "10b0d607efecf91e082871f165482ac23076e9c262bd5a2a301a4ba905f7bf61"
+  "patchBytes": 8334259,
+  "patchSha256": "0172da0558b4f6f68047bd841a07e9e8ebfa47ea18fde7443b41c7196d7cb4ef"
 }
 ```
 

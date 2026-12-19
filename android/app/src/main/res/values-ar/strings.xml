@@ -70,8 +70,6 @@
     <string name="settings_ocr_summary">نماذج التعرف على النص للإنجليزية والعربية مضمّنة في التطبيق وتعمل دون اتصال. لا حاجة لأي تنزيل.</string>
     <string name="settings_ocr_not_installed">غير مثبتة</string>
     <string name="settings_section_processing">المعالجة والذاكرة</string>
-    <string name="settings_processing_sequential">معالجة متسلسلة لصفحة واحدة</string>
-    <string name="settings_processing_sequential_desc">يعالج صفحة واحدة في كل مرة لتجنب استهلاك الذاكرة وارتفاع الحرارة.</string>
     <string name="settings_preview_quality">حد دقة المعاينة</string>
     <string name="settings_preview_quality_desc">تبقى الصور الأصلية بالدقة الكاملة، بينما تُصغر المعاينة لأداء سلس.</string>
     <string name="settings_section_storage">إدارة التخزين</string>

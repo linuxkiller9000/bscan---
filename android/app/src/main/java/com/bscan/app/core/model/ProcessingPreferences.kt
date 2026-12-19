@@ -29,7 +29,6 @@ fun detectionLimit(setting: OcrSpeed, sourceLongEdge: Int): Int =
     maxOf(setting.detLimit, minOf(1280, sourceLongEdge / 2))
 
 data class ProcessingPreferences(
-    val sequentialSinglePageProcessing: Boolean = true,
     val previewResolutionCap: PreviewResolutionCap = PreviewResolutionCap.BALANCED,
     val autoCapture: Boolean = true,
     val ocrSpeed: OcrSpeed = OcrSpeed.FAST,

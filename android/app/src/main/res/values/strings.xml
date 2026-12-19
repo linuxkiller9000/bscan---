@@ -70,8 +70,6 @@
     <string name="settings_ocr_summary">English and Arabic OCR models are bundled in the app and run fully offline. No downloads needed.</string>
     <string name="settings_ocr_not_installed">Not installed</string>
     <string name="settings_section_processing">Processing &amp; memory</string>
-    <string name="settings_processing_sequential">Sequential single-page processing</string>
-    <string name="settings_processing_sequential_desc">Processes one page at a time to prevent memory spikes and thermal throttling on mid-range hardware.</string>
     <string name="settings_preview_quality">Preview resolution cap</string>
     <string name="settings_preview_quality_desc">Originals always stay full resolution on disk; previews are downscaled for smooth display.</string>
     <string name="settings_section_storage">Storage management</string>
