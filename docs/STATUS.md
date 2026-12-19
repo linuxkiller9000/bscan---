@@ -1815,3 +1815,18 @@ Two limits on this evidence, stated rather than papered over:
 - His photos contain no true single landscape sheet and no low-contrast single page, so those two negatives are
   still missing. What stands in for them are a printed cover and sideways pages, which are single surfaces but not
   the same test. A reliable verdict needs the real ones.
+
+## Parked, by Main's call (state of the work, 09:25)
+
+Automatic crop research is parked. The structure cue's false positives make abstaining the right answer, and there
+is no further detector work that would not be guessing. Standing arrangement:
+
+- `docs/update.json` stays frozen at 0.6.4 with `patchFromVersionCode` 63 and `patchFromSha256` f01781b8…, the
+  published 0.6.3 bytes. It moves only if the 0.6.3 -> 0.6.4 update is tested on the phone, or if a new manifest
+  still offers a verified delta from the handoff build.
+- The original photo is never overwritten, the manual crop stays, and the frame fallback and detector guard are
+  unchanged. Nothing becomes authoritative on its own.
+- Clean paper stays optional with the default off; its tuning is parked with the numbers recorded above.
+- No scheduled research runs until there is new phone evidence or Main asks. No request to the user for more photos.
+- The facing-page item stays open, with the two missing negatives named: a true single landscape sheet and a
+  low-contrast single page.
