@@ -17,19 +17,19 @@ class PreparedManifestEntryTest {
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
   "apkBytes": 89735025,
-  "sha256": "a466cfc5cd858903eccc397d09cafc1b7fa391b0e5e9d368e8ec5b7028235a12",
+  "sha256": "6881b4753b6de0a3fd317906ea60c7430b92f401496487417cc20097937cfaa5",
   "patchFromVersionCode": 64,
   "patchFromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
   "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-  "patchBytes": 8336695,
-  "patchSha256": "5e74a7ecc237eefb9993f94cd259bde4b561208628df36c3e0593eb986ea15cc",
+  "patchBytes": 8337816,
+  "patchSha256": "2e339bf58cd445546e4474c7a209a7c9485aa4c27564aaf0e5c014750bb4d063",
   "patches": [
     {"fromVersionCode": 64, "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-     "bytes": 8336695, "sha256": "5e74a7ecc237eefb9993f94cd259bde4b561208628df36c3e0593eb986ea15cc"},
+     "bytes": 8337816, "sha256": "2e339bf58cd445546e4474c7a209a7c9485aa4c27564aaf0e5c014750bb4d063"},
     {"fromVersionCode": 63, "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-     "bytes": 8336693, "sha256": "22f99346366bff99178d6dbb72490bfd45a89e77edf7e38593b928ae8115debc"}
+     "bytes": 8337814, "sha256": "a9d63827741029dc852bda954d25f7e7a188c5197f87e5f79cdac2b8c8bae021"}
   ]
 }
     """.trimIndent()
@@ -40,15 +40,15 @@ class PreparedManifestEntryTest {
         assertEquals(65, m.versionCode)
         assertEquals("0.6.5", m.versionName)
         assertEquals(89_735_025L, m.apkBytes)
-        assertEquals("a466cfc5cd858903eccc397d09cafc1b7fa391b0e5e9d368e8ec5b7028235a12", m.sha256)
+        assertEquals("6881b4753b6de0a3fd317906ea60c7430b92f401496487417cc20097937cfaa5", m.sha256)
 
         val from64 = m.patchFor(64)!!
         assertEquals("f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17", from64.fromSha256)
-        assertEquals(8_336_695L, from64.bytes)
+        assertEquals(8337816L, from64.bytes)
 
         val from63 = m.patchFor(63)!!
         assertEquals("f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b", from63.fromSha256)
-        assertEquals(8_336_693L, from63.bytes)
+        assertEquals(8337814L, from63.bytes)
 
         assertNull(m.patchFor(62))
         assertEquals(2, m.allPatches.size)

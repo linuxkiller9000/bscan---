@@ -2069,13 +2069,13 @@ A malformed entry is dropped instead of taking the manifest down with it: the ap
 dropped entry can cost a phone the small download and nothing else. Top-level fields are read from the text before the
 array, so a patch entry's own `bytes` and `sha256` can never be mistaken for the app's.
 
-Both patches are built and proven: 0.6.3→0.6.5 is 8,336,693 B (sha256 `22f99346…115debc`) and 0.6.4→0.6.5 is
-8,336,695 B (sha256 `5e74a7ec…6ea15cc`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
+Both patches are built and proven: 0.6.3→0.6.5 is 8,337,814 B (sha256 `a9d63827…bae021`) and 0.6.4→0.6.5 is
+8,337,816 B (sha256 `2e339bf5…b4d063`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
 `PreparedManifestEntryTest` parses the exact entry `docs/RELEASE-0.6.5.md` says will be published and asserts both
 bases find their patch, so the file is proven readable before it is applied rather than after.
 
 The choice the release still has to make: the single fields can name only one base, and 0.6.3/0.6.4 phones read only
 those. The prepared entry names 0.6.4.
 
-0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `a466cfc5…235a12`, versionCode 65, same signing key, `unzip -t`
+0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `6881b475…7cfaa5`, versionCode 65, same signing key, `unzip -t`
 clean.
