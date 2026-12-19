@@ -211,6 +211,49 @@ class PageSplitTest {
     }
 
     @Test
+    fun undoIsRefusedWhenAHalfWasReCropped() {
+        val newId = split()
+        runBlocking {
+            // He changed the crop of the right half after the cut.
+            db.projectDao().updateEdits(newId, 0, "ORIGINAL", 0f, 1f, Quad(floatArrayOf(0.5f, 0.1f, 0.95f, 0.1f, 0.95f, 0.9f, 0.5f, 0.9f)).serialize(), false)
+            val result = repo.undoSplit("a", newId, null)
+            assertTrue("undo should refuse after a re-crop", result.isFailure)
+            assertNotNull(db.projectDao().getPage(newId))
+        }
+    }
+
+    @Test
+    fun undoIsRefusedWhenThePagesWereReordered() {
+        val newId = split()
+        runBlocking {
+            db.projectDao().setPageOrder(newId, 0)
+            db.projectDao().setPageOrder("a", 1)
+            val result = repo.undoSplit("a", newId, null)
+            assertTrue("undo should refuse after a reorder", result.isFailure)
+            assertEquals(3, db.projectDao().getPages("p1").size)
+        }
+    }
+
+    @Test
+    fun theWholePageBackupIsStillRecoverableAfterTheEditorIsGone() {
+        // "Restore previous OCR" is the path that survives leaving the editor: it has to bring back the whole-page
+        // text, his correction and his per-line edits, not just the engine text.
+        val lines = "{\"lines\":[{\"text\":\"line one\"}]}"
+        runBlocking { db.projectDao().updateEditedLines("a", lines, "whole page, corrected by him") }
+        split()
+        runBlocking {
+            // A re-read of the half replaces the engine text; the backup must still be there.
+            db.projectDao().updateOcr("a", "left half read", "ar", 80, null)
+            repo.restorePreviousOcr("a")
+            val page = db.projectDao().getPage("a")!!
+            assertEquals("whole page engine text", page.ocrText)
+            assertEquals("whole page, corrected by him", page.editedText)
+            assertEquals(lines, page.editedLines)
+            assertNull(page.splitSnapshot)
+        }
+    }
+
+    @Test
     fun deletingOneHalfKeepsThePhotoTheOtherHalfStillNeeds() {
         val file = java.io.File.createTempFile("bscan-split-", ".jpg").apply { writeBytes(ByteArray(32)) }
         runBlocking {

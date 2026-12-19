@@ -429,6 +429,21 @@ internal fun SplitConfirmText() {
  * The cut, and where it goes. The gutter of a real book is rarely in the middle - on the owner's own photos it
  * sits at about 78% of the page - so the position is his to set, with the middle as the starting point.
  */
+/**
+ * Where the cut line is drawn, in the coordinates of the preview box.
+ *
+ * The page is letterboxed inside that box, so the line has to be placed on the drawn image, not on the box: at
+ * 78% of the box it sat in the margin beside the page. This is the arithmetic, kept separate so it can be tested
+ * against the crop the split actually produces.
+ */
+internal fun cutLineX(boxWidth: Float, boxHeight: Float, imageWidth: Int, imageHeight: Int, cutAt: Float): Float {
+    if (imageWidth <= 0 || imageHeight <= 0) return boxWidth * cutAt
+    val scale = minOf(boxWidth / imageWidth, boxHeight / imageHeight)
+    val drawnWidth = imageWidth * scale
+    val left = (boxWidth - drawnWidth) / 2f
+    return left + drawnWidth * cutAt.coerceIn(0f, 1f)
+}
+
 @Composable
 internal fun SplitDialog(
     cutAt: Float,
@@ -454,12 +469,7 @@ internal fun SplitDialog(
                             modifier = Modifier.fillMaxSize(),
                         )
                         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-                            // The page is letterboxed inside this box, so the line has to be placed on the drawn
-                            // image, not on the box: at 78% of the box it sat in the margin beside the page.
-                            val scale = minOf(size.width / preview.width, size.height / preview.height)
-                            val drawnW = preview.width * scale
-                            val left = (size.width - drawnW) / 2f
-                            val x = left + drawnW * cutAt
+                            val x = cutLineX(size.width, size.height, preview.width, preview.height, cutAt)
                             drawLine(
                                 color = androidx.compose.ui.graphics.Color(0xFFFF5252),
                                 start = androidx.compose.ui.geometry.Offset(x, 0f),

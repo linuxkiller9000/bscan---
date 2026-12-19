@@ -1922,3 +1922,32 @@ Real spread: `split-dialog-real-spread.png` renders the dialog over `image-73e40
 gutter, between the target page and the facing page, which is what the feature is for.
 
 Suite: 292 tests, 0 failures, on the logic half.
+
+## Migration, guards and the two thumbnails, checked (unreleased)
+
+**The v7 -> v8 migration, on a real v7 database.** `MigrationV7ToV8Test` builds a database with the exported v7
+schema verbatim (the schema Room wrote to `app/schemas/.../7.json`), inserts a project and two pages - one with a
+corrected text, one with per-line edits - then runs the shipped `MIGRATION_7_8`. Everything survives: the project,
+both pages, `ocr_text`, `edited_text`, `edited_lines`, the search copy and the confidence, and the new
+`split_snapshot` column exists and is empty.
+
+**The undo guard now covers more than OCR.** It refuses when either half has been re-read or corrected, when the
+pages have been reordered, and when either half has been re-cropped or re-presetted. To do that the snapshot also
+records the fraction the cut was made at, so the guard recomputes both halves from the pre-cut crop and compares them
+with what is on the pages now. Two tests: a re-crop of the right half, and a reorder of the two halves. Both are
+refused, and nothing is deleted when they are.
+
+A bug found while writing that guard: the fraction was being Base64-encoded with the text fields, so it decoded as a
+missing value and fell back to the middle. The guard then thought every fresh cut had been re-cropped. The fraction
+is written as a plain number now.
+
+**The whole-page backup survives leaving the editor.** `restorePreviousOcr` - the entry point that exists outside the
+editor - now checks for a snapshot first and restores the engine text, his correction and his per-line edits from it.
+Tested: split, re-read the half (which replaces `ocr_previous_text`), then restore; all three come back.
+
+**Both thumbnails, looked at.** `SplitThumbnailTest` renders both halves through the real `PageRenderer` on
+`image-73e40367.jpg`: 187x320 for the target page and 53x320 for the facing-page sliver. Two visibly different
+images, written to `split-thumb-left.png` and `split-thumb-right.png` and inspected. This proves the renderer and the
+crop, not the view-model call that stores them; that path still needs a device.
+
+Suite: 300 tests, 0 failures, logic half.

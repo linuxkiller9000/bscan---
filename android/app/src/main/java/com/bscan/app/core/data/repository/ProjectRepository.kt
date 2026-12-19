@@ -425,6 +425,7 @@ class LocalProjectRepository(
                     ocrText = page.ocrText,
                     editedText = page.editedText,
                     editedLines = page.editedLines,
+                    atFraction = atFraction.coerceIn(0.15f, 0.85f),
                 ).encode(),
             )
             val newId = java.util.UUID.randomUUID().toString()
@@ -452,10 +453,24 @@ class LocalProjectRepository(
                 // Undo is only safe while neither half has been worked on since the cut. Reading or correcting
                 // either half and then undoing would throw that work away without asking.
                 val snapshot = SplitSnapshot.decode(left.splitSnapshot)
-                val leftTouched = left.ocrText != null || left.editedText != null
-                val rightTouched = right != null && (right.ocrText != null || right.editedText != null)
-                if (leftTouched || rightTouched) error("one of the halves has been read or corrected since the cut")
                 if (snapshot == null && previousCropQuad == null) error("nothing to undo")
+                // Anything he did to either half since the cut makes undo unsafe: a re-read, a correction, a
+                // crop or preset change, or moving a page around. Undo puts the page back together, so it has to
+                // refuse rather than quietly discard that work.
+                val touched = buildList {
+                    if (left.ocrText != null || left.editedText != null) add("read or corrected")
+                    if (right != null && (right.ocrText != null || right.editedText != null)) add("the right half was read or corrected")
+                    if (right != null && right.pageOrder != left.pageOrder + 1) add("the pages were reordered")
+                    val original = Quad.parse(snapshot?.cropQuad)
+                    if (original != null && snapshot != null) {
+                        val (expectedLeft, expectedRight) = original.splitVertically(snapshot.atFraction)
+                        if (!sameQuad(Quad.parse(left.cropQuad), expectedLeft)) {
+                            add("the left half was re-cropped (${left.cropQuad} vs ${expectedLeft.serialize()})")
+                        }
+                        if (right != null && !sameQuad(Quad.parse(right.cropQuad), expectedRight)) add("the right half was re-cropped")
+                    }
+                }
+                if (touched.isNotEmpty()) error("changed since the cut: " + touched.joinToString(", "))
                 if (right != null) {
                     // Everything after the right-hand page moves back up one, then the page itself goes.
                     projectDao.getPages(left.projectId)
@@ -487,7 +502,27 @@ class LocalProjectRepository(
 
     override suspend fun restorePreviousOcr(pageId: String) {
         textWrites.withLock {
-            projectDao.restorePreviousOcr(pageId)
+            val page = projectDao.getPage(pageId) ?: return@withLock
+            val snapshot = SplitSnapshot.decode(page.splitSnapshot)
+            if (snapshot != null) {
+                // A page that was cut in two keeps its whole-page backup here, so "restore previous OCR" still
+                // brings back everything - the engine text, his correction and his per-line edits - long after
+                // the editor that made the cut is gone.
+                projectDao.updateTextColumns(
+                    pageId,
+                    ocrText = snapshot.ocrText,
+                    ocrLanguage = page.ocrLanguage,
+                    ocrConfidence = page.ocrConfidence,
+                    ocrPreviousText = page.ocrPreviousText,
+                    ocrLines = page.ocrLines,
+                    editedText = snapshot.editedText,
+                    editedLines = snapshot.editedLines,
+                    searchText = null,
+                )
+                projectDao.setSplitSnapshot(pageId, null)
+            } else {
+                projectDao.restorePreviousOcr(pageId)
+            }
             refreshSearchText(pageId)
         }
     }
@@ -541,6 +576,16 @@ class LocalProjectRepository(
         val shared = projectDao.countPagesUsingFile(page.originalFilePath, pageId) > 0
         fileManager.deletePageFiles(if (shared) null else page.originalFilePath, page.thumbnailFilePath)
         projectDao.reorder(page.projectId, projectDao.getPages(page.projectId).map { it.id }, System.currentTimeMillis())
+    }
+
+    /** Two crops are the same when every corner agrees to within a thousandth of the page. */
+    private fun sameQuad(a: Quad?, b: Quad?): Boolean {
+        if (a == null || b == null) return a === b
+        for (i in 0 until 4) {
+            if (kotlin.math.abs(a.x(i) - b.x(i)) > 0.001f) return false
+            if (kotlin.math.abs(a.y(i) - b.y(i)) > 0.001f) return false
+        }
+        return true
     }
 
     private fun AppFileManager.ImportedImageAsset.toPage(projectId: String, order: Int, now: Long) = PageEntity(
