@@ -2108,3 +2108,15 @@ the API 34 runtime, so a 26 test would not run offline. It is recorded as unprov
 
 0.6.5 rebuilt after the fix: 89,735,109 bytes, sha256 `7dabadf8…d6a335`, patches 8,337,395 B (sha256 `accd15bf…3a98ea`)
 and 8,337,397 B (sha256 `144e0642…d62289`), both proven byte for byte through the shipped applier.
+
+## The settings screen renders, and its groups are where they should be (in 0.6.5)
+
+`SettingsScreenRenderTest` builds the real screen with a real view model on an in-memory database, scrolls the column,
+and asserts all six group headers are present: OCR languages, Processing & memory, Storage management, Updates,
+Support, About & privacy. It fails if a group disappears or a section stops composing, which no logic test would
+notice. Two screenshots were inspected on disk: the top shows the title, the OCR group, and Processing & memory with
+the auto-capture switch and the preview-resolution choices; the bottom shows Updates, Support and About & privacy with
+version 0.6.5 and the package id.
+
+The "Crash on purpose" card sits at the top in these shots because unit tests build a debug build; it is behind
+`BuildConfig.DEBUG`, so it does not exist in the release he gets.
