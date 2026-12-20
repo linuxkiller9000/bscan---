@@ -2,8 +2,9 @@
 # Everything that has to be green before a build is worth handing over.
 #
 # Two halves of the unit suite (the render classes need one JVM each, so they run with -Pisolate), then the two static
-# checks: a setting that reaches nothing and a string missing from Arabic are both things a green test run would not
-# catch, and both are things he would see on his phone.
+# checks (a setting that reaches nothing, a string missing from Arabic) and lintRelease. All three catch things a green
+# test run does not, and all three have found real problems: a dead switch, a missing Arabic plural, and an API call
+# that would have broken updates on Android 8.
 #
 #   tools/check.sh
 set -u
@@ -26,6 +27,11 @@ echo "== logic tests"
 
 echo "== render tests, one JVM per class"
 (cd android && ./gradlew :app:testDebugUnitTest "${GRADLE_ARGS[@]}" -Pisolate) || status=1
+
+# lintRelease is not optional: it caught an API 28 field on a minSdk 26 app that would have broken the update check on
+# Android 8, and the release build had been skipping lint entirely.
+echo "== lint"
+(cd android && ./gradlew :app:lintRelease "${GRADLE_ARGS[@]}") || status=1
 
 if [ "$status" -ne 0 ]; then
     echo "== NOT GREEN"

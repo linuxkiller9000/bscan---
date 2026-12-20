@@ -8,8 +8,8 @@ base, so the route he is testing keeps working until Main picks the moment.
 | APK | `BScan-v0.6.5.apk`, 89,735,109 bytes, versionCode 65, sha256 `7dabadf8…d6a335` |
 | signer | `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`, same key as every release |
 | `unzip -t` | clean |
-| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,337,395 bytes (9.3%), sha256 `accd15bf…3a98ea` |
-| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,337,397 bytes (9.3%), sha256 `144e0642…d62289` |
+| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,337,395 bytes, sha256 `accd15bf…3a98ea` |
+| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,337,397 bytes, sha256 `144e0642…d62289` |
 | patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and from the published 0.6.4 APK, each with its own patch, both byte identical to the build |
 
 ## Release notes, as they would go out
@@ -74,6 +74,13 @@ that keeps his projects, and the cut screens on a real display. Nothing in this 
 ```
 
 Both patches are built and each was proven by rebuilding 0.6.5 from that exact published APK.
+
+Swapping which base the legacy fields name is one command, and it rewrites this block and the pinned test from the real
+files rather than from numbers typed by hand:
+
+    python3 tools/release-entry.py --base 63     # legacy fields name 0.6.3
+    python3 tools/release-entry.py --base 64     # legacy fields name 0.6.4 (what is prepared now)
+
 
 Which base the **single** fields name is a choice only the release can make, because a phone on 0.6.3 or 0.6.4 reads
 only those fields - the array is invisible to it. The entry above names 0.6.4, on the reading that his phone is on
