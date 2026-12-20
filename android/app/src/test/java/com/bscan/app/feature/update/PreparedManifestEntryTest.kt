@@ -17,19 +17,27 @@ class PreparedManifestEntryTest {
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
   "apkBytes": 89735109,
-  "sha256": "6d789eda11bc5c58e7fa783d50cd824b7ca56c42a4da578dc637a79c738a16fc",
+  "sha256": "7dabadf89f96ed0fa4cad7b0d2e2f4479fecd2a212b19d8c33118b4662d6a335",
   "patchFromVersionCode": 64,
   "patchFromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
   "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-  "patchBytes": 8337842,
-  "patchSha256": "8d1a2e0a771e5a00d34f1b9880310ded1a21a79e2e0f281eb7948e71e808cebf",
+  "patchBytes": 8337397,
+  "patchSha256": "144e0642b0becb6b29d9e8eec224c58c69544dc3269dc4ef0fdde35ef1d62289",
   "patches": [
-    {"fromVersionCode": 64, "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
-     "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-     "bytes": 8337842, "sha256": "8d1a2e0a771e5a00d34f1b9880310ded1a21a79e2e0f281eb7948e71e808cebf"},
-    {"fromVersionCode": 63, "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
-     "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-     "bytes": 8337840, "sha256": "0d40fe08a80fe31993386cab9737febd06ecaece00164e9c63ca1db1b3736b3f"}
+    {
+      "fromVersionCode": 64,
+      "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
+      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
+      "bytes": 8337397,
+      "sha256": "144e0642b0becb6b29d9e8eec224c58c69544dc3269dc4ef0fdde35ef1d62289"
+    },
+    {
+      "fromVersionCode": 63,
+      "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
+      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
+      "bytes": 8337395,
+      "sha256": "accd15bf1680dde72fe0206029b46f58b8c90fbfbad56471cf6af5ff823a98ea"
+    }
   ]
 }
     """.trimIndent()
@@ -40,15 +48,15 @@ class PreparedManifestEntryTest {
         assertEquals(65, m.versionCode)
         assertEquals("0.6.5", m.versionName)
         assertEquals(89735109L, m.apkBytes)
-        assertEquals("6d789eda11bc5c58e7fa783d50cd824b7ca56c42a4da578dc637a79c738a16fc", m.sha256)
+        assertEquals("7dabadf89f96ed0fa4cad7b0d2e2f4479fecd2a212b19d8c33118b4662d6a335", m.sha256)
 
         val from64 = m.patchFor(64)!!
         assertEquals("f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17", from64.fromSha256)
-        assertEquals(8337842L, from64.bytes)
+        assertEquals(8337397L, from64.bytes)
 
         val from63 = m.patchFor(63)!!
         assertEquals("f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b", from63.fromSha256)
-        assertEquals(8337840L, from63.bytes)
+        assertEquals(8337395L, from63.bytes)
 
         assertNull(m.patchFor(62))
         assertEquals(2, m.allPatches.size)

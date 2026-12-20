@@ -2069,15 +2069,15 @@ A malformed entry is dropped instead of taking the manifest down with it: the ap
 dropped entry can cost a phone the small download and nothing else. Top-level fields are read from the text before the
 array, so a patch entry's own `bytes` and `sha256` can never be mistaken for the app's.
 
-Both patches are built and proven: 0.6.3→0.6.5 is 8,337,840 B (sha256 `0d40fe08…736b3f`) and 0.6.4→0.6.5 is
-8,337,842 B (sha256 `8d1a2e0a…08cebf`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
+Both patches are built and proven: 0.6.3→0.6.5 is 8,337,395 B (sha256 `accd15bf…3a98ea`) and 0.6.4→0.6.5 is
+8,337,397 B (sha256 `144e0642…d62289`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
 `PreparedManifestEntryTest` parses the exact entry `docs/RELEASE-0.6.5.md` says will be published and asserts both
 bases find their patch, so the file is proven readable before it is applied rather than after.
 
 The choice the release still has to make: the single fields can name only one base, and 0.6.3/0.6.4 phones read only
 those. The prepared entry names 0.6.4.
 
-0.6.5 rebuilt after the change: 89,735,109 bytes, sha256 `6d789eda…8a16fc`, versionCode 65, same signing key, `unzip -t`
+0.6.5 rebuilt after the change: 89,735,109 bytes, sha256 `7dabadf8…d6a335`, versionCode 65, same signing key, `unzip -t`
 clean.
 
 ## Two static checks, because a green test run misses both of these (in 0.6.5)
@@ -2093,3 +2093,18 @@ clean.
   count of zero would have fallen back to another form in Arabic. Added.
 
 Neither check is a test, so they run in `tools/check.sh` rather than gradle. Both are cheap (well under a second).
+
+## The update check would have failed on Android 8, and lint said so (in 0.6.5)
+
+`lintRelease` reported four `NewApi` errors in `ApkSigner`: `signingInfo` and `GET_SIGNING_CERTIFICATES` arrived in API
+28, and the app declares a minimum of 26. On a 26 or 27 phone the update check would have thrown or silently refused
+every update. His phone is API 30, so it would not have shown there - which is exactly why it was worth catching
+before hand-off rather than after. The check now asks for the older signature flag below API 28 and reads `signatures`
+there instead of `signingInfo`.
+
+`lintVitalRelease` (the gate the release build runs) is now green without being skipped, and `lintRelease` reports no
+errors. The pre-28 branch is written and reasoned but cannot be exercised here: the Robolectric jar cache holds only
+the API 34 runtime, so a 26 test would not run offline. It is recorded as unproven rather than claimed.
+
+0.6.5 rebuilt after the fix: 89,735,109 bytes, sha256 `7dabadf8…d6a335`, patches 8,337,395 B (sha256 `accd15bf…3a98ea`)
+and 8,337,397 B (sha256 `144e0642…d62289`), both proven byte for byte through the shipped applier.
