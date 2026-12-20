@@ -5,11 +5,11 @@ base, so the route he is testing keeps working until Main picks the moment.
 
 | | |
 |---|---|
-| APK | `BScan-v0.6.5.apk`, 89,735,025 bytes, versionCode 65, sha256 `6881b475…7cfaa5` |
+| APK | `BScan-v0.6.5.apk`, 89,735,109 bytes, versionCode 65, sha256 `6d789eda…8a16fc` |
 | signer | `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`, same key as every release |
 | `unzip -t` | clean |
-| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,337,814 bytes (9.2%), sha256 `a9d63827…bae021` |
-| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,337,816 bytes (9.2%), sha256 `2e339bf5…b4d063` |
+| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,337,840 bytes (9.3%), sha256 `0d40fe08…736b3f` |
+| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,337,842 bytes (9.3%), sha256 `8d1a2e0a…08cebf` |
 | patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and from the published 0.6.4 APK, each with its own patch, both byte identical to the build |
 
 ## Release notes, as they would go out
@@ -45,20 +45,20 @@ that keeps his projects, and the cut screens on a real display. Nothing in this 
   "versionCode": 65,
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
-  "apkBytes": 89735025,
-  "sha256": "6881b4753b6de0a3fd317906ea60c7430b92f401496487417cc20097937cfaa5",
+  "apkBytes": 89735109,
+  "sha256": "6d789eda11bc5c58e7fa783d50cd824b7ca56c42a4da578dc637a79c738a16fc",
   "patchFromVersionCode": 64,
   "patchFromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
   "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-  "patchBytes": 8337816,
-  "patchSha256": "2e339bf58cd445546e4474c7a209a7c9485aa4c27564aaf0e5c014750bb4d063",
+  "patchBytes": 8337842,
+  "patchSha256": "8d1a2e0a771e5a00d34f1b9880310ded1a21a79e2e0f281eb7948e71e808cebf",
   "patches": [
     {"fromVersionCode": 64, "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-     "bytes": 8337816, "sha256": "2e339bf58cd445546e4474c7a209a7c9485aa4c27564aaf0e5c014750bb4d063"},
+     "bytes": 8337842, "sha256": "8d1a2e0a771e5a00d34f1b9880310ded1a21a79e2e0f281eb7948e71e808cebf"},
     {"fromVersionCode": 63, "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-     "bytes": 8337814, "sha256": "a9d63827741029dc852bda954d25f7e7a188c5197f87e5f79cdac2b8c8bae021"}
+     "bytes": 8337840, "sha256": "0d40fe08a80fe31993386cab9737febd06ecaece00164e9c63ca1db1b3736b3f"}
   ]
 }
 ```

@@ -100,6 +100,7 @@
     <string name="ocr_no_pages">لا توجد صفحات لقراءتها في هذا المشروع بعد.</string>
     <string name="ocr_all_pages">اقرأ كل الصفحات</string>
     <plurals name="project_pages_not_read">
+        <item quantity="zero">لا صفحات لم تُقرأ بعد - اضغط لقراءتها</item>
         <item quantity="one">صفحة واحدة لم تُقرأ بعد - اضغط لقراءتها</item>
         <item quantity="two">صفحتان لم تُقرأا بعد - اضغط لقراءتهما</item>
         <item quantity="few">%1$d صفحات لم تُقرأ بعد - اضغط لقراءتها</item>

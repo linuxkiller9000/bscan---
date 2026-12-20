@@ -2069,13 +2069,27 @@ A malformed entry is dropped instead of taking the manifest down with it: the ap
 dropped entry can cost a phone the small download and nothing else. Top-level fields are read from the text before the
 array, so a patch entry's own `bytes` and `sha256` can never be mistaken for the app's.
 
-Both patches are built and proven: 0.6.3→0.6.5 is 8,337,814 B (sha256 `a9d63827…bae021`) and 0.6.4→0.6.5 is
-8,337,816 B (sha256 `2e339bf5…b4d063`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
+Both patches are built and proven: 0.6.3→0.6.5 is 8,337,840 B (sha256 `0d40fe08…736b3f`) and 0.6.4→0.6.5 is
+8,337,842 B (sha256 `8d1a2e0a…08cebf`), and the shipped applier rebuilt 0.6.5 byte for byte from each published APK.
 `PreparedManifestEntryTest` parses the exact entry `docs/RELEASE-0.6.5.md` says will be published and asserts both
 bases find their patch, so the file is proven readable before it is applied rather than after.
 
 The choice the release still has to make: the single fields can name only one base, and 0.6.3/0.6.4 phones read only
 those. The prepared entry names 0.6.4.
 
-0.6.5 rebuilt after the change: 89,735,025 bytes, sha256 `6881b475…7cfaa5`, versionCode 65, same signing key, `unzip -t`
+0.6.5 rebuilt after the change: 89,735,109 bytes, sha256 `6d789eda…8a16fc`, versionCode 65, same signing key, `unzip -t`
 clean.
+
+## Two static checks, because a green test run misses both of these (in 0.6.5)
+
+`tools/check.sh` now runs the two unit halves and then two checks that no unit test would catch:
+
+- `tools/check-settings.py` - a preference key the store never reads, or a setting the store exposes that nothing
+  outside the store and the settings screen ever reads. That second shape is exactly what the removed "Sequential
+  single-page processing" switch was, and this check fails on it. Proven by inventing a dead field in
+  `ProcessingPreferences`: the check named it and exited 1, and it passes again once the field is gone.
+- `tools/check-strings.py` - every string and plural the Kotlin asks for exists in English and in Arabic, and every
+  Arabic plural carries all six forms. It found one real gap: `project_pages_not_read` had no `zero` form, so a
+  count of zero would have fallen back to another form in Arabic. Added.
+
+Neither check is a test, so they run in `tools/check.sh` rather than gradle. Both are cheap (well under a second).
