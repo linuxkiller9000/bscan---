@@ -5,11 +5,11 @@ base, so the route he is testing keeps working until Main picks the moment.
 
 | | |
 |---|---|
-| APK | `BScan-v0.6.5.apk`, 89,735,109 bytes, versionCode 65, sha256 `7dabadf8…d6a335` |
+| APK | `BScan-v0.6.5.apk`, 89,735,109 bytes, versionCode 65, sha256 `a50bef30…c3ef9b` |
 | signer | `e6a064a50b93cd1c3bd9759ece3345138f66e441b1d12238d37d9b49dc1f3cd0`, same key as every release |
 | `unzip -t` | clean |
-| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,337,395 bytes, sha256 `accd15bf…3a98ea` |
-| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,337,397 bytes, sha256 `144e0642…d62289` |
+| patch from the published 0.6.3 | `BScan-v0.6.3-to-v0.6.5.patch`, 8,338,868 bytes, sha256 `26bb6994…2037ea` |
+| patch from the published 0.6.4 | `BScan-v0.6.4-to-v0.6.5.patch`, 8,338,870 bytes, sha256 `f7e9520f…7c19bb` |
 | patch proof | the shipped applier rebuilt 0.6.5 from the published 0.6.3 APK and from the published 0.6.4 APK, each with its own patch, both byte identical to the build |
 
 ## Release notes, as they would go out
@@ -28,6 +28,8 @@ base, so the route he is testing keeps working until Main picks the moment.
 - Deleting one half keeps the other, and the whole-page text he had before the cut stays reachable from the half
   that is left.
 - A page that has been turned a quarter turn is cut beside the text, not through it.
+- In Arabic the slider runs the same way as in English, left to right across the page. Right to left it had the
+  handle and the cut line moving in opposite directions.
 
 **One setting removed**
 
@@ -48,26 +50,26 @@ that keeps his projects, and the cut screens on a real display. Nothing in this 
   "versionName": "0.6.5",
   "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.5.apk",
   "apkBytes": 89735109,
-  "sha256": "7dabadf89f96ed0fa4cad7b0d2e2f4479fecd2a212b19d8c33118b4662d6a335",
+  "sha256": "a50bef3061e7e487a518fc9b70f3768d601d06fee41d1e990385eda837c3ef9b",
   "patchFromVersionCode": 64,
   "patchFromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
   "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-  "patchBytes": 8337397,
-  "patchSha256": "144e0642b0becb6b29d9e8eec224c58c69544dc3269dc4ef0fdde35ef1d62289",
+  "patchBytes": 8338870,
+  "patchSha256": "f7e9520fc684ea1c2c6d5a67abb8a898bcffa0310b46f49639d6dd4aed7c19bb",
   "patches": [
     {
       "fromVersionCode": 64,
       "fromSha256": "f056aaad010e0548679f2d0055beae6f46711469265cf7eca952eabd02b04e17",
       "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.4-to-v0.6.5.patch",
-      "bytes": 8337397,
-      "sha256": "144e0642b0becb6b29d9e8eec224c58c69544dc3269dc4ef0fdde35ef1d62289"
+      "bytes": 8338870,
+      "sha256": "f7e9520fc684ea1c2c6d5a67abb8a898bcffa0310b46f49639d6dd4aed7c19bb"
     },
     {
       "fromVersionCode": 63,
       "fromSha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
       "url": "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/BScan-v0.6.3-to-v0.6.5.patch",
-      "bytes": 8337395,
-      "sha256": "accd15bf1680dde72fe0206029b46f58b8c90fbfbad56471cf6af5ff823a98ea"
+      "bytes": 8338868,
+      "sha256": "26bb6994bdc862a42fe80f190ac966165bcff2da38039d3f97ebf83e0c2037ea"
     }
   ]
 }

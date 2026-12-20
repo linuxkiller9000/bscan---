@@ -88,4 +88,53 @@ class SplitDialogRenderTest {
         rule.onNode(isDialog()).captureRoboImage(out.absolutePath)
         println("wrote " + out.absolutePath)
     }
+
+    /**
+     * The same dialog in Arabic, right to left. He reads the app in Arabic, and a slider that runs the wrong way or a
+     * cut line drawn on the wrong side is the kind of thing only a picture shows.
+     */
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w360dp-h740dp-xxhdpi")
+    fun theDialogRendersRightToLeftInArabic() {
+        arabicShot(0.78f, "split-dialog-360dp-ar.png")
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rEG-ldrtl-w360dp-h740dp-xxhdpi")
+    fun theArabicSliderAndTheCutAgreeAtTheOtherEnd() {
+        arabicShot(0.2f, "split-dialog-360dp-ar-low.png")
+    }
+
+    private fun arabicShot(cutAt: Float, name: String) {
+        rule.setContent {
+            BscanTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SplitDialog(
+                        cutAt = cutAt,
+                        crop = com.bscan.app.processing.Quad(
+                            floatArrayOf(0.12f, 0.06f, 0.86f, 0.12f, 0.94f, 0.90f, 0.06f, 0.84f),
+                        ),
+                        preview = Bitmap.createBitmap(240, 320, Bitmap.Config.ARGB_8888).apply {
+                            val paint = Paint().apply { color = Color.rgb(250, 250, 245) }
+                            Canvas(this).drawRect(0f, 0f, 240f, 320f, paint)
+                            paint.color = Color.rgb(40, 40, 40)
+                            for (row in 0 until 9) {
+                                val y = 20f + row * 30f
+                                Canvas(this).drawRect(18f, y, 130f, y + 6f, paint)
+                                Canvas(this).drawRect(150f, y, 220f, y + 6f, paint)
+                            }
+                        },
+                        onCutChange = {},
+                        onConfirm = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        val out = File("/downloads/shots/" + name)
+        out.parentFile?.mkdirs()
+        rule.onNode(isDialog()).captureRoboImage(out.absolutePath)
+        println("wrote " + out.absolutePath)
+    }
 }

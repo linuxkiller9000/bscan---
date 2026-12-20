@@ -2120,3 +2120,16 @@ version 0.6.5 and the package id.
 
 The "Crash on purpose" card sits at the top in these shots because unit tests build a debug build; it is behind
 `BuildConfig.DEBUG`, so it does not exist in the release he gets.
+
+## The cut slider ran backwards in Arabic (in 0.6.5)
+
+Rendered in Arabic, the dialog showed the handle at the far left for a cut near the right edge of the page: the
+right-to-left layout mirrors a Slider, so the handle moved one way while the line it controls moved the other. Fixed by
+pinning the slider itself to left-to-right inside the dialog - the text stays right-aligned, the slider follows the
+page, because a photograph does not turn around when the language does.
+
+Both ends were checked as pictures, not assertions: at 78% the handle now sits where the red line is, and at 20% both
+are on the left. `SplitDialogRenderTest` keeps both Arabic shots.
+
+0.6.5 rebuilt: 89,735,109 bytes, sha256 `a50bef30…c3ef9b`, and both patches were rebuilt and proven byte for byte
+through the shipped applier.

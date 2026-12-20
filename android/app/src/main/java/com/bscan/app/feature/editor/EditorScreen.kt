@@ -526,7 +526,14 @@ internal fun SplitDialog(
                     text = stringResource(R.string.edit_split_where, (cutAt * 100).roundToInt()),
                     style = MaterialTheme.typography.labelMedium,
                 )
-                Slider(value = cutAt, onValueChange = onCutChange, valueRange = 0.15f..0.85f, steps = 13)
+                // Left to right even in Arabic: the slider moves a line across a photograph, and a photograph does
+                // not turn around when the language does. Mirrored by the right-to-left layout, the handle and the
+                // cut line ran opposite ways - the handle at the far left for a cut near the right edge.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
+                    Slider(value = cutAt, onValueChange = onCutChange, valueRange = 0.15f..0.85f, steps = 13)
+                }
             }
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.edit_split_two)) } },
