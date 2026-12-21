@@ -2172,3 +2172,16 @@ is offered the whole APK, because a build from before the array can only see the
 
 Nothing here has run on a phone yet. The install prompt, the unknown-apps switch, an in-place update that keeps his
 projects, and the cut screens on a real display are all still unproven until he opens it.
+
+## After an undo, nothing is left to undo, and the page can be cut again (in 0.6.5)
+
+`undoingTheCutLeavesNoCardBehindAndThePageCanBeCutAgain` covers the path that only exists because the card can be
+reached from outside the editor: after an undo the snapshot is gone, so `splitRecovery` returns null and no card can
+linger offering to undo an undo; the whole-page text and the full-page crop are back; and cutting the same page again
+starts a fresh cut whose rollback copy is the restored text, with the library back to two pages rather than three.
+
+**What is not covered here**: the view model that connects the card to the page screen. `ImportedPreviewViewModel`
+calls `pages.firstNotNullOfOrNull { repository.splitRecovery(it.id) }`, and the screen re-runs it whenever the page ids
+change (`LaunchedEffect(project?.pages?.map { it.id })`), which is what makes the card appear on a cold start after the
+app was closed. Testing that wiring needs `kotlinx-coroutines-test` for the view model's dispatcher, which is not in the
+offline dependency cache; the evidence therefore stops at the repository (tested) plus the effect key (read, not run).

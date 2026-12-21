@@ -187,4 +187,30 @@ class PageSplitRecoveryTest {
         val survivor = runBlocking { repo.splitRecovery("a") }
         assertNotNull(survivor)
     }
+
+    @Test
+    fun undoingTheCutLeavesNoCardBehindAndThePageCanBeCutAgain() {
+        RuntimeEnvironment.getApplication().deleteDatabase(dbName)
+        open(); seed()
+        val rightId = split()
+        val recovery = runBlocking { repo.splitRecovery("a") }!!
+        assertTrue(recovery.canUndo)
+        runBlocking { repo.undoSplit("a", rightId, null).getOrThrow() }
+
+        // The card is gone: there is no cut to recover from any more, and nothing should offer to undo the undo.
+        assertNull("the recovery card outlived the undo", runBlocking { repo.splitRecovery("a") })
+        // The whole-page text is back where he left it.
+        val page = runBlocking { db.projectDao().getPage("a") }!!
+        assertEquals("his correction", page.editedText)
+        assertNull(page.splitSnapshot)
+        assertEquals(Quad.FULL.serialize(), page.cropQuad)
+
+        // Cutting the same page again works and starts a fresh cut, with the restored text as its rollback copy.
+        val again = runBlocking { repo.splitPageInTwo("a", 0.4f).getOrThrow() }
+        val second = runBlocking { repo.splitRecovery("a") }!!
+        assertTrue(second.canUndo)
+        assertEquals("his correction", second.preCutText)
+        assertEquals(again, second.rightPageId)
+        assertEquals(2, runBlocking { db.projectDao().getPages("p1") }.size)
+    }
 }
