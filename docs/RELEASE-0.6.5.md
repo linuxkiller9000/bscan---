@@ -1,7 +1,7 @@
-# 0.6.5 (prepared, not released)
+# 0.6.5 (released)
 
-Built and verified locally. `docs/update.json` is deliberately untouched: it still points at 0.6.4 with the 0.6.3
-base, so the route he is testing keeps working until Main picks the moment.
+Published. `docs/update.json` now points at this build, with the legacy fields naming 0.6.4 as the base and both
+0.6.4 and 0.6.3 in the array.
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ settings screen rendered in both languages. Lint passes.
 **What still needs his phone**: the install prompt, the per-app "install unknown apps" switch, an in-place update
 that keeps his projects, and the cut screens on a real display. Nothing in this release has been run on a device.
 
-## Prepared manifest entry (not applied)
+## Published manifest entry
 
 ```json
 {
