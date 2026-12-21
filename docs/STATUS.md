@@ -2283,3 +2283,37 @@ What is worth knowing is what happens next: with no page and no proposal, `captu
 and shows no hint. He gets his page, whole, and the crop is his to make in the editor - not a dead end, but also not
 obvious. If anything is worth changing here it is that moment (say plainly that the page was not cropped, or offer a
 frame-inset proposal), not the detector's rules. Nothing was changed: no code in the detector moved.
+
+## A page that fills the frame now gets a quad (in 0.6.6, unpublished)
+
+Three of his ten photos produced no quad at all: the bright body covered 91-95% of the frame, every candidate failed
+`score`'s "fills the frame" rule, no proposal qualified either, and `capture()` saved the photo with nothing - no
+corners, no crop, no hint.
+
+The refusal was right about the *corners*: there is no page boundary in those photos, so any quad inside the frame
+would be invented. But returning nothing is not the honest version of "the page is the whole photo". The detector now
+returns the frame itself as a proposal in exactly that case, and only after every other path has failed:
+
+    if (brightMask != null && fillsFrame(brightMask, w, h)) return Detection(listOf(Quad.FULL), isProposal = true)
+
+`fillsFrame` requires one connected bright body covering at least 80% of the frame and filling at least 90% of its own
+outline, so a bright scene with holes in it does not qualify.
+
+**Measured on all ten of his photos, before and after**: before, three produced no quad; after, all ten produce one.
+Nothing else moved - the same nine pages still produce the same quads with the same proposal flag, and the tenth is the
+phone screen, which was already a page.
+
+**What this does not fix.** The frame crop still contains the facing page on `image-219b4af8` (a strip along the top)
+and `image-b135181b` (a strip along one side), and the neighbouring page on `image-4bcf5c6f`. Cropping those correctly
+needs a cue that says "the page ends here" *inside* a bright body, and the cues that exist are not selective:
+
+- Brightness: the mask is one body at 91-95% of the frame, with no dark gutter separating the pages.
+- Gradients: the column gradient profile on `image-4bcf5c6f` peaks at the frame edge (x=0.99), not at the page edge.
+- Dark bands: a 10th-percentile scan does find the crease on two of the three (`image-219b4af8` rows 0.20-0.22,
+  contrast 47 grey levels; `image-b135181b` rows 0.17-0.19, contrast 24), but the same scan finds comparable bands on
+  the pages that already work - `image-85eae986` has one at rows 0.88-0.93 with a contrast of 68, and cutting there
+  would take 12% off the bottom of a page that is fine today.
+
+So the honest statement is: this needs a boundary cue the detector does not have - text-block structure that
+recognises the facing page's text as a separate block, or a trained page-boundary model. A brightness or gradient rule
+built on the numbers above would crop the eight good pages wrongly to rescue three.

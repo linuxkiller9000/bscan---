@@ -83,7 +83,29 @@ object QuadDetector {
         // Two pages of similar size sitting side by side are one open book, not two separate finds.
         sideBySidePair(scored, w, h)?.let { return Detection(it) }
         best?.let { return Detection(listOf(it.first)) }
-        return if (proposal != null) Detection(listOf(proposal.first), isProposal = true) else Detection(emptyList(), isProposal = true)
+        proposal?.let { return Detection(listOf(it.first), isProposal = true) }
+        // A page that runs past every edge of the photo has no boundary to find: the frame is the page. Three of his
+        // ten photos were exactly this - the bright body covered 91-95% of the frame, every candidate failed "fills
+        // the frame", and he got no corners at all. Offering the frame gives him a crop and something to adjust,
+        // which is honest about what the photo contains; it cannot fire on a photo with no page in it, because a
+        // dark or busy scene never fills the frame with one bright body.
+        if (brightMask != null && fillsFrame(brightMask, w, h)) return Detection(listOf(Quad.FULL), isProposal = true)
+        return Detection(emptyList(), isProposal = true)
+    }
+
+    /**
+     * Does one bright body cover the whole frame? A page photographed with its edges outside the picture looks like
+     * this, and so does a blank sheet: both are pages, and the frame is the only crop that does not invent a corner.
+     */
+    private fun fillsFrame(mask: BooleanArray, w: Int, h: Int): Boolean {
+        var count = 0
+        for (v in mask) if (v) count++
+        val frac = count.toFloat() / (w * h)
+        if (frac < 0.80f) return false
+        // The body has to be one connected piece that fills its own outline, not a bright scene with holes in it.
+        val region = largestRegion(mask, w, h) ?: return false
+        val area = region.pixels.size.toFloat() / (w * h)
+        return area >= 0.80f && count.toFloat() / region.pixels.size >= 0.90f
     }
 
     private fun aspectOf(quad: Quad, w: Int, h: Int): Float {
