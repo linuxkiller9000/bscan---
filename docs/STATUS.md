@@ -2232,3 +2232,33 @@ the engine rather than pretended otherwise.
 `tools/ocr-lab/` now holds the script and a README for running the APK's own models outside Android, including the
 softmax trap that cost an hour: the exported graphs already end in a softmax, and softmaxing again flattens every
 confidence to about 1/838.
+
+## Zero-excluded Otsu, measured against BScan (not adopted)
+
+He found a repo claiming a better Otsu for edge maps by leaving histogram bin 0 out. The technique is real; the
+question was whether it helps BScan. It does not, and here is the measurement.
+
+**Where a threshold actually bites in BScan.** Exactly one place uses Otsu: `QuadDetector.detectAll`, to split the
+box-blurred photograph into page and background. Ink versus paper is not Otsu at all - `PixelOps.adaptiveBlackWhite`
+and `OcrPrep.adaptiveThreshold` are local-mean thresholds with a bias - and Clean Paper deliberately has no threshold.
+There is no Sobel or gradient map anywhere in the app.
+
+**Why the premise does not hold here.** The technique works because a sparse edge map puts a spike in bin 0 (the
+pixels with no gradient). On the blurred photograph the detector sees, bin 0 holds 0.00-0.33% of the pixels, so
+removing it moves nothing.
+
+**Measured two ways.**
+- `tools/ocr-lab/zero-otsu.py` over his pages: on the detector's own input the threshold is identical with and without
+  bin 0 (shift 0, 0.00% of pixels change side). On a Sobel map of the same pages - the case the technique was designed
+  for - bin 0 holds 52-75% of the pixels on two pages and the threshold moves 12-14 levels. So the effect is real, and
+  it lands on an input BScan never builds.
+- `ZeroExcludedOtsuHarnessTest` runs the real `QuadDetector` over ten of his photos at both thresholds. Threshold
+  shift 0 on every page, and every detection identical: same page count, same quad, same proposal flag.
+
+**Verdict: dropped.** No gain to be had, so no switch either - there is nothing to turn on. Two seams were added for
+the measurement and are used only by the harness: `PixelOps.otsuThreshold(..., excludeZero)` and
+`QuadDetector.detectAll(..., thresholdOverride)`; production passes neither.
+
+One thing the harness turned up on the way, unrelated to this technique: three of his ten photos produce no page quad
+today (`image-219b4af8`, `image-4bcf5c6f`, `image-b135181b` all come back as proposals). That is the detector refusing
+rather than guessing, which is the designed behaviour, but it is worth knowing which of his photos it happens on.

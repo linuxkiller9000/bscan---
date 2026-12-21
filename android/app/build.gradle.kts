@@ -89,7 +89,7 @@ android {
                 test.systemProperty("roborazzi.test.record", "true")
                 // The full-size delta harness reads its inputs from the command line; forward them to the test JVM.
                 listOf(
-                    "delta.old", "delta.patch", "delta.new", "delta.sha256", "delta.report",
+                    "delta.old", "delta.patch", "delta.new", "delta.sha256", "delta.report", "otsu.dir", "otsu.report",
                     "gutter.dir", "gutter.report", "split.photo",
                 ).forEach { key ->
                     System.getProperty(key)?.let { test.systemProperty(key, it) }

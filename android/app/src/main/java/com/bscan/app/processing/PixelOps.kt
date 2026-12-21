@@ -68,9 +68,16 @@ object PixelOps {
         }
     }
 
-    fun otsuThreshold(gray: ByteArray): Int {
+    /**
+     * Otsu's split. [excludeZero] drops bin 0 from the histogram, which is what a sparse edge map needs - there most
+     * pixels have no gradient at all and that spike drags the threshold. It is off by default because this histogram
+     * is a blurred photograph, not an edge map: measured on the owner's pages, bin 0 holds 0.00-0.33% of the pixels
+     * there, and excluding it moves the threshold by at most one grey level. See tools/ocr-lab/zero-otsu.py.
+     */
+    fun otsuThreshold(gray: ByteArray, excludeZero: Boolean = false): Int {
         val hist = IntArray(256)
         for (b in gray) hist[b.toInt() and 0xFF]++
+        if (excludeZero) hist[0] = 0
         val total = gray.size.toLong()
         var sumAll = 0L
         for (i in 0..255) sumAll += i.toLong() * hist[i]

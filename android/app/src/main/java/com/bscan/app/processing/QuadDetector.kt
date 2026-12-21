@@ -29,10 +29,23 @@ object QuadDetector {
         return if (d.isProposal) null else d.pages.firstOrNull()
     }
 
-    fun detectAll(gray: ByteArray, w: Int, h: Int): Detection {
+    /**
+     * The two splits, computed on exactly the image the detector sees: Otsu as it runs today, and Otsu with bin 0
+     * left out of the histogram. A measurement seam - production never calls this.
+     */
+    internal fun thresholds(gray: ByteArray, w: Int, h: Int): Pair<Int, Int> {
+        val blurred = boxBlur(gray, w, h)
+        return PixelOps.otsuThreshold(blurred) to PixelOps.otsuThreshold(blurred, excludeZero = true)
+    }
+
+    /**
+     * [thresholdOverride] exists so a measurement can pin the split and compare detections; production passes nothing
+     * and gets Otsu on the blurred page, as before.
+     */
+    fun detectAll(gray: ByteArray, w: Int, h: Int, thresholdOverride: Int? = null): Detection {
         if (w < 16 || h < 16 || gray.size != w * h) return Detection(emptyList(), isProposal = true)
         val blurred = boxBlur(gray, w, h)
-        val thr = PixelOps.otsuThreshold(blurred)
+        val thr = thresholdOverride ?: PixelOps.otsuThreshold(blurred)
         // Small windows: closing must not bridge a page to the object next to it.
         val rc = maxOf(1, Math.round(0.008f * maxOf(w, h)))
         val ro = maxOf(1, Math.round(0.006f * maxOf(w, h)))
