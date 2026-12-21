@@ -2262,3 +2262,24 @@ the measurement and are used only by the harness: `PixelOps.otsuThreshold(..., e
 One thing the harness turned up on the way, unrelated to this technique: three of his ten photos produce no page quad
 today (`image-219b4af8`, `image-4bcf5c6f`, `image-b135181b` all come back as proposals). That is the detector refusing
 rather than guessing, which is the designed behaviour, but it is worth knowing which of his photos it happens on.
+
+## The three photos the detector refuses, explained (no change made)
+
+Three of his ten photos come back with no page quad. `NoQuadDiagnosisTest` (a manual harness, `-Dotsu.dir`) prints, for
+each photo, the largest region the mask produces and the first rule from `QuadDetector.score` that rejects it. All
+three fail the same way:
+
+| photo | what it is | largest bright region | refused by |
+|---|---|---|---|
+| `image-219b4af8` | open book, photographed sideways, page running off every edge | 91% of the frame | fills the frame (areaFrac > 0.80) |
+| `image-4bcf5c6f` | page with the neighbouring page beside it, left and bottom edges off-frame, a shadow at the foot | 95% of the frame | fills the frame |
+| `image-b135181b` | open book, sideways, both pages filling the frame | 95% of the frame | fills the frame |
+
+In each case the page has no visible boundary: it runs past the edges of the photo, so the only quad the mask can
+offer is the frame itself. Fitting corners there would mean inventing them, and a wrong crop that cuts text is worse
+than no crop. **The detector is right to refuse on all three, and it is not a miss to fix.**
+
+What is worth knowing is what happens next: with no page and no proposal, `capture()` saves the full frame uncropped
+and shows no hint. He gets his page, whole, and the crop is his to make in the editor - not a dead end, but also not
+obvious. If anything is worth changing here it is that moment (say plainly that the page was not cropped, or offer a
+frame-inset proposal), not the detector's rules. Nothing was changed: no code in the detector moved.
