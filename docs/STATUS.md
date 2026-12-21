@@ -2133,3 +2133,14 @@ are on the left. `SplitDialogRenderTest` keeps both Arabic shots.
 
 0.6.5 rebuilt: 89,735,109 bytes, sha256 `a50bef30…c3ef9b`, and both patches were rebuilt and proven byte for byte
 through the shipped applier.
+
+## The builds already out can still read the file we are about to publish (in 0.6.5)
+
+`ShippedManifestParserCompatibilityTest` reproduces the parser from commit aea0323 - the source that built 0.6.4, word
+for word - and feeds it the exact entry `docs/RELEASE-0.6.5.md` says will be published. It asserts the old parser still
+reads the file (so an update is offered at all), that the base the entry names finds its patch, and that the array is
+invisible to it. That last assertion is the known cost written down rather than discovered later: a phone on the other
+base takes the whole APK until it is running a build that understands the array.
+
+The entry JSON lives in `app/src/test/resources/prepared-update-entry.json`, written by `tools/release-entry.py`
+alongside the doc and the pinned test, so the three cannot drift apart.

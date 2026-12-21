@@ -24,6 +24,7 @@ REPO = os.path.dirname(HERE)
 DOC = os.path.join(REPO, "docs", "RELEASE-0.6.5.md")
 TEST = os.path.join(REPO, "android", "app", "src", "test", "java", "com", "bscan", "app", "feature", "update",
                     "PreparedManifestEntryTest.kt")
+RESOURCE = os.path.join(REPO, "android", "app", "src", "test", "resources", "prepared-update-entry.json")
 BASE_URL = "https://github.com/linuxkiller9000/bscan---/releases/download/v0.6.5/"
 BASES = {
     63: {"name": "0.6.3", "sha256": "f01781b85185e24270a3ec72fdf64a6a5df22ec3c336ead3370a08dce196674b",
@@ -101,6 +102,8 @@ def main():
         test = re.sub(r'assertEquals\([\d_]+L, from%d\.bytes\)' % b,
                       'assertEquals(%dL, from%d.bytes)' % (item["bytes"], b), test)
     open(TEST, "w", encoding="utf-8").write(test)
+    os.makedirs(os.path.dirname(RESOURCE), exist_ok=True)
+    open(RESOURCE, "w", encoding="utf-8").write(block + "\n")
 
     print("prepared entry now names %s as the legacy base; both bases are in the array" % BASES[args.base]["name"])
     print("  APK    %s bytes  %s" % (format(entry["apkBytes"], ","), entry["sha256"]))
