@@ -89,7 +89,9 @@ object QuadDetector {
         // the frame", and he got no corners at all. Offering the frame gives him a crop and something to adjust,
         // which is honest about what the photo contains; it cannot fire on a photo with no page in it, because a
         // dark or busy scene never fills the frame with one bright body.
-        if (brightMask != null && fillsFrame(brightMask, w, h)) return Detection(listOf(Quad.FULL), isProposal = true)
+        if (brightMask != null && fillsFrame(brightMask, w, h)) {
+            return Detection(listOf(Quad.FULL), isProposal = true)
+        }
         return Detection(emptyList(), isProposal = true)
     }
 

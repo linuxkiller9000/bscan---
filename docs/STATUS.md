@@ -2349,3 +2349,24 @@ that one photo still comes out uncropped. A trained boundary model would cover a
 (the ten photos are not enough), a model file of roughly 2-6 MB inside a 90 MB APK, and 50-150 ms per frame on a
 Realme 5 Pro against a detector that currently runs on every preview frame - a week of work with a validation set and
 his phone in the loop, not an afternoon.
+
+## The dark-band crease cue does not exist on his photos (measured, removed)
+
+Before writing a line finder in Kotlin, the cue was checked against the profile the detector can compute: for each line
+across the frame, the fraction of pixels darker than the page's median minus 25.
+
+| photo | dark fraction at the real page boundary | the darkest lines in the photo |
+|---|---|---|
+| `image-219b4af8` | 0.21 | 0.92 at the photo's own edge (y=0.03) |
+| `image-b135181b` | 0.07 | 1.00 at the photo's own edge (y=0.99) |
+| `image-4bcf5c6f` | 0.24 | 0.95 at the photo's own edge (x=0.00) |
+| `image-73e40367` (works) | 0.40 | 0.90 at the photo's edge (y=0.06) |
+
+The boundary between the page and the facing page is a soft luminance step - at most a quarter of the line is darker
+than the page - while the photo's own edges are almost entirely dark. A rule that looks for a dark band across the
+frame therefore finds the photo's border on every image and the crease on none. The code for it was written, never
+fired on any of the ten photos, and was removed again rather than left in the detector as dead weight.
+
+What is left of the line idea is Canny plus Hough on the raw image, which did find the crease on two of the three
+(y=0.18 and y=0.20) and missed the third. That needs writing in Kotlin, because the app has no OpenCV, and it is not
+started here.
