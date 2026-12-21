@@ -2317,3 +2317,35 @@ needs a cue that says "the page ends here" *inside* a bright body, and the cues 
 So the honest statement is: this needs a boundary cue the detector does not have - text-block structure that
 recognises the facing page's text as a separate block, or a trained page-boundary model. A brightness or gradient rule
 built on the numbers above would crop the eight good pages wrongly to rescue three.
+
+## The text-block gutter cue, measured on his three refused photos (not adopted)
+
+The idea: run the Paddle line detector, cluster the line boxes into blocks, and look for a gap between blocks that runs
+the length of the page - the gutter, which brightness cannot see. Measured with `tools/ocr-lab/run.py`'s detector over
+the three refused photos plus two that work today.
+
+| photo | detected lines | text cue's best cut | where the facing page really starts | verdict |
+|---|---|---|---|---|
+| `image-219b4af8` | 90 | 0.226 | ~0.20-0.22 (crease) | right |
+| `image-4bcf5c6f` | 72 | 0.786 | ~0.85 (neighbour's text starts at 0.88) | close, inside the page by a few percent |
+| `image-b135181b` | 40 | 0.398 | ~0.20 | wrong - it cuts through the middle of the page |
+| `image-73e40367` (works today) | 58 | 0.828 | neighbour strip at ~0.85 | would cut, but this page already gets a quad |
+| `image-8e3c7598` (works today) | 53 | 0.408 | none | would cut a good page in half |
+
+So the text cue is right once, close once, and wrong once, and it offers seven or eight candidate cuts on every page
+rather than one obvious gutter. The reason is visible in the numbers: on `image-b135181b` the facing page is out of
+focus and contributes seven detected lines against the main page's thirty-three, and the main page's own paragraph gaps
+are wider than the gutter - the widest valid gap is 0.101 at y=0.398, inside the text.
+
+**A second cue, measured on the way**: a relaxed Hough line scan finds the crease strongly on two of the three -
+`image-219b4af8` a horizontal line at y=0.18 with a length 1.2x the short side, `image-b135181b` one at y=0.20 - and
+does not find the neighbour's edge on `image-4bcf5c6f` at all. It also finds a line at x=0.85 on `image-73e40367`,
+which is a page that works today.
+
+**What it would take.** A combined cue - line scan plus text-block gap - gated so it is only consulted when the
+brightness path refuses, would crop two of the three correctly and leave `image-4bcf5c6f` to the frame proposal. That
+means writing a Hough line finder in Kotlin (the app has no OpenCV), validating it on all ten photos, and accepting
+that one photo still comes out uncropped. A trained boundary model would cover all three but costs a labelled dataset
+(the ten photos are not enough), a model file of roughly 2-6 MB inside a 90 MB APK, and 50-150 ms per frame on a
+Realme 5 Pro against a detector that currently runs on every preview frame - a week of work with a validation set and
+his phone in the loop, not an afternoon.
