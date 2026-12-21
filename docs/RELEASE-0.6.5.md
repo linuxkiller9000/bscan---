@@ -35,9 +35,10 @@ base, so the route he is testing keeps working until Main picks the moment.
 
 - A setting that never did anything was removed.
 
-**What was tested here**: the whole unit suite, logic and render classes, including the database migration from the previous schema, the cut on a
-real spread photo, both halves rendering and exporting as their own crops, the undo and its refusals, and the
-recovery after closing and reopening the database. Lint passes.
+**What was tested here**: the whole unit suite, logic and render classes, including the database migration from the
+previous schema, the cut on a real spread photo, both halves rendering and exporting as their own crops, the undo and
+its refusals, the recovery after closing and reopening the database, deleting one half, and the cut dialog and
+settings screen rendered in both languages. Lint passes.
 
 **What still needs his phone**: the install prompt, the per-app "install unknown apps" switch, an in-place update
 that keeps his projects, and the cut screens on a real display. Nothing in this release has been run on a device.
