@@ -2,6 +2,7 @@ package com.bscan.app.ocr
 
 import com.bscan.app.ocr.paddle.OcrLineFilter
 import com.bscan.app.ocr.paddle.TextBox
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,5 +38,37 @@ class OcrLineFilterTest {
         assertTrue(OcrLineFilter.keep("PART 2", 0.98f))
         // A confident single character is real text (a page number).
         assertTrue(OcrLineFilter.keep("8", 0.90f))
+    }
+
+    @Test
+    fun theSwitchIsOffUnlessItIsTurnedOn() {
+        // The measured cases, from the models run over nine of his pages: a short reading the recogniser was only
+        // fairly sure of is dropped by default and kept when he turns the switch on.
+        assertFalse(OcrLineFilter.keep("TP", 0.605f))
+        assertFalse(OcrLineFilter.keep("EL", 0.600f))
+        assertFalse(OcrLineFilter.keep("00", 0.636f))
+        assertTrue(OcrLineFilter.keep("TP", 0.605f, keepShortReadings = true))
+        assertTrue(OcrLineFilter.keep("EL", 0.600f, keepShortReadings = true))
+        assertTrue(OcrLineFilter.keep("00", 0.636f, keepShortReadings = true))
+    }
+
+    @Test
+    fun theSwitchStillDropsTheNoiseItShould() {
+        // Below the measured threshold it stays noise even with the switch on: these are the readings the sweep
+        // found at 0.55 and lower, which were `O`, `o`, circled digits and fragments.
+        assertFalse(OcrLineFilter.keep("O", 0.569f, keepShortReadings = true))
+        assertFalse(OcrLineFilter.keep("o", 0.565f, keepShortReadings = true))
+        assertFalse(OcrLineFilter.keep("\u2460", 0.570f, keepShortReadings = true))
+        assertFalse(OcrLineFilter.keep("0", 0.111f, keepShortReadings = true))
+        // And the rule for punctuation is untouched: no letters or digits, nothing to keep.
+        assertFalse(OcrLineFilter.keep("--", 0.99f, keepShortReadings = true))
+    }
+
+    @Test
+    fun theThresholdIsTheMeasuredOne() {
+        assertEquals(0.60f, OcrLineFilter.SHORT_CONFIDENCE, 0.0001f)
+        // Exactly on the threshold counts as confident enough; a hair under does not.
+        assertTrue(OcrLineFilter.keep("TP", 0.60f, keepShortReadings = true))
+        assertFalse(OcrLineFilter.keep("TP", 0.599f, keepShortReadings = true))
     }
 }

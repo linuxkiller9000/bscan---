@@ -19,6 +19,7 @@ interface OcrEngine {
         language: OcrLanguageChoice,
         script: PaddleScript = PaddleScript.AUTO,
         speed: OcrSpeed = OcrSpeed.BALANCED,
+        keepShortReadings: Boolean = false,
         onProgress: (Int) -> Unit,
     ): OcrResult
 }
@@ -34,6 +35,9 @@ class TesseractOcrEngine(
         language: OcrLanguageChoice,
         script: PaddleScript,
         speed: OcrSpeed,
+        // Tesseract returns its own lines without the junk filter, so short readings are kept either way here and
+        // the switch changes nothing. Said plainly rather than pretending the switch reaches this engine.
+        keepShortReadings: Boolean,
         onProgress: (Int) -> Unit,
     ): OcrResult =
         withContext(Dispatchers.Default) {

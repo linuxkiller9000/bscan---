@@ -2212,3 +2212,23 @@ so softmaxing its output again flattens every confidence to about 1/838 - a corr
   some lines the phone's own pipeline may catch.
 
 No page images and no recognised text are committed here: the numbers are aggregates, and the readings stay local.
+
+## The "Keep short readings" switch (in 0.6.6, unpublished)
+
+The filter's default rule drops every one or two character reading below 0.65 confidence, and the sweep over his pages
+showed that is right for most of them and wrong for a few: `TP` at 0.605, `EL` at 0.600 and `00` at 0.636 are the kind
+of short text a chemistry page really carries. So there is now a switch, off by default, that keeps a short reading
+when the recogniser was at least `OcrLineFilter.SHORT_CONFIDENCE` sure of it.
+
+The threshold is the measurement, not a guess: at 0.60 the switch adds back 8 of the 130 short readings that were
+dropped (1.8% of a page), and those eight are the plausible ones. At 0.55 it adds 17, including `①`, `O` and `o`. At
+0.62 only five come back. The setting's own text says what "short" means - one or two letters or digits, a page number,
+a label like EL - and what it costs: about two lines in a hundred.
+
+With the switch off nothing changes: the same 140 lines are dropped as before, and `SettingsDefaultsTest` pins the
+default. Tesseract returns its own lines without this filter, so the switch changes nothing there; that is written in
+the engine rather than pretended otherwise.
+
+`tools/ocr-lab/` now holds the script and a README for running the APK's own models outside Android, including the
+softmax trap that cost an hour: the exported graphs already end in a softmax, and softmaxing again flattens every
+confidence to about 1/838.

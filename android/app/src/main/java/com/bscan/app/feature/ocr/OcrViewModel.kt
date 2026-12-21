@@ -247,6 +247,7 @@ class OcrViewModel(
                             val engine = run.value.engine
                             val result = container.ocrEngine(engine).recognize(
                                 bitmap, language, run.value.script, speed,
+                                container.preferencesStore.preferences.value.keepShortReadings,
                             ) { p -> run.value = run.value.copy(percent = p) }
                             container.projectRepository.saveOcrResult(
                                 page.id, result.text,

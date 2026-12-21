@@ -32,6 +32,12 @@ data class ProcessingPreferences(
     val previewResolutionCap: PreviewResolutionCap = PreviewResolutionCap.BALANCED,
     val autoCapture: Boolean = true,
     val ocrSpeed: OcrSpeed = OcrSpeed.FAST,
+    /**
+     * Keeps a reading of one or two letters or digits when the recogniser was at least 60% sure of it. Off by
+     * default: the filter was measured against his own pages and drops mostly fragments and noise, and this only
+     * adds back the short readings it was sure about. See OcrLineFilter for where the 60% comes from.
+     */
+    val keepShortReadings: Boolean = false,
 )
 
 data class StorageUsageSummary(

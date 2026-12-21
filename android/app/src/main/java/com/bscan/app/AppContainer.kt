@@ -119,6 +119,7 @@ class AppContainer(context: Context) {
                 com.bscan.app.ocr.OcrLanguageChoice.ARABIC_ENGLISH,
                 com.bscan.app.ocr.PaddleScript.AUTO,
                 preferencesStore.preferences.value.ocrSpeed,
+                preferencesStore.preferences.value.keepShortReadings,
             ) {}
             projectRepository.saveOcrResult(
                 pageId, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag, result.confidence, result.lines,

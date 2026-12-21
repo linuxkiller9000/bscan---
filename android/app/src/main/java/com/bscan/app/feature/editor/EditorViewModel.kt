@@ -283,6 +283,7 @@ class EditorViewModel(
                         com.bscan.app.ocr.OcrLanguageChoice.ARABIC_ENGLISH,
                         com.bscan.app.ocr.PaddleScript.AUTO,
                         container.preferencesStore.preferences.value.ocrSpeed,
+                        container.preferencesStore.preferences.value.keepShortReadings,
                     ) {}
                     val saved = container.projectRepository.saveOcrResult(
                         page.id, result.text, com.bscan.app.ocr.OcrEngineChoice.PADDLE.tag,

@@ -23,6 +23,10 @@ class SettingsDefaultsTest {
         assertEquals("auto capture is on by default", true, defaults.autoCapture)
         assertEquals("preview quality starts at Balanced", PreviewResolutionCap.BALANCED, defaults.previewResolutionCap)
         assertEquals("OCR speed starts at Fast", OcrSpeed.FAST, defaults.ocrSpeed)
+        assertEquals(
+            "short readings are dropped as before until he asks for them",
+            false, defaults.keepShortReadings,
+        )
     }
 
     @Test

@@ -93,6 +93,11 @@ class PreferencesStore(context: Context) {
         _preferences.value = readPreferences()
     }
 
+    fun setKeepShortReadings(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_SHORT_READINGS, enabled).apply()
+        _preferences.value = readPreferences()
+    }
+
     private fun readPreferences(): ProcessingPreferences {
         val capName = prefs.getString(KEY_PREVIEW_CAP, PreviewResolutionCap.BALANCED.name)
         val cap = PreviewResolutionCap.entries.firstOrNull { it.name == capName }
@@ -103,6 +108,7 @@ class PreferencesStore(context: Context) {
             // Fast is the default: on a clean page it read the same text at about half the detector time.
             ocrSpeed = OcrSpeed.entries.firstOrNull { it.name == prefs.getString(KEY_OCR_SPEED, null) }
                 ?: OcrSpeed.FAST,
+            keepShortReadings = prefs.getBoolean(KEY_KEEP_SHORT_READINGS, false),
         )
     }
 
@@ -118,5 +124,6 @@ class PreferencesStore(context: Context) {
         private const val KEY_AUTO_CAPTURE = "auto_capture"
         private const val KEY_PREVIEW_CAP = "preview_resolution_cap"
         private const val KEY_OCR_SPEED = "ocr_speed"
+        private const val KEY_KEEP_SHORT_READINGS = "keep_short_readings"
     }
 }

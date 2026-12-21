@@ -60,6 +60,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         language: OcrLanguageChoice,
         script: PaddleScript,
         speed: OcrSpeed,
+        keepShortReadings: Boolean,
         onProgress: (Int) -> Unit,
     ): OcrResult =
         withContext(Dispatchers.Default) {
@@ -110,7 +111,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                     for (degrees in intArrayOf(90, 270)) {
                         val rotated = rotate(bitmap, degrees)
                         val read = try {
-                            readPage(env, det, rec, rec2, rotated, dict, dict2, language, speed, onProgress)
+                            readPage(env, det, rec, rec2, rotated, dict, dict2, language, speed, keepShortReadings, onProgress)
                         } finally {
                             rotated.recycle()
                         }
@@ -124,7 +125,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                     val winner = best!!
                     return@withContext winner.copy(lines = winner.lines.map { PageRotation.back(it, bestDegrees) })
                 }
-                return@withContext readPage(env, det, rec, rec2, bitmap, dict, dict2, language, speed, onProgress)
+                return@withContext readPage(env, det, rec, rec2, bitmap, dict, dict2, language, speed, keepShortReadings, onProgress)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OcrException) {
@@ -148,6 +149,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
         dict2: List<String>?,
         language: OcrLanguageChoice,
         speed: OcrSpeed,
+        keepShortReadings: Boolean,
         onProgress: (Int) -> Unit,
     ): OcrResult {
         val boxes = detect(env, det, bmp, detectionLimit(speed, max(bmp.width, bmp.height)))
@@ -184,7 +186,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
                 var rotation = 90
                 val parts = group.map { b ->
                     val reading = readLine(env, rec, rec2, bmp, b, dict, dict2, vertical = true, dominantArabic = dominantArabic)
-                    if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
+                    if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence, keepShortReadings)) {
                 confSum += reading.confidence; confN++
                 box = box?.union(b) ?: b
                 rotation = reading.rotationDegrees
@@ -206,7 +208,7 @@ class PaddleOcrEngine(private val store: ModelStore) : OcrEngine {
             var rotation = 0
             val parts = line.map { b ->
                 val reading = readLine(env, rec, rec2, bmp, b, dict, dict2, vertical = false, dominantArabic = dominantArabic)
-                if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence)) {
+                if (reading != null && OcrLineFilter.keep(reading.text, reading.confidence, keepShortReadings)) {
                     confSum += reading.confidence; confN++
                     box = box?.union(b) ?: b
                     if (reading.rotationDegrees != 0) rotation = reading.rotationDegrees

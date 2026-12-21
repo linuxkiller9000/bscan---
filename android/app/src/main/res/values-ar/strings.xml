@@ -70,6 +70,8 @@
     <string name="settings_ocr_summary">نماذج التعرف على النص للإنجليزية والعربية مضمّنة في التطبيق وتعمل دون اتصال. لا حاجة لأي تنزيل.</string>
     <string name="settings_ocr_not_installed">غير مثبتة</string>
     <string name="settings_section_processing">المعالجة والذاكرة</string>
+    <string name="settings_keep_short_readings">الإبقاء على القراءات القصيرة</string>
+    <string name="settings_keep_short_readings_desc">يُبقي على قراءة من حرف أو رقمين - رقم صفحة، أو وسم مثل EL - إذا كان المُتعرِّف واثقًا منها بنسبة 60% على الأقل. وعند إيقافه تُستبعد هذه القراءات كضجيج. وعند تشغيله يضيف نحو سطرين في كل مئة.</string>
     <string name="settings_preview_quality">حد دقة المعاينة</string>
     <string name="settings_preview_quality_desc">تبقى الصور الأصلية بالدقة الكاملة، بينما تُصغر المعاينة لأداء سلس.</string>
     <string name="settings_section_storage">إدارة التخزين</string>

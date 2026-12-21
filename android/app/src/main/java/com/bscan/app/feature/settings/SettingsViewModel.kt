@@ -69,6 +69,8 @@ class SettingsViewModel(
         }
     }
 
+    fun setKeepShortReadings(enabled: Boolean) = preferencesStore.setKeepShortReadings(enabled)
+
     fun setAutoCapture(enabled: Boolean) {
         preferencesStore.setAutoCapture(enabled)
     }

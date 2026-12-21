@@ -70,6 +70,8 @@
     <string name="settings_ocr_summary">English and Arabic OCR models are bundled in the app and run fully offline. No downloads needed.</string>
     <string name="settings_ocr_not_installed">Not installed</string>
     <string name="settings_section_processing">Processing &amp; memory</string>
+    <string name="settings_keep_short_readings">Keep short readings</string>
+    <string name="settings_keep_short_readings_desc">Keeps a reading of one or two letters or digits - a page number, a label like EL - when the recogniser was at least 60% sure of it. Off, those are dropped as noise. On, it adds about two lines in a hundred.</string>
     <string name="settings_preview_quality">Preview resolution cap</string>
     <string name="settings_preview_quality_desc">Originals always stay full resolution on disk; previews are downscaled for smooth display.</string>
     <string name="settings_section_storage">Storage management</string>

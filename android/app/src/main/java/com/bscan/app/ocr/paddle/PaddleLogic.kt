@@ -43,13 +43,25 @@ object OcrLineFilter {
      * A one or two character reading off a graphic (a logo mark, a flask outline) is noise, not text.
      * Real short text - a page number, a chapter digit - is read confidently and stays.
      */
-    fun keep(text: String, confidence: Float): Boolean {
+    fun keep(text: String, confidence: Float, keepShortReadings: Boolean = false): Boolean {
         val t = text.trim()
         if (t.isEmpty()) return false
         val alnum = t.count { it.isLetterOrDigit() }
         if (alnum == 0) return false
-        return alnum >= 3 || confidence >= 0.65f
+        if (alnum >= 3 || confidence >= 0.65f) return true
+        // The switch, when he turns it on: keep a short reading the recogniser was at least SHORT_CONFIDENCE sure
+        // of. Measured, not guessed - see SHORT_CONFIDENCE.
+        return keepShortReadings && confidence >= SHORT_CONFIDENCE
     }
+
+    /**
+     * Where the switch's threshold comes from. The rule above drops every one or two character reading below 0.65,
+     * so the models were run over nine of his own pages outside Android: of 443 recognised lines, 130 short ones were
+     * dropped. At 0.60 the switch adds back 8 of them (1.8% of the page), and the first of those are the plausible
+     * ones - `ec` 0.645, `00` 0.636, `sm` 0.627, `TP` 0.605, `EL` 0.600, chemistry tokens and numbers. Lower, and it
+     * starts adding noise: at 0.55 it adds 17, including `①`, `O` and `o`. At 0.62 only five come back.
+     */
+    const val SHORT_CONFIDENCE = 0.60f
 }
 
 /** Turns the detector's probability map into text boxes (the DB post-process, simplified to upright boxes). */
