@@ -160,6 +160,7 @@ fun CameraScreen(
     val sessionKey = remember { UUID.randomUUID().toString() }
     var errorText by remember { mutableStateOf<String?>(null) }
     var hintText by remember { mutableStateOf<String?>(null) }
+    var liveGuidance by remember { mutableStateOf<com.bscan.app.processing.CropReason?>(null) }
     // What the last analysed frame found: two pages for an open book, one for a page, a guess when unsure.
     var livePages by remember { mutableStateOf<List<Quad>>(emptyList()) }
     var liveProposal by remember { mutableStateOf<Quad?>(null) }
@@ -208,6 +209,8 @@ fun CameraScreen(
                     val det = QuadDetector.detectAll(gray.data, gray.width, gray.height)
                     livePages = if (det.isProposal) emptyList() else det.pages
                     liveProposal = if (det.isProposal) det.pages.firstOrNull() else null
+                    // Why this shot may not come out right, in one line he can act on. Null when it is fine.
+                    liveGuidance = com.bscan.app.processing.CropGuidance.reason(gray.data, gray.width, gray.height, det)
                     val st = tracker.update(unionOf(livePages), now)
                     frameAspect = gray.width.toFloat() / gray.height
                     live = st
@@ -404,7 +407,9 @@ fun CameraScreen(
                     errorText?.let {
                         Text(stringResource(R.string.cam_error_generic, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
-                    hintText?.let {
+                    // One short line, and only when the app is not sure. It stays on screen while he frames the shot,
+                    // so a retake is just moving the phone rather than hunting through a menu.
+                    (liveGuidance?.let { stringResource(guidanceText(it)) } ?: hintText)?.let {
                         Text(it, color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
                     if (saveFailures > 0) {
@@ -589,4 +594,13 @@ private fun unionOf(pages: List<Quad>): Quad? {
         minY = minOf(minY, q.y(i)); maxY = maxOf(maxY, q.y(i))
     }
     return Quad(floatArrayOf(minX, minY, maxX, minY, maxX, maxY, minX, maxY))
+}
+
+/** The one line the camera shows for a reason it is not sure about. */
+private fun guidanceText(reason: com.bscan.app.processing.CropReason): Int = when (reason) {
+    com.bscan.app.processing.CropReason.TOO_DARK -> com.bscan.app.R.string.cam_guide_dark
+    com.bscan.app.processing.CropReason.PAGE_OUT_OF_FRAME -> com.bscan.app.R.string.cam_guide_out_of_frame
+    com.bscan.app.processing.CropReason.FACING_PAGE -> com.bscan.app.R.string.cam_guide_facing_page
+    com.bscan.app.processing.CropReason.MOVE_CLOSER -> com.bscan.app.R.string.cam_guide_closer
+    com.bscan.app.processing.CropReason.HOLD_FLATTER -> com.bscan.app.R.string.cam_guide_flatter
 }
