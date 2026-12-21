@@ -2155,3 +2155,20 @@ the source tree.
 
 The packaged APK also carries the strings this release adds (`edit_split_*`, `split_recovery_*`) and the Arabic plural
 now has all six forms, checked with `aapt2 dump resources` against the built file rather than the source.
+
+## 0.6.5 is published
+
+| | |
+|---|---|
+| release | https://github.com/linuxkiller9000/bscan---/releases/tag/v0.6.5 |
+| APK | 89,735,109 B, versionCode 65, sha256 `a50bef30…c3ef9b`, same signing key |
+| patch from 0.6.4 | 8,338,870 B, sha256 `f7e9520f…c19bb` |
+| patch from 0.6.3 | 8,338,868 B, sha256 `26bb6994…037ea` |
+| manifest | `docs/update.json` names 0.6.4 in the legacy fields, both bases in the array |
+
+Every asset was downloaded back from its public URL and matched against the published hash, and the APK uploaded was
+proved byte-identical to a fresh build from the tree. A phone on 0.6.4 is offered about 8 MB; a phone still on 0.6.3
+is offered the whole APK, because a build from before the array can only see the one base the legacy fields name.
+
+Nothing here has run on a phone yet. The install prompt, the unknown-apps switch, an in-place update that keeps his
+projects, and the cut screens on a real display are all still unproven until he opens it.
