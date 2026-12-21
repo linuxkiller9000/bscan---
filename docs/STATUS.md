@@ -2144,3 +2144,14 @@ base takes the whole APK until it is running a build that understands the array.
 
 The entry JSON lives in `app/src/test/resources/prepared-update-entry.json`, written by `tools/release-entry.py`
 alongside the doc and the pinned test, so the three cannot drift apart.
+
+### The pre-28 signature branch is in the built APK, not just in the source
+
+`dexdump` on the 0.6.5 classes shows `ApkSigner.signers` starting with `sget SDK_INT`, `const/16 28`, `if-lt` into the
+`PackageInfo.signatures` path, and the `signingInfo` / `getApkContentsSigners` path on the other side of the branch.
+So the fallback survived R8 and the newer calls sit behind the version check. It is still not executed here - the
+offline Robolectric cache holds only the API 34 runtime - but it is present in the bytes he will install, not only in
+the source tree.
+
+The packaged APK also carries the strings this release adds (`edit_split_*`, `split_recovery_*`) and the Arabic plural
+now has all six forms, checked with `aapt2 dump resources` against the built file rather than the source.
