@@ -2185,3 +2185,30 @@ calls `pages.firstNotNullOfOrNull { repository.splitRecovery(it.id) }`, and the 
 change (`LaunchedEffect(project?.pages?.map { it.id })`), which is what makes the card appear on a cold start after the
 app was closed. Testing that wiring needs `kotlinx-coroutines-test` for the view model's dispatcher, which is not in the
 offline dependency cache; the evidence therefore stops at the repository (tested) plus the effect key (read, not run).
+
+## The junk filter, measured against his own pages (first real evidence)
+
+The filter was the one piece of the mission with no evidence behind it, because it needs engine output and the engine
+only exists inside the APK. It turns out the engine can be run outside Android: the models are ordinary ONNX files in
+`assets/ppocr/` (det 4.8 MB, rec latin 8.0 MB, rec arabic 8.0 MB) and this machine has numpy, onnxruntime and OpenCV.
+They were extracted from the shipped 0.6.5 APK, so they are byte for byte the models his phone runs.
+
+The pipeline around them was reproduced here - DB detection with the 0.6.3/0.5/unclip 1.5 settings, perspective crops,
+vertical lines turned, height-48 recognition, CTC decode against the bundled dictionaries - and run over nine of his
+pages. That is not BScan's own preprocessing, so the numbers below are what the shipped rule does to real readings,
+not a byte-exact replay of his phone. The one real bug found on the way: the exported graph already ends in a softmax,
+so softmaxing its output again flattens every confidence to about 1/838 - a correct reading first came out at 0.002.
+
+**Result: 443 recognised lines, 303 kept, 140 dropped, 5 kept but flagged as garbage.**
+
+- Dropped by length: 10 with no letter or digit, 81 with one, 49 with two. Inspecting them, the overwhelming majority
+  are fragments of a word the detector split, or noise off a diagram: `S`, `O`, `0`, `a`, `e`, `①`, `aa`, `so©`.
+- The documented risk is real and narrow: a reading of one or two characters under 0.65 confidence is dropped, and
+  among the 49 were plausible chemistry tokens - `TP` at 0.605, `EL` at 0.600, `OM` at 0.559, `IR?` at 0.530. The
+  ones inspected closely were fragments of longer words rather than standalone text.
+- The garbage rule earns its place: it flags `TOOOO T` and `wmmmmms`, which a length rule alone would keep.
+- The filter is not the weak link on these pages. On one page the printed footer `314 | Chapter 3: Chemical
+  Equilibrium` was not recognised at all - nothing to do with the filter, and a reminder that this reproduction misses
+  some lines the phone's own pipeline may catch.
+
+No page images and no recognised text are committed here: the numbers are aggregates, and the readings stay local.
