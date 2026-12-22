@@ -2370,3 +2370,13 @@ fired on any of the ten photos, and was removed again rather than left in the de
 What is left of the line idea is Canny plus Hough on the raw image, which did find the crease on two of the three
 (y=0.18 and y=0.20) and missed the third. That needs writing in Kotlin, because the app has no OpenCV, and it is not
 started here.
+
+## The APK is not byte-reproducible across build directories (read before reporting a regression)
+
+Building `main` at the same commit in three different directories gave three different whole-file hashes - `93c93d10…`
+(the published 0.6.6), `1757312c…` and `8a59a391…` - while every one of the 523 zip entries had the same name and the
+same CRC in all three. The app is the same; the packaging timestamps are not.
+
+So: a build is byte-identical only when it happens in the same build directory, and any comparison of two APKs built in
+different places has to be made at zip-entry level (`zipfile` and compare `name -> CRC`), not by `sha256sum`. Comparing
+hashes across directories will look like a regression that is not one.
