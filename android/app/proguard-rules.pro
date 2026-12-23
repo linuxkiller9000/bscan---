@@ -1,2 +1,2 @@
-# ProGuard rules for bscan (com.bscan.app)
--keep class com.bscan.app.core.data.db.** { *; }
+# ProGuard rules for bscan (com.scanfi.app)
+-keep class com.scanfi.app.core.data.db.** { *; }
