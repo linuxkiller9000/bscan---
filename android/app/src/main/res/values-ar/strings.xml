@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">بسكان</string>
-    <string name="app_arabic_name">bscan</string>
+    <string name="app_arabic_name">ScanFi</string>
     <string name="app_tagline">مسح ضوئي للمستندات بدون إنترنت</string>
 
     <string name="nav_home">الرئيسية</string>
@@ -123,6 +123,7 @@
     <string name="cam_guide_out_of_frame">الصفحة خارج الإطار - ابعد قليلًا</string>
     <string name="cam_guide_facing_page">أبعد الصفحة المقابلة عن الإطار</string>
     <string name="cam_guide_closer">اقترب من الصفحة</string>
+    <string name="cam_guide_fit_page">اجعل صفحة واحدة داخل الإطار</string>
     <string name="cam_guide_flatter">أمسك الهاتف موازيًا للصفحة</string>
     <string name="cam_crop_guess">لم يتم التعرف على الصفحة، والزوايا تخمين. راجعها في المحرر.</string>
     <string name="page_move_earlier">نقل الصفحة للأمام</string>
