@@ -42,7 +42,7 @@ class ExportViewModel(private val projectId: String, private val container: AppC
     )
 
     // Null until he picks one: the default export is the whole project, never page one.
-    private val s = MutableStateFlow(S(PdfQuality.BALANCED, false, 0, 0, null, null, null, 0, 0, null))
+    private val s = MutableStateFlow(S(PdfQuality.HIGH, false, 0, 0, null, null, null, 0, 0, null))
     private var job: Job? = null
 
     /** One export at a time, so a double tap cannot write the same file twice. */
