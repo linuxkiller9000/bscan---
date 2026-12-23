@@ -1,0 +1,35 @@
+{
+  "versionCode": 4,
+  "versionName": "0.1.3",
+  "apkUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/scanfi-v0.1.3-alpha/ScanFi-v0.1.3-alpha.apk",
+  "apkBytes": 94524111,
+  "sha256": "ca8fe3b4d0dedfe89366275a012a921665817b4887287eeb8fc0fd4cdf5704a8",
+  "patchFromVersionCode": 3,
+  "patchFromSha256": "b461de7ebb06a8f822902220de612f5dd690b807934b54a6737631cdee855984",
+  "patchUrl": "https://github.com/linuxkiller9000/bscan---/releases/download/scanfi-v0.1.3-alpha/ScanFi-v0.1.2-to-v0.1.3.patch",
+  "patchBytes": 8022309,
+  "patchSha256": "8fc5bc3d97eb4e65944e2d9086e57c739a0a3a0041b98fe6891cbf015340e330",
+  "patches": [
+    {
+      "fromVersionCode": 3,
+      "fromSha256": "b461de7ebb06a8f822902220de612f5dd690b807934b54a6737631cdee855984",
+      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/scanfi-v0.1.3-alpha/ScanFi-v0.1.2-to-v0.1.3.patch",
+      "bytes": 8022309,
+      "sha256": "8fc5bc3d97eb4e65944e2d9086e57c739a0a3a0041b98fe6891cbf015340e330"
+    },
+    {
+      "fromVersionCode": 2,
+      "fromSha256": "3ed757e8374138b9fe28c1a5346f7990250d72dbef742ba91347b760582d063f",
+      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/scanfi-v0.1.3-alpha/ScanFi-v0.1.1-to-v0.1.3.patch",
+      "bytes": 8022309,
+      "sha256": "8fc5bc3d97eb4e65944e2d9086e57c739a0a3a0041b98fe6891cbf015340e330"
+    },
+    {
+      "fromVersionCode": 1,
+      "fromSha256": "96c76dca37f3db9f8fdfb25572629af1509b7991af3137344ee76ecfde627288",
+      "url": "https://github.com/linuxkiller9000/bscan---/releases/download/scanfi-v0.1.3-alpha/ScanFi-v0.1.0-to-v0.1.3.patch",
+      "bytes": 8022309,
+      "sha256": "8fc5bc3d97eb4e65944e2d9086e57c739a0a3a0041b98fe6891cbf015340e330"
+    }
+  ]
+}
