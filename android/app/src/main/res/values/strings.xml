@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">bscan</string>
+    <string name="app_name">ScanFi</string>
     <string name="app_arabic_name">بسكان</string>
     <string name="app_tagline">Offline document scanning</string>
 
@@ -96,6 +96,7 @@
     <string name="cam_flash_on">Flash on</string>
     <string name="cam_flash_auto">Flash auto</string>
     <string name="cam_capture">Capture page</string>
+    <string name="cam_review_pages">Review %1$d page(s) →</string>
     <string name="cam_done">Done</string>
     <string name="ocr_only_unread">Read only the pages not read yet</string>
     <string name="ocr_nothing_unread">Every page here has been read already.</string>
@@ -119,6 +120,7 @@
     <string name="cam_guide_out_of_frame">Page runs out of frame - step back</string>
     <string name="cam_guide_facing_page">Keep the facing page out of frame</string>
     <string name="cam_guide_closer">Move closer to the page</string>
+    <string name="cam_guide_fit_page">Fit one page in the frame</string>
     <string name="cam_guide_flatter">Hold the phone flatter over the page</string>
     <string name="cam_crop_guess">Page not found - these corners are a guess. Check them in the editor.</string>
     <string name="page_move_earlier">Move page earlier</string>
