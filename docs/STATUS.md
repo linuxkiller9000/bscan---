@@ -2167,8 +2167,9 @@ now has all six forms, checked with `aapt2 dump resources` against the built fil
 | manifest | `docs/update.json` names 0.6.4 in the legacy fields, both bases in the array |
 
 Every asset was downloaded back from its public URL and matched against the published hash, and the APK uploaded was
-proved byte-identical to a fresh build from the tree. A phone on 0.6.4 is offered about 8 MB; a phone still on 0.6.3
-is offered the whole APK, because a build from before the array can only see the one base the legacy fields name.
+proved byte-identical to a fresh build from the tree. A phone on 0.6.4 *would* be offered about 8 MB and a phone still on 0.6.3 the whole APK, because a build from before
+the array can only see the one base the legacy fields name - but see "The delta path had never run" below: in 0.6.5 the
+first half of that sentence was assumed and false.
 
 Nothing here has run on a phone yet. The install prompt, the unknown-apps switch, an in-place update that keeps his
 projects, and the cut screens on a real display are all still unproven until he opens it.
@@ -2380,3 +2381,39 @@ same CRC in all three. The app is the same; the packaging timestamps are not.
 So: a build is byte-identical only when it happens in the same build directory, and any comparison of two APKs built in
 different places has to be made at zip-entry level (`zipfile` and compare `name -> CRC`), not by `sha256sum`. Comparing
 hashes across directories will look like a regression that is not one.
+
+## The delta path had never run (found 24 Dec 2026, fixed in the source)
+
+The updater carries a full delta path: it finds a patch for the installed version, downloads it, hashes the installed
+APK against the patch's pinned base, applies it with `DeltaPatch`, checks the result against the published SHA-256 and
+then against the signing certificate. It had never executed once, in any release from 0.6.4 to 0.6.6 or in any ScanFi
+build up to 0.1.5.
+
+The reason is one unwired argument. `UpdateViewModel` takes the installed APK as a supplier:
+
+    private val installedApk: () -> File? = { null },
+
+and the only construction site, `SettingsScreen`, passed `cacheDir` and `signerMatches` and stopped. So `download()`
+took `val base = installedApk()` -> null, deleted the patch it had just downloaded and returned null. The screen showed
+a generic "update failed" line, and pressing again failed identically, because the "drop the delta and offer the whole
+APK" branch was only reached on a hash mismatch, not on a missing base. Every patch published for BScan 0.6.4, 0.6.5
+and 0.6.6, and for ScanFi 0.1.0 through 0.1.5, was decoration. Any statement that a phone downloads an 8 MB patch for
+those builds was an assumption, not an observation, and is corrected here.
+
+Nothing caught it because no test supplied the supplier, so the branch was covered by the suite only in the sense that
+the suite never entered it.
+
+Fixed in the source on `main` (not yet in a published BScan build) and on ScanFi's `scanfi` branch: the construction
+site passes `installedApk = { installedApkFile(context) }`, and a missing base now sets the same "the small update was
+built for a different copy of the installed app" state that a hash mismatch does, which also drops the delta from the
+offer so the next press downloads the whole app instead of looping.
+
+Proved as far as it can be without his phone, on ScanFi's tree: a harness (`UpdatePatchPathHarnessTest`, run with
+`SCANFI_UPDATE_DIR` pointing at the published files) hands the view model a real installed 0.1.4 APK and the real feed.
+The view model offered an 8,212,971-byte delta, downloaded the published patch over HTTPS, applied it with the shipped
+`DeltaPatch`, and produced a file whose SHA-256 is the published 0.1.5 APK's. What it does not prove: the Compose
+factory line itself (no JVM test can run it; `InstalledApkFileTest` checks that the expression it passes resolves to
+`applicationInfo.sourceDir`), and anything on a real phone.
+
+Still true, and separate: the patch is about 8.2 MB rather than Yank's sub-1 MB, because the generator uses fixed 4 KiB
+blocks and a shifted dex stops matching. The matcher is unchanged.

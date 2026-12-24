@@ -1,5 +1,6 @@
 package com.bscan.app.feature.update
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bscan.app.BuildConfig
@@ -37,6 +38,15 @@ data class UpdateUiState(
  * The manual update check. Nothing here runs unless the person presses the button, and nothing is downloaded
  * until the size has been shown and they press again.
  */
+/**
+ * The APK file Android installed for this app: the base a delta patch is applied to.
+ *
+ * The view model takes this as a supplier, and that supplier defaulted to null while nothing passed one, so every
+ * update took the whole-APK path and every published patch went unused. It has to be a real file, and it has to be
+ * wired at the construction site - this function is the one expression that supplies it.
+ */
+fun installedApkFile(context: Context): File = File(context.applicationInfo.sourceDir)
+
 class UpdateViewModel(
     private val cacheDir: File,
     private val client: UpdateClient = UpdateClient(UPDATE_MANIFEST_URL),
@@ -104,6 +114,9 @@ class UpdateViewModel(
                     val base = installedApk()
                     if (base == null || !base.isFile) {
                         patchFile.delete()
+                        // No installed APK means no base to patch against. Say so and drop the delta from the
+                        // offer, so the next press downloads the whole app instead of failing the same way again.
+                        _state.update { it.copy(patchRejected = true, patchBytes = 0) }
                         return@withContext null
                     }
                     // The patch was built against one exact file. A matching versionCode is not enough: if the

@@ -393,6 +393,9 @@ fun SettingsScreen(
                                     signerMatches = { apk ->
                                         com.bscan.app.feature.update.ApkSigner.matchesInstalled(context, apk)
                                     },
+                                    // The base a delta patch is applied to. Without this the update path can
+                                    // only ever download the whole APK, however good the published patch is.
+                                    installedApk = { com.bscan.app.feature.update.installedApkFile(context) },
                                 ) as T
                             }
                         },

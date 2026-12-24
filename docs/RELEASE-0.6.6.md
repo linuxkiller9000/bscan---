@@ -43,4 +43,4 @@ measurement above came from the models run on a desktop, not from the app.
 }
 ```
 
-The base is 0.6.5, the build that is published now, so a phone that took 0.6.5 gets an 8 MB patch.
+**Correction, 24 Dec 2026 - this sentence was wrong.** It said a phone that took 0.6.5 gets an 8 MB patch. That was assumed when it was written and never observed, and it is false: the updater in this build never applied a patch at all. The view model's `installedApk` supplier defaulted to null and no construction site passed one, so every in-app update downloaded the whole APK and then failed before patching. The published patch was never used by any phone. The source is fixed on `main` after this release; see `STATUS.md`, "The delta path had never run".
