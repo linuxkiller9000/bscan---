@@ -72,8 +72,10 @@ class UpdatePatchPathHarnessTest {
     fun theFeedOffersAPatchForTheInstalledApk() {
         val (base, _, patch) = files()
         val manifest = feed()
-        val entry = manifest.allPatches.firstOrNull { it.fromVersionCode == 4 }
-        assertNotNull("the feed offers no patch from 0.1.4", entry)
+        // The installed build is the one the feed's legacy fields name, which is what a phone that predates the
+        // patches array reads. If those two disagree, an old build resolves nothing.
+        val entry = manifest.allPatches.firstOrNull { it.fromVersionCode == manifest.patch?.fromVersionCode }
+        assertNotNull("the feed offers no patch from the build its legacy fields name", entry)
         assertEquals(patch.length(), entry!!.bytes)
         assertEquals(sha256(patch), entry.sha256)
         assertEquals("the patch was not built from this installed APK", sha256(base), entry.fromSha256)
@@ -145,7 +147,7 @@ class UpdatePatchPathHarnessTest {
             val model = UpdateViewModel(
                 cacheDir = cache,
                 client = UpdateClient("http://127.0.0.1:$port/update.json"),
-                installedVersionCode = 4,
+                installedVersionCode = published.patch!!.fromVersionCode,
                 signerMatches = { true },
                 installedApk = { base },
             )
@@ -160,7 +162,12 @@ class UpdatePatchPathHarnessTest {
             model.download()
             settle { model.state.value.readyToInstall != null || model.state.value.error != null }
             val ready = model.state.value.readyToInstall
-            assertNotNull("no file was produced; error=${model.state.value.error}", ready)
+            val st = model.state.value
+            assertNotNull(
+                "no file was produced; error=${st.error} downloading=${st.downloading} " +
+                    "bytes=${st.downloadedBytes}/${st.totalBytes} patchBytes=${st.patchBytes} rejected=${st.patchRejected}",
+                ready,
+            )
             assertEquals(published.sha256, sha256(ready!!))
             assertTrue("the rebuilt file is not the published size", ready.length() == published.apkBytes)
         } finally {
@@ -184,7 +191,8 @@ class UpdatePatchPathHarnessTest {
 
     /** Robolectric's main looper has to be pumped while the view model's coroutines hop off and back on. */
     private fun settle(done: () -> Boolean) {
-        repeat(600) {
+        // Generous: this waits on a real 8 MB download from GitHub and two SHA-256 passes over a 94 MB file.
+        repeat(3000) {
             shadowOf(Looper.getMainLooper()).idle()
             if (done()) return
             Thread.sleep(20)
