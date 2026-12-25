@@ -7,15 +7,15 @@ plugins {
 }
 
 android {
-    namespace = "com.bscan.app"
+    namespace = "com.scanfi.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bscan.app"
+        applicationId = "com.scanfi.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "0.6.6"
+        versionCode = 10
+        versionName = "0.1.9"
 
         // Realme 5 Pro is arm64. Dropping 32-bit and x86 keeps the APK about 3x smaller.
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -109,9 +109,9 @@ android {
                     // Two forks at a time: the same isolation, half the wall clock. Each fork is a Robolectric
                     // JVM of its own, so nothing is shared between the classes that matters.
                     test.maxParallelForks = 2
-                    test.filter { includeTestsMatching("com.bscan.app.ui.*") }
+                    test.filter { includeTestsMatching("com.scanfi.app.ui.*") }
                 } else {
-                    test.filter { excludeTestsMatching("com.bscan.app.ui.*") }
+                    test.filter { excludeTestsMatching("com.scanfi.app.ui.*") }
                 }
             }
         }
